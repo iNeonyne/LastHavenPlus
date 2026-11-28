@@ -1085,173 +1085,40 @@
   }
 
   function serveWorkerFileRequest(bridgePayload, request, xhrCore) {
-    if (!request || typeof request !== "object") {
+    if (!request || typeof request !== "object" || !xhrCore ||
+        typeof xhrCore.servePayloadRequest !== "function") {
       return notFoundWorkerResponse();
     }
     const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
     const rawPath = typeof request.path === "string" ? request.path : "";
-    if (method !== "GET" && method !== "HEAD") {
-      return workerFileResponse(405, "Method Not Allowed", "", null);
-    }
-    if (rawPath.length === 0 || rawPath.length > MAX_URL_CHARS) {
-      return notFoundWorkerResponse();
-    }
+    if ((method !== "GET" && method !== "HEAD") || !rawPath ||
+        rawPath.length > MAX_URL_CHARS) return notFoundWorkerResponse();
     let origin;
     try {
-      const expectedOrigin = typeof request.origin === "string" ? request.origin : "https://" + GAME_HOST;
-      const parsedOrigin = new URL(expectedOrigin);
-      if (parsedOrigin.protocol !== "https:" || !GAME_HOSTS.has(parsedOrigin.hostname) ||
-          parsedOrigin.port !== "" || parsedOrigin.username !== "" || parsedOrigin.password !== "" ||
-          parsedOrigin.origin !== expectedOrigin) {
+      const expected = typeof request.origin === "string" ? request.origin : "";
+      const parsed = new URL(expected);
+      if (parsed.protocol !== "https:" || !GAME_HOSTS.has(parsed.hostname) ||
+          parsed.port || parsed.username || parsed.password || parsed.origin !== expected) {
         return notFoundWorkerResponse();
       }
-      origin = parsedOrigin.origin;
+      origin = parsed.origin;
     } catch (error) {
       return notFoundWorkerResponse();
     }
-    const href = origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath);
-    let route;
-    if (xhrCore && typeof xhrCore.resolveRoute === "function") {
-      route = xhrCore.resolveRoute(method, href, origin + "/play");
-    } else {
-      route = localResolveRoute(method, href);
-    }
-    if (!route || route.kind === "passthrough" || route.kind === "bundleMask") {
-      return notFoundWorkerResponse();
-    }
-    if (route.kind === "methodNotAllowed") {
-      return workerFileResponse(405, "Method Not Allowed", "", null);
-    }
-    if (route.kind !== "file" || typeof route.payloadPath !== "string") {
-      return notFoundWorkerResponse();
-    }
-    const entry = resolveBundleEntry(bridgePayload, route.payloadPath);
-    if (entry === null) {
-      return notFoundWorkerResponse();
-    }
-    const base64 = entry.base64;
-    if (typeof base64 !== "string" || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
-      return notFoundWorkerResponse();
-    }
-    const byteLength = Math.floor(base64.length / 4) * 3 -
-      (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
-    if (byteLength > MAX_WORKER_FILE_BYTES) {
-      return notFoundWorkerResponse();
-    }
-    const contentType = xhrCore && typeof xhrCore.contentTypeFor === "function"
-      ? xhrCore.contentTypeFor(route.payloadPath, false)
-      : contentTypeForWorkerPath(route.payloadPath);
-    const decoded = base64ToBytes(base64);
-    if (decoded === null || decoded.length !== byteLength) {
-      return notFoundWorkerResponse();
-    }
-    if (route.block !== null) {
-      const blockOffset = route.block.offset;
-      const blockLength = route.block.length;
-      if (byteLength === 0 || blockOffset >= byteLength) {
-        return workerFileResponse(416, "Range Not Satisfiable", "content-range: bytes */" + byteLength, null);
-      }
-      const end = Math.min(blockOffset + blockLength, byteLength) - 1;
-      return workerFileResponse(
-        206,
-        "Partial Content",
-        "content-type: application/octet-stream\r\ncontent-range: bytes " +
-          blockOffset + "-" + end + "/" + byteLength,
-        route.isHead ? null : bytesToBase64(decoded.subarray(blockOffset, end + 1))
-      );
-    }
-    let rangeHeader = null;
-    if (Array.isArray(request.headers)) {
-      for (let i = 0; i < request.headers.length; i += 1) {
-        if (Array.isArray(request.headers[i]) &&
-            String(request.headers[i][0]).toLowerCase() === "range") {
-          rangeHeader = String(request.headers[i][1]);
-          break;
-        }
-      }
-    }
-    if (rangeHeader !== null && rangeHeader.startsWith("bytes=")) {
-      const specs = rangeHeader.slice(6).split(",");
-      if (specs.length > 16) {
-        rangeHeader = null;
-      } else {
-        const ranges = [];
-        let valid = true;
-        for (let i = 0; i < specs.length; i += 1) {
-          const spec = specs[i].trim();
-          let match = /^(\d+)-(\d+)$/.exec(spec);
-          if (match) {
-            const start = Number(match[1]);
-            const end = Number(match[2]);
-            if (start > end) { valid = false; break; }
-            if (start < byteLength) ranges.push({ start: start, end: Math.min(end, byteLength - 1) });
-            continue;
-          }
-          match = /^(\d+)-$/.exec(spec);
-          if (match) {
-            const start = Number(match[1]);
-            if (start < byteLength) ranges.push({ start: start, end: byteLength - 1 });
-            continue;
-          }
-          match = /^-(\d+)$/.exec(spec);
-          if (match) {
-            const suffix = Number(match[1]);
-            if (suffix > 0 && byteLength > 0) ranges.push({ start: Math.max(0, byteLength - suffix), end: byteLength - 1 });
-            continue;
-          }
-          valid = false;
-          break;
-        }
-        if (valid && ranges.length === 0) {
-          return workerFileResponse(416, "Range Not Satisfiable",
-            "content-range: bytes */" + byteLength + "\r\ncontent-length: 0", null);
-        }
-        if (valid && ranges.length === 1) {
-          const range = ranges[0];
-          return workerFileResponse(206, "Partial Content",
-            "content-type: " + contentType + "\r\ncontent-range: bytes " +
-              range.start + "-" + range.end + "/" + byteLength +
-              "\r\ncontent-length: " + (range.end - range.start + 1),
-            route.isHead ? null : bytesToBase64(decoded.subarray(range.start, range.end + 1)));
-        }
-        if (valid && ranges.length > 1) {
-          const boundary = "LastHavenWorkerRangeBoundary";
-          const chunks = [];
-          let total = 0;
-          for (let i = 0; i < ranges.length; i += 1) {
-            const range = ranges[i];
-            const header = "--" + boundary + "\r\nContent-Type: " + contentType +
-              "\r\nContent-Range: bytes " + range.start + "-" + range.end +
-              "/" + byteLength + "\r\n\r\n";
-            const head = new Uint8Array(header.length);
-            for (let j = 0; j < header.length; j += 1) head[j] = header.charCodeAt(j);
-            const body = decoded.subarray(range.start, range.end + 1);
-            chunks.push(head, body, new Uint8Array([13, 10]));
-            total += head.length + body.length + 2;
-          }
-          const closingText = "--" + boundary + "--\r\n";
-          const closing = new Uint8Array(closingText.length);
-          for (let j = 0; j < closingText.length; j += 1) closing[j] = closingText.charCodeAt(j);
-          chunks.push(closing);
-          total += closing.length;
-          const multipart = new Uint8Array(total);
-          let offset = 0;
-          for (let i = 0; i < chunks.length; i += 1) {
-            multipart.set(chunks[i], offset);
-            offset += chunks[i].length;
-          }
-          return workerFileResponse(206, "Partial Content",
-            "content-type: multipart/byteranges; boundary=" + boundary +
-              "\r\ncontent-length: " + total,
-            route.isHead ? null : bytesToBase64(multipart));
-        }
-      }
-    }
+    const result = xhrCore.servePayloadRequest(
+      bridgePayload,
+      method,
+      origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
+      origin + "/play",
+      Array.isArray(request.headers) ? request.headers : []
+    );
+    if (!result || result.kind !== "serve") return notFoundWorkerResponse();
+    const headers = result.headers.map((header) => header[0] + ": " + header[1]).join("\r\n");
     return workerFileResponse(
-      200,
-      "OK",
-      "Content-Type: " + contentType + "\r\nContent-Length: " + byteLength,
-      route.isHead ? null : base64
+      result.status,
+      result.statusText,
+      headers,
+      bytesToBase64(result.body)
     );
   }
 
