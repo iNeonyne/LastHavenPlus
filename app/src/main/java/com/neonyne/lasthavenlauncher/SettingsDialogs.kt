@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
@@ -459,8 +460,7 @@ internal fun UpdateScreen(
             color = DesignTokens.textPrimary,
           )
           if (update.patch != null) {
-            val patchMib =
-              String.format(java.util.Locale.US, "%.1f", update.patch.size / 1024.0 / 1024.0)
+            val patchMib = String.format(java.util.Locale.US, "%.1f", update.patch.size / 1024.0 / 1024.0)
             Text(
               stringResource(R.string.updates_delta_available, patchMib),
               color = DesignTokens.textSecondary,
