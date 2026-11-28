@@ -21,7 +21,6 @@ internal data class InstallerHandoffSnapshot(
 
 internal object UpdateInstallerStatePolicy {
   fun prepareCandidate(
-    pendingUri: String?,
     previousHandoffApkName: String?,
     candidateApkName: String,
   ): InstallerHandoffSnapshot =
