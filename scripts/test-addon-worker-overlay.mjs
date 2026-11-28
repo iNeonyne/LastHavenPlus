@@ -662,8 +662,8 @@ test("page serves addon GET file requests from the bridge payload", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.match(response.headers, /Content-Type: text\/plain/);
-  assert.match(response.headers, /Content-Length: 11/);
+  assert.match(response.headers, /content-type: text\\/plain/i);
+  assert.match(response.headers, /content-length: 11/i);
   assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "hello addon");
 });
 
@@ -678,7 +678,7 @@ test("page serves HEAD without body", () => {
   );
   assert.equal(response.status, 200);
   assert.equal(response.base64, null);
-  assert.match(response.headers, /Content-Length: 5/);
+  assert.match(response.headers, /content-length: 5/i);
 });
 
 test("page serves block slice requests with content-range", () => {
