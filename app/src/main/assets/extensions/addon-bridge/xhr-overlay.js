@@ -56,6 +56,8 @@
     "loadend"
   ];
 
+  const bundleCache = { revision: null, index: null };
+
   function contentTypeFor(payloadPath, isBlock) {
     if (isBlock) {
       return "application/octet-stream";
@@ -351,7 +353,6 @@
   const LOADING = 3;
   const DONE = 4;
   const states = new WeakMap();
-  const bundleCache = { revision: null, index: null };
   let outstandingRequests = 0;
 
   function releaseOutstanding(state) {
