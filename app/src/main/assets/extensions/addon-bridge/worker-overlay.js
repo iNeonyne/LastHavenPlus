@@ -283,19 +283,16 @@
         return new Promise(function (resolve, reject) {
           const xhr = new self.XMLHttpRequest();
           let settled = false;
-          function finish(callback, value) {
+          const finish = (callback, value) => {
             if (settled) return;
             settled = true;
-            if (signal) signal.removeEventListener("abort", onAbort);
+            signal.removeEventListener("abort", onAbort);
             callback(value);
-          }
-          function onAbort() {
-            const reason = signal && signal.reason !== undefined
-              ? signal.reason
-              : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
-            finish(reject, reason);
+          };
+          const onAbort = () => {
+            finish(reject, signal.reason);
             try { xhr.abort(); } catch (error) {}
-          }
+          };
           xhr.open(method, url.href, true);
           xhr.responseType = "arraybuffer";
           request.headers.forEach(function (value, name) {
@@ -317,9 +314,7 @@
                 catch (error) {}
               }
             }
-            if (!headers.has("content-type")) {
-              headers.set("content-type", "application/octet-stream");
-            }
+            if (!headers.has("content-type")) headers.set("content-type", "application/octet-stream");
             try {
               finish(resolve, new self.Response(method === "HEAD" ? null : xhr.response, {
                 status: xhr.status || 404,
@@ -331,11 +326,8 @@
           xhr.onerror = function () { finish(reject, new TypeError("Failed to fetch")); };
           xhr.ontimeout = function () { finish(reject, new TypeError("Fetch timed out")); };
           xhr.onabort = function () { finish(reject, new TypeError("Fetch aborted")); };
-          if (signal) {
-            if (signal.aborted) { onAbort(); return; }
-            signal.addEventListener("abort", onAbort, { once: true });
-            if (signal.aborted) { onAbort(); return; }
-          }
+          if (signal.aborted) { onAbort(); return; }
+          signal.addEventListener("abort", onAbort, { once: true });
           try { xhr.send(); } catch (error) { finish(reject, error); }
         });
       }
