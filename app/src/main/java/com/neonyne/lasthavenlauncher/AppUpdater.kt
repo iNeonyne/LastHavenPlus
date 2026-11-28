@@ -443,9 +443,7 @@ object AppUpdater {
         }
       }
         .recoverCatching { error ->
-          if (
-            isNoSpaceFailure(error)
-          ) {
+          if (isNoSpaceFailure(error)) {
             throw IOException(
               "Device storage ran out during the update. Free some space and try again.",
               error,
@@ -476,10 +474,11 @@ object AppUpdater {
   }
 
   private fun isNoSpaceFailure(error: Throwable): Boolean =
-    generateSequence(error) { it.cause }.any {
-      (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
-        (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
-    }
+    generateSequence(error) { it.cause }
+      .any {
+        (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
+          (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
+      }
 
   private fun requireStagingSpace(directory: File, apkSize: Long, patchSize: Long = 0) {
     val availableBytes =
