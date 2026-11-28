@@ -605,7 +605,7 @@ jobs:
     name: Android UI smoke (Poco X6 Pro landscape profile)
     needs: pull_request_validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -632,6 +632,8 @@ jobs:
 
       - name: Run UI smoke tests on x86_64 emulator (Poco X6 Pro profile)
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 35
           target: google_apis
@@ -641,6 +643,8 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          emulator-boot-timeout: 2400
+          disable-linux-hw-accel: false
           disable-animations: true
           script: |
             adb shell wm size 2712x1220
