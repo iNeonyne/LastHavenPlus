@@ -1463,4 +1463,82 @@
     writable: true,
     configurable: true
   });
+
+  // Fetch shares the exact route resolver and XHR response pipeline so path validation,
+  // bundle revision caching, range handling and built-in bundle masking cannot drift.
+  const NativeFetch = typeof global.fetch === "function" ? global.fetch : null;
+  if (NativeFetch && typeof global.Response === "function" &&
+      typeof global.Request === "function" && typeof global.Headers === "function") {
+    global.fetch = function (input, init) {
+      let request;
+      let href;
+      let method;
+      try {
+        href = input instanceof global.Request ? input.url : String(input);
+        method = String((init && init.method) ||
+          (input instanceof global.Request ? input.method : "GET")).toUpperCase();
+        const route = core.resolveRoute(method, href, baseHref());
+        if (!route || route.kind === "passthrough") {
+          return NativeFetch.call(global, input, init);
+        }
+        if (route.kind === "methodNotAllowed") {
+          return Promise.resolve(new global.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+        request = new global.Request(input, init);
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return Promise.resolve(new global.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+      } catch (_error) {
+        return NativeFetch.call(global, input, init);
+      }
+      return new Promise(function (resolve, reject) {
+        const xhr = new global.XMLHttpRequest();
+        xhr.open(request.method, request.url, true);
+        xhr.responseType = "arraybuffer";
+        request.headers.forEach(function (value, name) {
+          try { xhr.setRequestHeader(name, value); } catch (_error) {}
+        });
+        xhr.onload = function () {
+          const headers = new global.Headers();
+          const rawHeaders = xhr.getAllResponseHeaders();
+          for (const line of String(rawHeaders || "").split(/\r?\n/)) {
+            const separator = line.indexOf(":");
+            if (separator > 0) {
+              try {
+                headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
+              } catch (_error) {}
+            }
+          }
+          if (!headers.has("content-type")) {
+            headers.set("content-type", "application/octet-stream");
+          }
+          try {
+            resolve(new global.Response(request.method === "HEAD" ? null : xhr.response, {
+              status: xhr.status || 404,
+              statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
+              headers: headers
+            }));
+          } catch (error) {
+            reject(error);
+          }
+        };
+        xhr.onerror = function () { reject(new TypeError("Failed to fetch")); };
+        xhr.ontimeout = function () { reject(new TypeError("Fetch timed out")); };
+        xhr.onabort = function () { reject(new TypeError("Fetch aborted")); };
+        try {
+          xhr.send();
+        } catch (error) {
+          reject(error);
+        }
+      });
+    };
+  }
 })(typeof window !== "undefined" ? window : globalThis);
