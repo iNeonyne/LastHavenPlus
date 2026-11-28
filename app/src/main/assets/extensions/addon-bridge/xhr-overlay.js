@@ -315,7 +315,7 @@
     parseRange: parseRange,
     servePayloadRequest: function (payload, method, href, base, headers) {
       const route = resolveRoute(method, href, base);
-      if (!route || route.kind === "passthrough") return { kind: "passthrough" };
+      if (!route || route.kind === "passthrough") return { kind: "notFound" };
       const served = serveRoute(getIndexForPayload(payload), route, headers || [], null);
       if (served.kind === "passthrough") return { kind: "passthrough" };
       const response = served.kind === "serve" ? served.response : notFoundResponse(route);
