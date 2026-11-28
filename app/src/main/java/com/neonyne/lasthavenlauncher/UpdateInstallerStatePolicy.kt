@@ -66,20 +66,21 @@ internal object UpdateInstallerStatePolicy {
       return null
     }
     val segments = parsed.rawPath?.split("/")?.filter(String::isNotEmpty) ?: return null
-    val name = UpdateFileCleanup.managedApkName(
-      parsed.scheme,
-      parsed.rawAuthority,
-      segments,
-      packageName,
-    ) ?: return null
+    val name =
+      UpdateFileCleanup.managedApkName(
+        parsed.scheme,
+        parsed.rawAuthority,
+        segments,
+        packageName,
+      ) ?: return null
     if (parsed.rawPath != "/update_apks/$name") return null
     val directory = runCatching { updatesDirectory.canonicalFile }.getOrNull() ?: return null
     val apk = File(updatesDirectory, name)
-    val isSafeRegularFile =
-      runCatching {
-        !Files.isSymbolicLink(apk.toPath()) &&
-          Files.isRegularFile(apk.toPath(), LinkOption.NOFOLLOW_LINKS)
-      }.getOrDefault(false)
+    val isSafeRegularFile = runCatching {
+      !Files.isSymbolicLink(apk.toPath()) &&
+        Files.isRegularFile(apk.toPath(), LinkOption.NOFOLLOW_LINKS)
+    }
+      .getOrDefault(false)
     if (!isSafeRegularFile) return null
     val canonicalApk = runCatching { apk.canonicalFile }.getOrNull() ?: return null
     if (canonicalApk.parentFile != directory) return null
