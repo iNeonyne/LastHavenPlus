@@ -66,6 +66,38 @@ class UpdateManifestPolicyTest {
     assertFalse(UpdateManifestPolicy.isPatchCompatible("1.0.0", 1_000_000, "1.0.0", 999_999))
   }
 
+  @Test
+  fun invalidPatchFallsBackWithRedactedReason() {
+    val messages = mutableListOf<String>()
+    val patch =
+      UpdateManifestPolicy.optionalPatch<String>(messages::add) {
+        error("Missing private-asset-name at https://example.invalid/?token=secret")
+      }
+    org.junit.Assert.assertNull(patch)
+    assertEquals(
+      listOf(
+        "Differential patch metadata rejected (inconsistent release metadata). Using the full APK.",
+      ),
+      messages,
+    )
+  }
+
+  @Test
+  fun selectsFullApkWhenPatchIsAtLeastAsLarge() {
+    fun selectedDownload(patchSize: Long) =
+      UpdateFallback.withFullFallback(
+        preferDelta = UpdateManifestPolicy.isPatchSizeEligible(patchSize, 100, 500),
+        deltaAttempt = { "patch" },
+        fullAttempt = { "full" },
+      )
+
+    assertEquals("patch", selectedDownload(99))
+    assertEquals("full", selectedDownload(100))
+    assertEquals("full", selectedDownload(101))
+    assertFalse(UpdateManifestPolicy.isPatchSizeEligible(501, 600, 500))
+    assertFalse(UpdateManifestPolicy.isPatchSizeEligible(0, 100, 500))
+  }
+
   private fun validate(
     schemaVersion: Int = 1,
     manifestVersion: String = "1.1.0",
