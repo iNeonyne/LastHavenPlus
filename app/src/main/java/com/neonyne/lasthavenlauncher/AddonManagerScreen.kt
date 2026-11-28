@@ -55,6 +55,7 @@ fun AddonManagerScreen(
   replacementFolders: List<String>? = null,
   onConfirmReplacement: () -> Unit = {},
   onCancelReplacement: () -> Unit = {},
+  showAddonRuntimeNotice: Boolean = false,
 ) {
   val dependencyReport = remember(snapshot) { AddonDependencyAnalyzer.analyze(snapshot.addons) }
   var pendingRemoval by remember { mutableStateOf<String?>(null) }
@@ -135,6 +136,7 @@ fun AddonManagerScreen(
         )
       }
     }
+    if (showAddonRuntimeNotice) AddonRuntimeNotice()
     if (reloadRequired) {
       Text(
         stringResource(R.string.addon_manager_reload_required),

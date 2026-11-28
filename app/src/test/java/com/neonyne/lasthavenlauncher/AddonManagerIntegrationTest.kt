@@ -91,6 +91,24 @@ class AddonManagerIntegrationTest {
   }
 
   @Test
+  fun runtimeNoticeNavigationIgnoresCallbacksFromReplacedOrCrashedSessions() {
+    val controller = source("GameSessionController.kt")
+    assertTrue(
+      controller.contains(
+        "fun isStaleSessionCallback(): Boolean = !callbackGate.accepts(callbackGeneration)",
+      ),
+    )
+    val locationChange =
+      controller
+        .substringAfter("override fun onLocationChange")
+        .substringBefore("override fun onLoadRequest")
+    val guard = locationChange.indexOf("if (isStaleSessionCallback() || sessionCrashed) return")
+    val update =
+      locationChange.indexOf("transition { GameSessionActions.onLocationChange(it, url) }")
+    assertTrue(guard >= 0 && update > guard)
+  }
+
+  @Test
   fun existingGameSessionControllerRemainsCompositionScopedAcrossManagerNavigation() {
     val main = source("MainActivity.kt")
     assertTrue(main.contains("val gameSessionController = remember { GameSessionController() }"))

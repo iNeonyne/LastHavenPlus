@@ -43,6 +43,7 @@ class GameSessionController {
   private var sessionCrashed by mutableStateOf(false)
   private var hasLoadedGame by mutableStateOf(false)
   private var hasCompletedLoad by mutableStateOf(false)
+  private var showAddonRuntimeNotice by mutableStateOf(false)
 
   val uiState: GameSessionUiState
     get() = currentState()
@@ -196,6 +197,7 @@ class GameSessionController {
       hasLoadedGame = hasLoadedGame,
       hasCompletedLoad = hasCompletedLoad,
       reloadInProgress = reloadAttempt != null,
+      showAddonRuntimeNotice = showAddonRuntimeNotice,
     )
 
   private fun transition(transform: (GameSessionUiState) -> GameSessionUiState) {
@@ -205,6 +207,7 @@ class GameSessionController {
     sessionCrashed = next.sessionCrashed
     hasLoadedGame = next.hasLoadedGame
     hasCompletedLoad = next.hasCompletedLoad
+    showAddonRuntimeNotice = next.showAddonRuntimeNotice
   }
 
   private fun handleProcessFailure(context: Context, message: String) {
@@ -282,6 +285,16 @@ class GameSessionController {
     )
     geckoSession.setNavigationDelegate(
       object : GeckoSession.NavigationDelegate {
+        override fun onLocationChange(
+          session: GeckoSession,
+          url: String?,
+          perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+          hasUserGesture: Boolean,
+        ) {
+          if (isStaleSessionCallback() || sessionCrashed) return
+          transition { GameSessionActions.onLocationChange(it, url) }
+        }
+
         override fun onLoadRequest(
           session: GeckoSession,
           request: GeckoSession.NavigationDelegate.LoadRequest,

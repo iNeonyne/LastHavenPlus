@@ -394,11 +394,11 @@ private fun LastHavenApp(
           )
           onDispose { resolver.unregisterContentObserver(listener) }
         }
-        val gamePresentation = gameSessionController.uiState.presentation
+        val gameUiState = gameSessionController.uiState
         Box(modifier = Modifier.fillMaxSize()) {
           GameScreen(
             session = gameSessionController.session,
-            presentation = gamePresentation,
+            presentation = gameUiState.presentation,
             onRetry = reloadGame,
             onRestore = reloadGame,
           )
@@ -425,6 +425,7 @@ private fun LastHavenApp(
                 navigate(LauncherNavigationPolicy.openAddonManager(navigation))
               },
               addonReloadRequired = addonReloadRequired,
+              showAddonRuntimeNotice = gameUiState.showAddonRuntimeNotice,
               onReturnToGame = {
                 navigate(LauncherNavigationPolicy.returnToGame(navigation))
               },
@@ -459,6 +460,7 @@ private fun LastHavenApp(
 
       Screen.AddonManager ->
         AddonManagerHost(
+          showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
           onBack = { libraryChanged ->
             if (libraryChanged) {
               addonRevision += 1
