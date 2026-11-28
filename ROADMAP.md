@@ -49,7 +49,7 @@ Update this file when strategic priorities, sequence or release direction change
 <!-- ROADMAP-LIVE-START -->
 ## Live issue and PR inventory
 
-Generated: 2026-11-28T19:43:21+00:00
+Generated: 2026-11-28T20:12:42+00:00
 Source of truth: live GitHub Issues, pull requests and labels. This section is generated automatically; do not edit it manually.
 
 Every open issue is listed below, grouped by its current priority. Opening a newer issue or PR does not supersede an older one. Duplicates and supersession must be explicitly reviewed and linked in GitHub.
@@ -83,7 +83,7 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 - [#232 — P2 — Verify and constrain GeckoView popup and new-session requests](https://github.com/iNeonyne/LastHavenPlus/issues/232) — bug, P2, security
 - [#234 — P2 — Apply small updater, bridge protocol and archive safety cleanups](https://github.com/iNeonyne/LastHavenPlus/issues/234) — P2, maintenance
 - [#235 — P2 — Preserve explicit return destinations when opening Diagnostics](https://github.com/iNeonyne/LastHavenPlus/issues/235) — bug, P2
-- [#243 — P2 — Include version and channel in published APK asset names](https://github.com/iNeonyne/LastHavenPlus/issues/243) — enhancement, P2
+- [#243 — P2 — Include version and channel in published APK asset names](https://github.com/iNeonyne/LastHavenPlus/issues/243) — enhancement, P2, coderabbit-fix
 - [#264 — P2 — Avoid inefficient delta downloads and preflight updater storage](https://github.com/iNeonyne/LastHavenPlus/issues/264) — P2, maintenance, coderabbit-fix
 
 #### P3
@@ -96,6 +96,7 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 
 - [#250 — ui: start landscape launcher redesign and POCO smoke coverage (#248)](https://github.com/iNeonyne/LastHavenPlus/pull/250) (beta <- chaty/native-landscape-ui-248)
 - [#266 — fix: preflight updater storage and skip oversized deltas](https://github.com/iNeonyne/LastHavenPlus/pull/266) (beta <- coderabbit/issue-264-updater-storage)
+- [#267 — Report malformed differential patch metadata before full APK fallback](https://github.com/iNeonyne/LastHavenPlus/pull/267) (beta <- coderabbit/issue-4-patch-metadata)
 
 ### Recently completed (last 30 days)
 
