@@ -260,6 +260,71 @@
       } catch (error) {
         return nativeFetch.call(self, input, init);
       }
+      // Route addon-file fetches through the existing worker XHR forwarder. This keeps
+      // payload validation and byte/range serving in the page bridge instead of duplicating it.
+      let addonCandidate = false;
+      if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
+        const rawPath = url.pathname.startsWith("/game/")
+          ? url.pathname.slice(6)
+          : url.pathname.startsWith("/blocks/")
+            ? url.pathname.slice(8)
+            : "";
+        if (rawPath) {
+          let decodedPrefix = "";
+          for (const segment of rawPath.split("/").slice(0, 3)) {
+            try { decodedPrefix += decodeURIComponent(segment) + "/"; }
+            catch (error) { break; }
+            if (decodedPrefix.startsWith("Interface/AddOns/")) {
+              addonCandidate = true;
+              break;
+            }
+          }
+        }
+      }
+      if (addonCandidate) {
+        if (method !== "GET" && method !== "HEAD") {
+          return Promise.resolve(new self.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+        let request;
+        try { request = new self.Request(input, init); }
+        catch (error) { return nativeFetch.call(self, input, init); }
+        return new Promise(function (resolve, reject) {
+          const xhr = new self.XMLHttpRequest();
+          xhr.open(method, url.href, true);
+          xhr.responseType = "arraybuffer";
+          request.headers.forEach(function (value, name) {
+            try { xhr.setRequestHeader(name, value); } catch (error) {}
+          });
+          xhr.onload = function () {
+            const headers = new self.Headers();
+            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\\r?\\n/)) {
+              const separator = line.indexOf(":");
+              if (separator > 0) {
+                try { headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim()); }
+                catch (error) {}
+              }
+            }
+            if (!headers.has("content-type")) {
+              headers.set("content-type", "application/octet-stream");
+            }
+            try {
+              resolve(new self.Response(method === "HEAD" ? null : xhr.response, {
+                status: xhr.status || 404,
+                statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
+                headers: headers
+              }));
+            } catch (error) { reject(error); }
+          };
+          xhr.onerror = function () { reject(new TypeError("Failed to fetch")); };
+          xhr.ontimeout = function () { reject(new TypeError("Fetch timed out")); };
+          xhr.onabort = function () { reject(new TypeError("Fetch aborted")); };
+          try { xhr.send(); } catch (error) { reject(error); }
+        });
+      }
       if (method !== "GET" || url.origin !== self.location.origin ||
           url.pathname !== "/game-manifest.txt" || url.search !== "" || url.hash !== "") {
         return nativeFetch.call(self, input, init);
