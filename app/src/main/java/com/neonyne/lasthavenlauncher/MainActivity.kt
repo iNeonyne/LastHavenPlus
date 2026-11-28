@@ -229,14 +229,18 @@ class MainActivity : ComponentActivity() {
         },
       )
     } catch (_: Exception) {
-      val rollback =
-        preferences
-          .edit()
-          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-          .putString(KEY_PENDING_UPDATE_URI, uri.toString())
-      if (previousHandoff == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
-      else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, previousHandoff)
-      if (!runCatching { rollback.commit() }.getOrDefault(false)) {
+      val restored =
+        runCatching {
+          val rollback =
+            preferences
+              .edit()
+              .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+              .putString(KEY_PENDING_UPDATE_URI, uri.toString())
+          if (previousHandoff == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
+          else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, previousHandoff)
+          rollback.commit()
+        }.getOrDefault(false)
+      if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
       pendingUpdateUri = uri
@@ -244,13 +248,16 @@ class MainActivity : ComponentActivity() {
       return
     }
 
-    val promote =
-      preferences
-        .edit()
-        .putString(KEY_INSTALLER_HANDOFF_APK_NAME, handoffApkName)
-        .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-        .remove(KEY_PENDING_UPDATE_URI)
-    if (!runCatching { promote.commit() }.getOrDefault(false)) {
+    val promoted =
+      runCatching {
+        preferences
+          .edit()
+          .putString(KEY_INSTALLER_HANDOFF_APK_NAME, handoffApkName)
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .remove(KEY_PENDING_UPDATE_URI)
+          .commit()
+      }.getOrDefault(false)
+    if (!promoted) {
       // The candidate was committed before launch and remains protected if promotion fails.
       Diagnostics.warn(this, "Updater", "Installer opened, but handoff state promotion failed")
     }
