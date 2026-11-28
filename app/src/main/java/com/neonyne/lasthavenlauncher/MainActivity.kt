@@ -216,7 +216,7 @@ class MainActivity : ComponentActivity() {
           addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         },
       )
-    } catch (error: Exception) {
+    } catch (_: Exception) {
       val rollback =
         preferences
           .edit()
@@ -253,8 +253,13 @@ class MainActivity : ComponentActivity() {
         loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
     val uri = pendingUpdateUri
-    if (UpdateInstallerStatePolicy.shouldResumeInstaller(packageManager.canRequestPackageInstalls(), uri?.toString())) {
-      installUpdate(uri!!)
+    if (
+      UpdateInstallerStatePolicy.shouldResumeInstaller(
+        packageManager.canRequestPackageInstalls(),
+        uri?.toString(),
+      )
+    ) {
+      uri?.let(::installUpdate)
     }
   }
 }
