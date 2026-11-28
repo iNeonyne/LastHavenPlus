@@ -1335,10 +1335,10 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     },
   });
   dispatchBoot();
-  const pending = context.self.fetch(new Request(
-    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+  const pending = context.self.fetch(
+    new Request("https://lasthavens.com/game/Interface/AddOns/Foo/main.lua"),
     { headers: { range: "bytes=2-5" } },
-  ));
+  );
   await Promise.resolve();
   await Promise.resolve();
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
