@@ -1420,7 +1420,7 @@ test("pthread worker fetch supports HEAD with headers and an empty body", async 
     requestId: request.requestId,
     status: 200,
     statusText: "OK",
-    headers: ["content-type: text/plain", "content-length: 11"].join("\\r\\n"),
+    headers: ["content-type: text/plain", "content-length: 11"].join("\r\n"),
     base64: null,
   });
   const response = await pending;
