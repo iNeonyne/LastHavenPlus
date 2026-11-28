@@ -517,15 +517,29 @@ test("page Worker wrapper passes non-target workers through untouched", () => {
   }
 });
 
-test("page Worker wrapper intercepts all validated pthread workers, not only the first URL", () => {
+test("page Worker wrapper intercepts all validated pthread workers and preserves options", () => {
   const { context, constructed } = createPageContext();
   vm.runInContext(`
     new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
-    new Worker("https://lasthavens.com/game/other-worker.js", { name: "Emscripten-PTHREAD-2" });
+    new Worker("https://lasthavens.com/game/other-worker.js", {
+      name: "Emscripten-PTHREAD-2",
+      credentials: "include",
+    });
   `, context);
   assert.equal(constructed.length, 2);
   assert.ok(constructed[0].url.startsWith("blob:"));
   assert.ok(constructed[1].url.startsWith("blob:"));
+  assert.equal(constructed[1].options.credentials, "include");
+});
+
+test("page Worker wrapper resolves URL objects like the reference XPI", () => {
+  const { context, constructed } = createPageContext();
+  vm.runInContext(`
+    new Worker(new URL(${JSON.stringify(WORKER_URL)}), { name: "em-pthread" });
+  `, context);
+  assert.equal(constructed.length, 1);
+  assert.ok(constructed[0].url.startsWith("blob:"));
+  assert.equal(constructed[0].options.name, "em-pthread");
 });
 
 test("intercepted worker bootstraps through a Blob with the exact original url", async () => {
