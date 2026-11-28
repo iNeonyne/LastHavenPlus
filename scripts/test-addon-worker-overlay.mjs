@@ -218,6 +218,7 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     imported: [],
     closed: false,
     posted: [],
+    timers: [],
     onmessage: null,
     listeners: new Map(),
     location: { href: "blob:https://lasthavens.com/worker-uuid", origin: "https://lasthavens.com" },
@@ -261,11 +262,16 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     TextEncoder,
     atob,
     btoa,
-    setTimeout: (fn) => {
-      fn();
-      return 0;
+    setTimeout: (fn, ms) => {
+      const timer = { id: scope.timers.length + 1, fn, ms, cleared: false };
+      scope.timers.push(timer);
+      if (ms === 0) fn();
+      return timer.id;
     },
-    clearTimeout: () => {},
+    clearTimeout: (id) => {
+      const timer = scope.timers.find((entry) => entry.id === id);
+      if (timer) timer.cleared = true;
+    },
     Number,
     Math,
     Object,
@@ -1423,4 +1429,18 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
   }, xhrCore);
   assert.equal(builtinPassThrough.status, 0);
   assert.equal(builtinPassThrough.statusText, "LH Native Passthrough");
+});
+
+
+test("pthread worker fetch has a bounded bridge timeout", async () => {
+  const { core } = createPageContext();
+  const { context, scope, dispatchBoot } = bootWorkerScope(core);
+  dispatchBoot();
+  const pending = context.self.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+  );
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "worker addon request must have a 20-second timeout");
+  timer.fn();
+  await assert.rejects(pending, /Fetch timed out/);
 });
