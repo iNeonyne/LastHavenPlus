@@ -1,9 +1,9 @@
 package com.neonyne.lasthavenlauncher
 
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.net.URI
 
 /** Validates and restores a persisted, user-confirmed Android installer handoff. */
 internal interface PendingInstallerStateStore {
