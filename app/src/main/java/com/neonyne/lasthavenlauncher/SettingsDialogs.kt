@@ -279,7 +279,7 @@ private fun SettingsNavigationFrame(
                     else androidx.compose.ui.graphics.Color.Transparent,
                   )
                   .clickable { onSelect(destination) }
-                  .semantics { selected = isSelected }
+                  .semantics { this.selected = isSelected }
                   .padding(horizontal = 10.dp, vertical = 12.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(10.dp),
