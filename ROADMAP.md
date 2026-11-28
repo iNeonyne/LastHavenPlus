@@ -49,7 +49,7 @@ Update this file when strategic priorities, sequence or release direction change
 <!-- ROADMAP-LIVE-START -->
 ## Live issue and PR inventory
 
-Generated: 2026-11-28T21:24:01+00:00
+Generated: 2026-11-28T22:19:14+00:00
 Source of truth: live GitHub Issues, pull requests and labels. This section is generated automatically; do not edit it manually.
 
 Every open issue is listed below, grouped by its current priority. Opening a newer issue or PR does not supersede an older one. Duplicates and supersession must be explicitly reviewed and linked in GitHub.
@@ -65,7 +65,6 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 #### P1
 
 - [#19 — P1 — Add an opt-in beta release channel to the updater](https://github.com/iNeonyne/LastHavenPlus/issues/19) — enhancement, P1
-- [#248 — P1 — Native landscape UX and POCO X6 Pro layout](https://github.com/iNeonyne/LastHavenPlus/issues/248) — enhancement, P1, coderabbit-fix
 - [#271 — P1 — Port XPI fetch interception for addon file routes](https://github.com/iNeonyne/LastHavenPlus/issues/271) — enhancement, P1
 - [#272 — P1 — Add Android emulator CI infrastructure for landscape UI smoke tests](https://github.com/iNeonyne/LastHavenPlus/issues/272) — enhancement, P1
 - [#273 — P1 — Add focused Android instrumentation smoke coverage for launcher UI](https://github.com/iNeonyne/LastHavenPlus/issues/273) — enhancement, P1
@@ -97,14 +96,15 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 
 ### Open pull requests
 
-- [#250 — ui: compact landscape launcher UI and settings redesign (#248)](https://github.com/iNeonyne/LastHavenPlus/pull/250) (beta <- chaty/native-landscape-ui-248)
 - [#266 — fix: preflight updater storage and skip oversized deltas](https://github.com/iNeonyne/LastHavenPlus/pull/266) (beta <- coderabbit/issue-264-updater-storage)
 - [#267 — Report malformed differential patch metadata before full APK fallback](https://github.com/iNeonyne/LastHavenPlus/pull/267) (beta <- coderabbit/issue-4-patch-metadata)
 - [#268 — Resolve versioned APKs from update manifests](https://github.com/iNeonyne/LastHavenPlus/pull/268) (beta <- coderabbit/issue-243-versioned-apk)
+- [#274 — feat(addons): serve addon files through fetch in page and pthread workers](https://github.com/iNeonyne/LastHavenPlus/pull/274) (beta <- chaty/addon-fetch-parity)
 
 ### Recently completed (last 30 days)
 
 - [#263 — P2 — Bound remote release notes before displaying them](https://github.com/iNeonyne/LastHavenPlus/issues/263)
+- [#248 — P1 — Native landscape UX and POCO X6 Pro layout](https://github.com/iNeonyne/LastHavenPlus/issues/248)
 - [#245 — P0 — Diagnose and implement actual enabled-addon script injection](https://github.com/iNeonyne/LastHavenPlus/issues/245)
 - [#244 — P1 — Make the game reload action reliably navigate and confirm completion](https://github.com/iNeonyne/LastHavenPlus/issues/244)
 - [#233 — P2 — Document the security trust model for installed addons](https://github.com/iNeonyne/LastHavenPlus/issues/233)
