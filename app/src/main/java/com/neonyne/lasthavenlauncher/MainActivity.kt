@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-    pendingUpdateUri = preferences.getString(KEY_PENDING_UPDATE_URI, null)?.let(Uri::parse)
+    pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
     WindowCompat.setDecorFitsSystemWindows(window, true)
     setContent {
@@ -117,37 +117,96 @@ class MainActivity : ComponentActivity() {
     GameplayUiPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyGameplayUi)
   }
 
+  private fun loadPendingUpdateUri(preferences: SharedPreferences): Uri? {
+    val store =
+      object : PendingInstallerStateStore {
+        override fun getString(key: String): String? = preferences.getString(key, null)
+
+        override fun remove(key: String): Boolean = preferences.edit().remove(key).commit()
+      }
+    val rawUri =
+      UpdateInstallerStatePolicy.loadPendingUri(
+        store,
+        packageName,
+        File(filesDir, "updates"),
+        onInvalid = {
+          Diagnostics.warn(this, "Updater", "Discarded invalid pending installer state")
+        },
+        onClearFailure = {
+          Diagnostics.error(this, "Updater", "Could not clear invalid pending installer state")
+        },
+      )
+    return rawUri?.let(Uri::parse)
+  }
+
   private fun installUpdate(uri: Uri) {
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+    val validatedUri =
+      UpdateInstallerStatePolicy.validatedPendingUri(
+        uri.toString(),
+        packageName,
+        File(filesDir, "updates"),
+      )
+    val handoffApkName =
+      validatedUri?.let { value ->
+        UpdateFileCleanup.managedApkName(Uri.parse(value), packageName)
+      }
+    if (handoffApkName == null) {
+      pendingUpdateUri = null
+      val cleared =
+        preferences
+          .edit()
+          .remove(KEY_PENDING_UPDATE_URI)
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .commit()
+      Diagnostics.warn(this, "Updater", "Discarded invalid or missing update installer APK")
+      if (!cleared) {
+        Diagnostics.error(this, "Updater", "Could not clear invalid update installer state")
+      }
+      return
+    }
     if (!packageManager.canRequestPackageInstalls()) {
       pendingUpdateUri = uri
-      check(preferences.edit().putString(KEY_PENDING_UPDATE_URI, uri.toString()).commit()) {
-        "Could not save the pending update installer request"
+      if (!preferences.edit().putString(KEY_PENDING_UPDATE_URI, uri.toString()).commit()) {
+        Diagnostics.error(this, "Updater", "Could not persist pending installer permission state")
+        return
       }
-      startActivity(
-        Intent(
-          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-          Uri.parse("package:$packageName"),
-        ),
-      )
+      try {
+        startActivity(
+          Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:$packageName"),
+          ),
+        )
+      } catch (_: Exception) {
+        Diagnostics.error(this, "Updater", "Could not open installer permission settings")
+      }
       return
     }
 
-    val handoffApkName =
-      UpdateFileCleanup.managedApkName(uri, packageName)
-        ?: error("Update installer URI does not reference a managed APK")
     val previousHandoff = preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null)
 
     // Persist a candidate before handing the URI to Android. If the process dies between the
     // launch and promotion, cleanup protects both the previous handoff and this candidate.
-    check(
-      preferences
+    if (
+      !preferences
         .edit()
         .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, handoffApkName)
         .remove(KEY_PENDING_UPDATE_URI)
-        .commit(),
+        .commit()
     ) {
-      "Could not protect the APK before installer handoff"
+      pendingUpdateUri = uri
+      val restored =
+        preferences
+          .edit()
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .putString(KEY_PENDING_UPDATE_URI, uri.toString())
+          .commit()
+      Diagnostics.error(this, "Updater", "Could not persist installer handoff state")
+      if (!restored) {
+        Diagnostics.error(this, "Updater", "Could not restore pending installer state")
+      }
+      return
     }
 
     try {
@@ -169,11 +228,7 @@ class MainActivity : ComponentActivity() {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
       pendingUpdateUri = uri
-      Diagnostics.error(
-        this,
-        "Updater",
-        "Could not open Android package installer: ${error.message}",
-      )
+      Diagnostics.error(this, "Updater", "Could not open Android package installer; pending update retained")
       return
     }
 
@@ -195,13 +250,11 @@ class MainActivity : ComponentActivity() {
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
     if (pendingUpdateUri == null) {
       pendingUpdateUri =
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-          .getString(KEY_PENDING_UPDATE_URI, null)
-          ?.let(Uri::parse)
+        loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
     val uri = pendingUpdateUri
-    if (uri != null && packageManager.canRequestPackageInstalls()) {
-      installUpdate(uri)
+    if (UpdateInstallerStatePolicy.shouldResumeInstaller(packageManager.canRequestPackageInstalls(), uri?.toString())) {
+      installUpdate(uri!!)
     }
   }
 }
