@@ -49,7 +49,7 @@ Update this file when strategic priorities, sequence or release direction change
 <!-- ROADMAP-LIVE-START -->
 ## Live issue and PR inventory
 
-Generated: 2026-11-28T21:09:13+00:00
+Generated: 2026-11-28T21:15:10+00:00
 Source of truth: live GitHub Issues, pull requests and labels. This section is generated automatically; do not edit it manually.
 
 Every open issue is listed below, grouped by its current priority. Opening a newer issue or PR does not supersede an older one. Duplicates and supersession must be explicitly reviewed and linked in GitHub.
@@ -67,6 +67,8 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 - [#19 — P1 — Add an opt-in beta release channel to the updater](https://github.com/iNeonyne/LastHavenPlus/issues/19) — enhancement, P1
 - [#248 — P1 — Native landscape UX, POCO X6 Pro layout and Android UI smoke coverage](https://github.com/iNeonyne/LastHavenPlus/issues/248) — enhancement, P1, coderabbit-fix
 - [#271 — P1 — Port XPI fetch interception for addon file routes](https://github.com/iNeonyne/LastHavenPlus/issues/271) — enhancement, P1
+- [#272 — P1 — Add Android emulator CI infrastructure for landscape UI smoke tests](https://github.com/iNeonyne/LastHavenPlus/issues/272) — enhancement, P1
+- [#273 — P1 — Add focused Android instrumentation smoke coverage for launcher UI](https://github.com/iNeonyne/LastHavenPlus/issues/273) — enhancement, P1
 
 #### P2
 
