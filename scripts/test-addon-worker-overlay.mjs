@@ -1351,6 +1351,18 @@ test("pthread worker fetch honors AbortSignal and releases its bridge request", 
   assert.equal(timer.cleared, true, "aborting should release the in-flight timer");
 });
 
+test("pthread fetch keeps game-manifest appending after addon fetch installation", async () => {
+  const { core } = createPageContext();
+  const { context, dispatchBoot } = bootWorkerScope(core);
+  dispatchBoot(undefined, {
+    enabledFolders: ["Foo"],
+    manifestEntries: [{ path: "Interface/AddOns/Foo/main.lua", sizeBytes: 12 }],
+  });
+  const response = await context.self.fetch("https://lasthavens.com/game-manifest.txt");
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /12\\tInterface\\/AddOns\\/Foo\\/main\\.lua/);
+});
+
 test("pthread worker fetch forwards addon requests through the bounded bridge", async () => {
   const { core } = createPageContext();
   const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
