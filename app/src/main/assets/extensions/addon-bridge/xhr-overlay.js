@@ -311,6 +311,26 @@
     parseBlock: parseBlock,
     resolveRoute: resolveRoute,
     parseRange: parseRange,
+    servePayloadRequest: function (payload, method, href, base, headers) {
+      const route = resolveRoute(method, href, base);
+      if (!route || route.kind === "passthrough") return { kind: "passthrough" };
+      const served = serveRoute(getIndexForPayload(payload), route, headers || [], null);
+      if (served.kind === "passthrough") return { kind: "passthrough" };
+      const response = served.kind === "serve" ? served.response : notFoundResponse(route);
+      const responseHeaders = [["content-type", response.contentType]];
+      for (const header of response.headers || []) responseHeaders.push(header);
+      const length = Number.isSafeInteger(response.headLength)
+        ? response.headLength
+        : response.body.length;
+      responseHeaders.push(["content-length", String(length)]);
+      return {
+        kind: "serve",
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders,
+        body: response.body
+      };
+    },
     utf8Decode: utf8Decode
   });
   Object.defineProperty(global, CORE_KEY, {
