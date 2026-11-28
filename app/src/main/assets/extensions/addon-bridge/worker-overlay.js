@@ -279,8 +279,23 @@
         let request;
         try { request = new self.Request(input instanceof self.Request ? input : url.href, init); }
         catch (error) { return nativeFetch.call(self, input, init); }
+        const signal = request.signal;
         return new Promise(function (resolve, reject) {
           const xhr = new self.XMLHttpRequest();
+          let settled = false;
+          function finish(callback, value) {
+            if (settled) return;
+            settled = true;
+            if (signal) signal.removeEventListener("abort", onAbort);
+            callback(value);
+          }
+          function onAbort() {
+            const reason = signal && signal.reason !== undefined
+              ? signal.reason
+              : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+            finish(reject, reason);
+            try { xhr.abort(); } catch (error) {}
+          }
           xhr.open(method, url.href, true);
           xhr.responseType = "arraybuffer";
           request.headers.forEach(function (value, name) {
@@ -288,11 +303,14 @@
           });
           xhr.onload = function () {
             if (xhr.status === 0 && xhr.statusText === "LH Native Passthrough") {
-              nativeFetch.call(self, request).then(resolve, reject);
+              nativeFetch.call(self, request).then(
+                function (response) { finish(resolve, response); },
+                function (error) { finish(reject, error); }
+              );
               return;
             }
             const headers = new self.Headers();
-            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\r?\n/)) {
+            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\\r?\\n/)) {
               const separator = line.indexOf(":");
               if (separator > 0) {
                 try { headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim()); }
@@ -303,17 +321,22 @@
               headers.set("content-type", "application/octet-stream");
             }
             try {
-              resolve(new self.Response(method === "HEAD" ? null : xhr.response, {
+              finish(resolve, new self.Response(method === "HEAD" ? null : xhr.response, {
                 status: xhr.status || 404,
                 statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
                 headers: headers
               }));
-            } catch (error) { reject(error); }
+            } catch (error) { finish(reject, error); }
           };
-          xhr.onerror = function () { reject(new TypeError("Failed to fetch")); };
-          xhr.ontimeout = function () { reject(new TypeError("Fetch timed out")); };
-          xhr.onabort = function () { reject(new TypeError("Fetch aborted")); };
-          try { xhr.send(); } catch (error) { reject(error); }
+          xhr.onerror = function () { finish(reject, new TypeError("Failed to fetch")); };
+          xhr.ontimeout = function () { finish(reject, new TypeError("Fetch timed out")); };
+          xhr.onabort = function () { finish(reject, new TypeError("Fetch aborted")); };
+          if (signal) {
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener("abort", onAbort, { once: true });
+            if (signal.aborted) { onAbort(); return; }
+          }
+          try { xhr.send(); } catch (error) { finish(reject, error); }
         });
       }
       if (method !== "GET" || url.origin !== self.location.origin ||
