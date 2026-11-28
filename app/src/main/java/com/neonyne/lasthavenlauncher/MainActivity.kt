@@ -209,14 +209,13 @@ class MainActivity : ComponentActivity() {
       }
     ) {
       pendingUpdateUri = uri
-      val restored =
-        UpdateInstallerStatePolicy.commitSafely {
-          preferences
-            .edit()
-            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-            .putString(KEY_PENDING_UPDATE_URI, uri.toString())
-            .commit()
-        }
+      val restored = UpdateInstallerStatePolicy.commitSafely {
+        preferences
+          .edit()
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .putString(KEY_PENDING_UPDATE_URI, uri.toString())
+          .commit()
+      }
       Diagnostics.error(this, "Updater", "Could not persist installer handoff state")
       if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore pending installer state")
