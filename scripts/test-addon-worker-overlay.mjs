@@ -653,12 +653,13 @@ test("native workers do not consume intercepted worker slots", () => {
 });
 
 test("page serves addon GET file requests from the bridge payload", () => {
-  const { core, getPayload, setPayload } = createPageContext();
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello addon") } }] });
   const response = core.serveWorkerFileRequest(
     getPayload(),
     { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 200);
   assert.match(response.headers, /Content-Type: text\/plain/);
@@ -667,12 +668,13 @@ test("page serves addon GET file requests from the bridge payload", () => {
 });
 
 test("page serves HEAD without body", () => {
-  const { core, getPayload, setPayload } = createPageContext();
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
   const response = core.serveWorkerFileRequest(
     getPayload(),
     { requestId: "r1", method: "HEAD", path: "/game/Interface/AddOns/Foo/main.lua" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 200);
   assert.equal(response.base64, null);
@@ -1341,7 +1343,7 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     requestId: request.requestId,
     status: 206,
     statusText: "Partial Content",
-    headers: "content-type: text/plain\\r\\ncontent-range: bytes 2-5/10",
+    headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\\r\\n"),
     base64: Buffer.from("2345").toString("base64"),
   });
   const response = await pending;
