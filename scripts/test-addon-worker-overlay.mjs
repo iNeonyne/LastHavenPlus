@@ -662,7 +662,7 @@ test("page serves addon GET file requests from the bridge payload", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.match(response.headers, /content-type: text\\/plain/i);
+  assert.ok(response.headers.toLowerCase().includes("content-type: text/plain"));
   assert.match(response.headers, /content-length: 11/i);
   assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "hello addon");
 });
