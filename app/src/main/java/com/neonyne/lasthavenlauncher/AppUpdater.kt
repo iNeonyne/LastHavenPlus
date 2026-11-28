@@ -414,10 +414,13 @@ object AppUpdater {
             },
             onDeltaFailure = { error ->
               progressTracker.onFallbackToFull()
+              val reason =
+                if (isNoSpaceFailure(error)) "device storage is insufficient"
+                else "download or verification failed"
               Diagnostics.warn(
                 appContext,
                 "Updater",
-                "Differential update failed; falling back to full APK: ${error.message}",
+                "Differential update failed ($reason); falling back to full APK",
               )
             },
           )
@@ -441,11 +444,7 @@ object AppUpdater {
       }
         .recoverCatching { error ->
           if (
-            generateSequence(error) { it.cause }
-              .any {
-                (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
-                  (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
-              }
+            isNoSpaceFailure(error)
           ) {
             throw IOException(
               "Device storage ran out during the update. Free some space and try again.",
@@ -460,12 +459,27 @@ object AppUpdater {
           Diagnostics.info(appContext, "Updater", "Update download and validation succeeded")
         }
         .onFailure {
-          setProgressStage(UpdateStage.FAILED, it.message ?: "Update download failed")
-          Diagnostics.error(appContext, "Updater", "Update download failed: ${it.message}")
+          val failureMessage =
+            if (isNoSpaceFailure(it)) {
+              "Device storage ran out during the update. Free some space and try again."
+            } else {
+              "Update download or verification failed. Check your connection and available storage, then retry."
+            }
+          setProgressStage(UpdateStage.FAILED, failureMessage)
+          val diagnostic =
+            if (isNoSpaceFailure(it)) "Update download failed (storage exhausted)"
+            else "Update download failed (redacted failure details)"
+          Diagnostics.error(appContext, "Updater", diagnostic)
         }
       mainHandler.post { callback(result) }
     }
   }
+
+  private fun isNoSpaceFailure(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.any {
+      (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
+        (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
+    }
 
   private fun requireStagingSpace(directory: File, apkSize: Long, patchSize: Long = 0) {
     val availableBytes =
