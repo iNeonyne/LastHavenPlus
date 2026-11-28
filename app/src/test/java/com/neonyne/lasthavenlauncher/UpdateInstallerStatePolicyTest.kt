@@ -11,11 +11,9 @@ import org.junit.Test
 class UpdateInstallerStatePolicyTest {
   private val packageName = "com.neonyne.lasthavenlauncher"
 
-  private fun apkName() =
-    "LastHavenPlus-update-123-12345678-1234-1234-1234-123456789abc.apk"
+  private fun apkName() = "LastHavenPlus-update-123-12345678-1234-1234-1234-123456789abc.apk"
 
-  private fun uri(name: String = apkName()) =
-    "content://$packageName.updates/update_apks/$name"
+  private fun uri(name: String = apkName()) = "content://$packageName.updates/update_apks/$name"
 
   @Test
   fun preferenceCommitsReturnFalseInsteadOfThrowing() {
@@ -186,8 +184,7 @@ class UpdateInstallerStatePolicyTest {
     val candidate = "LastHavenPlus-update-2-22345678-1234-1234-1234-123456789abc.apk"
     val pending = uri(candidate)
 
-    val beforeLaunch =
-      UpdateInstallerStatePolicy.prepareCandidate(previous, candidate)
+    val beforeLaunch = UpdateInstallerStatePolicy.prepareCandidate(previous, candidate)
     assertNull(beforeLaunch.pendingUri)
     assertEquals(previous, beforeLaunch.handoffApkName)
     assertEquals(candidate, beforeLaunch.candidateApkName)
