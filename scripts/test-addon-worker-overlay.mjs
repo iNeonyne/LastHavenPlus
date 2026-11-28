@@ -1407,6 +1407,13 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
     headers: [],
   }, xhrCore);
   assert.equal(malformedSuffix.status, 404, "malformed encoded addon candidates must fail closed");
+  const mixedEncodedSuffix = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "game/Interface/AddOns%2FFoo%ZZ/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(mixedEncodedSuffix.status, 404, "mixed encoded separators must fail closed");
 
   const builtinPassThrough = core.serveWorkerFileRequest(payload, {
     method: "GET",
