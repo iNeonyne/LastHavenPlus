@@ -1,19 +1,7 @@
 "use strict";
 
-/**
- * MAIN-world Worker bootstrap overlay for the ZIP 0.5.1 addon runtime (issue #169).
- *
- * Wraps same-origin HTTPS classic workers whose name contains "pthread", matching the proven
- * Addon Manager XPI contract. Each qualifying worker URL is validated independently; no fixed
- * URL or first-worker pin is required. The Blob shim waits for the page boot signal, installs a
- * bounded addon XHR forwarder in the worker scope, then importScripts() the original URL.
- *
- * The overlay also exposes the read-only blocks.idx masking core: a bounded index parser and a
- * guarded WebVfsStoreIo replacement that fills only intersecting read spans in worker memory with
- * 48 ('0') / 35 ('#') without ever writing persistent storage. The masking hook stays disabled
- * until verified index records are supplied; fail closed means "no masking", never "guessed mask".
- *
- */
+// Worker overlay for the Addon Manager runtime.
+
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
   const XHR_CORE_KEY = "__LHAddonXhrOverlayCore";
