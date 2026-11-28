@@ -49,7 +49,7 @@ Update this file when strategic priorities, sequence or release direction change
 <!-- ROADMAP-LIVE-START -->
 ## Live issue and PR inventory
 
-Generated: 2026-11-28T21:17:49+00:00
+Generated: 2026-11-28T21:20:50+00:00
 Source of truth: live GitHub Issues, pull requests and labels. This section is generated automatically; do not edit it manually.
 
 Every open issue is listed below, grouped by its current priority. Opening a newer issue or PR does not supersede an older one. Duplicates and supersession must be explicitly reviewed and linked in GitHub.
@@ -101,8 +101,6 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 - [#266 — fix: preflight updater storage and skip oversized deltas](https://github.com/iNeonyne/LastHavenPlus/pull/266) (beta <- coderabbit/issue-264-updater-storage)
 - [#267 — Report malformed differential patch metadata before full APK fallback](https://github.com/iNeonyne/LastHavenPlus/pull/267) (beta <- coderabbit/issue-4-patch-metadata)
 - [#268 — Resolve versioned APKs from update manifests](https://github.com/iNeonyne/LastHavenPlus/pull/268) (beta <- coderabbit/issue-243-versioned-apk)
-- [#269 — Show when the game page cannot run addons](https://github.com/iNeonyne/LastHavenPlus/pull/269) (beta <- coderabbit/231-addon-runtime-status)
-- [#270 — fix(addons): match the XPI pthread worker contract](https://github.com/iNeonyne/LastHavenPlus/pull/270) (beta <- chaty/addon-xpi-pthread-parity)
 
 ### Recently completed (last 30 days)
 
