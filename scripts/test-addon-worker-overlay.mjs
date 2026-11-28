@@ -1403,4 +1403,13 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
     headers: [],
   }, xhrCore);
   assert.equal(malformedSuffix.status, 404, "malformed encoded addon candidates must fail closed");
+
+  const builtinPassThrough = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "blocks/Interface/AddOns/Other/bundle-1.bin",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(builtinPassThrough.status, 0);
+  assert.equal(builtinPassThrough.statusText, "LH Native Passthrough");
 });
