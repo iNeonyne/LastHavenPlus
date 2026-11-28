@@ -221,6 +221,10 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     onmessage: null,
     listeners: new Map(),
     location: { href: "blob:https://lasthavens.com/worker-uuid" },
+    Request,
+    Response,
+    Headers,
+    fetch: async () => new Response("native"),
     addEventListener(type, callback) {
       if (!scope.listeners.has(type)) scope.listeners.set(type, []);
       scope.listeners.get(type).push(callback);
@@ -1308,4 +1312,44 @@ test("buildBootstrapSource rejects non-https urls", () => {
   const { core } = createPageContext();
   assert.throws(() => core.buildBootstrapSource("http://lasthavens.com/game/w.js"), /lh-worker-bootstrap-url/);
   assert.throws(() => core.buildBootstrapSource("https://evil.example.com/w.js"), /lh-worker-bootstrap-url/);
+});
+
+
+test("pthread worker fetch forwards addon requests through the bounded bridge", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "addon fetch must use the existing worker bridge");
+  assert.equal(request.method, "GET");
+  assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 200,
+    statusText: "OK",
+    headers: "content-type: text/plain",
+    base64: Buffer.from("worker-fetch").toString("base64"),
+  });
+  const response = await pending;
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "worker-fetch");
+});
+
+test("pthread worker fetch keeps unrelated URLs on native fetch", async () => {
+  const { core } = createPageContext();
+  const { context, dispatchBoot } = bootWorkerScope(core);
+  dispatchBoot();
+  const response = await context.self.fetch("https://lasthavens.com/game/ordinary.txt");
+  assert.equal(await response.text(), "native");
 });
