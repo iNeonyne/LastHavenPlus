@@ -1343,7 +1343,7 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     requestId: request.requestId,
     status: 206,
     statusText: "Partial Content",
-    headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\\r\\n"),
+    headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\r\n"),
     base64: Buffer.from("2345").toString("base64"),
   });
   const response = await pending;
