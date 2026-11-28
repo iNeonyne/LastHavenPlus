@@ -231,8 +231,7 @@ class MainActivity : ComponentActivity() {
         },
       )
     } catch (_: Exception) {
-      val restored =
-        runCatching {
+      val restored = runCatching {
           val rollbackState =
             UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
               candidateState,
@@ -261,8 +260,7 @@ class MainActivity : ComponentActivity() {
     }
 
     val promotedState = UpdateInstallerStatePolicy.promoteAfterLaunch(candidateState)
-    val promoted =
-      UpdateInstallerStatePolicy.commitSafely {
+    val promoted = UpdateInstallerStatePolicy.commitSafely {
         preferences
           .edit()
           .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
