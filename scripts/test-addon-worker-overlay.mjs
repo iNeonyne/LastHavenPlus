@@ -1449,3 +1449,29 @@ test("pthread worker fetch has a bounded bridge timeout", async () => {
   timer.fn();
   await assert.rejects(pending, /Fetch timed out/);
 });
+
+
+test("pthread worker fetch resolves relative addon URLs against the original worker URL", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch("/game/Interface/AddOns/Foo/main.lua");
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "relative addon URL must use the bridge");
+  assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 200,
+    statusText: "OK",
+    headers: "content-type: text/plain",
+    base64: Buffer.from("relative").toString("base64"),
+  });
+  const response = await pending;
+  assert.equal(await response.text(), "relative");
+});
