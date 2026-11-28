@@ -1601,3 +1601,24 @@ test("encoded addon prefixes with malformed suffixes fail closed", () => {
   );
   assert.equal(route.kind, "notFound");
 });
+
+
+test("page fetch applies init overrides to Request inputs and serves empty files", async () => {
+  const payload = makePayloadWithFiles({ "empty.lua": "" , "range.lua": "0123456789" });
+  const { context } = loadWrapper({ payload });
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/range.lua",
+    { headers: { range: "bytes=0-1" } },
+  );
+  const response = await context.fetch(request, {
+    headers: { range: "bytes=8-9" },
+  });
+  assert.equal(response.status, 206);
+  assert.equal(await response.text(), "89");
+
+  const empty = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/empty.lua",
+  );
+  assert.equal(empty.status, 200);
+  assert.equal(await empty.text(), "");
+});
