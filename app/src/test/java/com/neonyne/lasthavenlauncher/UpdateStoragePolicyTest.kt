@@ -17,6 +17,14 @@ class UpdateStoragePolicyTest {
   private val patchSize = 25 * mib
 
   @Test
+  fun recognizesNoSpaceFilesystemMessagesWithoutLoggingRawErrors() {
+    assertTrue(UpdateStoragePolicy.isNoSpaceMessage("No space left on device"))
+    assertTrue(UpdateStoragePolicy.isNoSpaceMessage("write failed: ENOSPC"))
+    assertFalse(UpdateStoragePolicy.isNoSpaceMessage("network timeout"))
+    assertFalse(UpdateStoragePolicy.isNoSpaceMessage(null))
+  }
+
+  @Test
   fun acceptsExactBudgetForFullAndDifferentialStaging() {
     UpdateStoragePolicy.requireSpace(116 * mib, apkSize)
     UpdateStoragePolicy.requireSpace(141 * mib, apkSize, patchSize)
