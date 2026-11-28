@@ -1590,3 +1590,14 @@ test("page fetch supports HEAD without exposing a response body", async () => {
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "");
 });
+
+
+test("encoded addon prefixes with malformed suffixes fail closed", () => {
+  const core = loadCore();
+  const route = core.resolveRoute(
+    "GET",
+    "https://lasthavens.com/game/Interface%2FAddOns%2FFoo%ZZ/main.lua",
+    BASE_HREF,
+  );
+  assert.equal(route.kind, "notFound");
+});
