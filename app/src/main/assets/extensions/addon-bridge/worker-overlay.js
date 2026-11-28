@@ -1146,7 +1146,7 @@
       result.status,
       result.statusText,
       headers,
-      bytesToBase64(result.body)
+      result.body.length > 0 ? bytesToBase64(result.body) : null
     );
   }
 
