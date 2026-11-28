@@ -113,7 +113,11 @@ fun AddonManagerScreen(
         shape = RoundedCornerShape(DesignTokens.cornerButton),
       ) {
         Text(
-          "${snapshot.addons.size} addons\n${formatAddonSize(snapshot.totalBytes)}",
+          stringResource(
+            R.string.addon_manager_count,
+            snapshot.addons.size,
+            formatAddonSize(snapshot.totalBytes),
+          ),
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
           style = MaterialTheme.typography.labelMedium,
         )
@@ -458,9 +462,16 @@ private fun AddonDetailsDialog(
   )
 }
 
-private fun formatAddonSize(bytes: Long): String =
-  if (bytes < 1024L) {
-    "$bytes B"
-  } else {
-    String.format(java.util.Locale.ROOT, "%.1f MiB", bytes / (1024.0 * 1024.0))
-  }
+private fun formatAddonSize(bytes: Long): String {
+  if (bytes < 1024L) return "$bytes B"
+
+  val units = listOf("KiB", "MiB", "GiB", "TiB")
+  var amount = bytes.toDouble()
+  var unitIndex = -1
+  do {
+    amount /= 1024.0
+    unitIndex++
+  } while (amount >= 1024.0 && unitIndex < units.lastIndex)
+
+  return String.format(java.util.Locale.ROOT, "%.1f %s", amount, units[unitIndex])
+}
