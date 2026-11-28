@@ -3,11 +3,11 @@
 /**
  * MAIN-world Worker bootstrap overlay for the ZIP 0.5.1 addon runtime (issue #169).
  *
- * Wraps the page Worker constructor so only the exact expected game worker (same-origin https,
- * classic, options.name === "em-pthread", listed in the exact-URL allowlist) is bootstrapped
- * through a Blob shim. The shim waits for the page boot signal, installs a bounded addon XHR
- * forwarder in the worker scope, then importScripts() the original worker URL. Everything else
- * passes through to the native constructor untouched.
+ * Wraps same-origin HTTPS classic workers whose name contains "pthread", matching the proven
+ * Addon Manager XPI contract. Each qualifying worker URL is validated independently; no fixed
+ * URL or first-worker pin is required. The Blob shim waits for the page boot signal, installs a
+ * bounded addon XHR forwarder in the worker scope, then importScripts() the original URL.
+ * Unrelated, module, and cross-origin workers pass through to the native constructor untouched.
  *
  * The overlay also exposes the read-only blocks.idx masking core: a bounded index parser and a
  * guarded WebVfsStoreIo replacement that fills only intersecting read spans in worker memory with
@@ -22,7 +22,7 @@
   const BRIDGE_KEY = "__LASTHAVEN_ADDON_BRIDGE__";
   const GAME_HOST = "lasthavens.com";
   const GAME_HOSTS = new Set([GAME_HOST, "alt.lasthavens.com"]);
-  const WORKER_NAME = "em-pthread";
+  const WORKER_NAME_PATTERN = /pthread/i;
   const BOOT_KEY = "__lhBoot";
   const READY_KEY = "__lhReady";
   const REQUEST_SIGNAL = "lhAddonRequest";
@@ -51,7 +51,6 @@
   const MAX_INDEX_FIELD_CHARS = 512;
   const FILL_ZERO = 48;
   const FILL_HASH = 35;
-  const WORKER_URL_ALLOWLIST = Object.freeze([]);
   const WORKER_CONTENT_TYPES = {
     xml: "text/xml",
     json: "application/json",
@@ -302,51 +301,18 @@
     return value;
   }
 
-  let activeWorkerUrlAllowlist = WORKER_URL_ALLOWLIST;
-
-  function setWorkerUrlAllowlist(entries) {
-    if (!Array.isArray(entries) || entries.length > MAX_INTERCEPTED_WORKERS) {
-      return false;
-    }
-    for (const entry of entries) {
-      if (typeof entry !== "string" || entry.length === 0 || entry.length > MAX_URL_CHARS) {
-        return false;
-      }
-      let parsed;
-      try {
-        parsed = new URL(entry);
-      } catch (error) {
-        return false;
-      }
-      if (parsed.protocol !== "https:" || !GAME_HOSTS.has(parsed.hostname) ||
-          parsed.username !== "" || parsed.password !== "" || parsed.port !== "" ||
-          parsed.search !== "" || parsed.hash !== "") {
-        return false;
-      }
-    }
-    activeWorkerUrlAllowlist = Object.freeze(entries.slice());
-    return true;
-  }
-
   function shouldInterceptWorker(rawUrl, options, config) {
     if (!config || typeof config !== "object" || typeof config.baseHref !== "string") {
       return { ok: false, reason: "config" };
     }
-    const useRuntimeAllowlist = config.allowlist === undefined;
-    if (useRuntimeAllowlist) {
-      config = { baseHref: config.baseHref, allowlist: activeWorkerUrlAllowlist };
+    if (options === undefined || options === null || typeof options !== "object") {
+      return { ok: false, reason: "worker-name" };
     }
-    if (options !== undefined && options !== null) {
-      if (typeof options !== "object") {
-        return { ok: false, reason: "options-type" };
-      }
-      if (options.type !== undefined && options.type !== "classic") {
-        return { ok: false, reason: "worker-type" };
-      }
-      if (options.name !== WORKER_NAME) {
-        return { ok: false, reason: "worker-name" };
-      }
-    } else {
+    if (options.type !== undefined && options.type !== "classic") {
+      return { ok: false, reason: "worker-type" };
+    }
+    const name = options.name ? String(options.name) : "";
+    if (!WORKER_NAME_PATTERN.test(name)) {
       return { ok: false, reason: "worker-name" };
     }
     if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > MAX_URL_CHARS) {
@@ -355,6 +321,26 @@
     if (CONTROL_CHARS_PATTERN.test(rawUrl)) {
       return { ok: false, reason: "url-chars" };
     }
+
+    // Reject traversal before URL normalization removes dot segments.
+    const withoutQueryOrHash = rawUrl.split(/[?#]/, 1)[0];
+    const schemeSeparator = withoutQueryOrHash.indexOf("://");
+    const pathStart = schemeSeparator === -1
+      ? 0
+      : withoutQueryOrHash.indexOf("/", schemeSeparator + 3);
+    const rawPath = pathStart === -1 ? "" : withoutQueryOrHash.slice(pathStart);
+    let decodedRawPath;
+    try {
+      decodedRawPath = decodeURIComponent(rawPath);
+    } catch (error) {
+      return { ok: false, reason: "url-path" };
+    }
+    if (decodedRawPath.includes("\\") || decodedRawPath.includes(":") ||
+        /%[0-9a-fA-F]{2}/.test(decodedRawPath) ||
+        decodedRawPath.split("/").some((part) => part === "." || part === "..")) {
+      return { ok: false, reason: "url-path" };
+    }
+
     let parsed;
     let base;
     try {
@@ -374,30 +360,11 @@
       return { ok: false, reason: "url-query" };
     }
     const pathname = parsed.pathname;
-    if (pathname.length === 0 || pathname.length > MAX_PATH_CHARS) {
+    if (pathname.length === 0 || pathname.length > MAX_PATH_CHARS ||
+        pathname.includes("..") || pathname.includes("\\") || pathname.includes(":")) {
       return { ok: false, reason: "url-path" };
     }
-    if (pathname.includes("..") || pathname.includes("\\") || pathname.includes(":")) {
-      return { ok: false, reason: "url-path" };
-    }
-    const allowlist = Array.isArray(config.allowlist) ? config.allowlist : [];
-    const href = parsed.href;
-    if (allowlist.length === 0) {
-      if (!useRuntimeAllowlist) {
-        return { ok: false, reason: "allowlist-empty" };
-      }
-      // GeckoView knows the game worker URL only when the game constructs its Worker. Pin the
-      // first validated, same-origin em-pthread URL for this document; all later candidates must
-      // match it exactly. This is narrower than a broad pthread-name interception rule.
-      activeWorkerUrlAllowlist = Object.freeze([href]);
-      return { ok: true, reason: "learned", href: href, pathname: pathname };
-    }
-    for (const entry of allowlist) {
-      if (typeof entry === "string" && entry === href) {
-        return { ok: true, reason: "matched", href: href, pathname: pathname };
-      }
-    }
-    return { ok: false, reason: "allowlist-miss" };
+    return { ok: true, reason: "matched", href: parsed.href, pathname: pathname };
   }
 
   function parseBlocksIndex(bytes, enabledFolders, limits) {
@@ -1137,7 +1104,7 @@
   }
 
   const core = Object.freeze({
-    WORKER_NAME: WORKER_NAME,
+    WORKER_NAME_PATTERN: "pthread",
     ADDON_PREFIX: ADDON_PREFIX,
     MAX_QUEUED_MESSAGES: MAX_QUEUED_MESSAGES,
     MAX_INTERCEPTED_WORKERS: MAX_INTERCEPTED_WORKERS,
@@ -1154,7 +1121,6 @@
     decodeWorkerPath: decodeWorkerPath,
     isSafeAddonPath: isSafeAddonPath,
     shouldInterceptWorker: shouldInterceptWorker,
-    setWorkerUrlAllowlist: setWorkerUrlAllowlist,
     buildBootstrapSource: buildBootstrapSource,
     parseBlocksIndex: parseBlocksIndex,
     intersectingSpans: intersectingSpans,
@@ -1391,7 +1357,7 @@
       teardownEntry(entry, "worker-error");
     };
     entry.port.onmessage = entry.onMessage;
-    const instance = new NativeWorker(blobUrl, { name: options.name });
+    const instance = new NativeWorker(blobUrl, options);
     entry.instance = instance;
     try {
       instance.addEventListener("message", entry.onMessage);
