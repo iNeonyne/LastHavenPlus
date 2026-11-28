@@ -759,10 +759,12 @@
       "  var requestIdCounter = 0;\n" +
       "  var inflightCount = 0;\n" +
       "  var pending = Object.create(null);\n" +
+      "  var requestTimeoutMs = 20000;\n" +
       "  xhrResponseHandler = function (data) {\n" +
       "    var entry = pending[data.requestId];\n" +
       "    if (!entry) { return; }\n" +
       "    delete pending[data.requestId];\n" +
+      "    clearTimeout(entry.timer);\n" +
       "    inflightCount -= 1;\n" +
       "    respond(entry, data);\n" +
       "  };\n" +
@@ -865,7 +867,15 @@
       "    }\n" +
       "    var requestId = 'r' + (requestIdCounter += 1);\n" +
       "    inflightCount += 1;\n" +
-      "    pending[requestId] = { state: state, target: this };\n" +
+      "    var entry = { state: state, target: this };\n" +
+      "    pending[requestId] = entry;\n" +
+      "    state.requestId = requestId;\n" +
+      "    entry.timer = setTimeout(function () {\n" +
+      "      if (!pending[requestId]) { return; }\n" +
+      "      delete pending[requestId]; inflightCount -= 1;\n" +
+      "      state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0);\n" +
+      "      fire(entry.target, 'readystatechange'); fire(entry.target, 'timeout'); fire(entry.target, 'loadend');\n" +
+      "    }, requestTimeoutMs);\n" +
       "    var pathOnly = '';\n" +
       "    try { pathOnly = new URL(state.url, baseHref()).pathname.replace(/^\\//, ''); } catch (error) { pathOnly = ''; }\n" +
       "    workerPort.postMessage({\n" +
@@ -879,7 +889,9 @@
       "  };\n" +
       "  prototype.abort = function () {\n" +
       "    var state = this.__lhState;\n" +
-      "    if (state.native) { state.native.abort(); }\n" +
+      "    if (state.native) { state.native.abort(); return; }\n" +
+      "    var entry = pending[state.requestId];\n" +
+      "    if (entry) { clearTimeout(entry.timer); delete pending[state.requestId]; inflightCount -= 1; state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0); fire(this, 'readystatechange'); fire(this, 'abort'); fire(this, 'loadend'); }\n" +
       "  };\n" +
       "  prototype.setRequestHeader = function (name, value) {\n" +
       "    var state = this.__lhState;\n" +
