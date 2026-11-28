@@ -83,6 +83,26 @@ class UpdateManifestPolicyTest {
   }
 
   @Test
+  fun optionalPatchRedactsDifferentMalformedMetadataExceptionTypes() {
+    val messages = mutableListOf<String>()
+    UpdateManifestPolicy.optionalPatch<String>(messages::add) {
+      throw IllegalArgumentException("private asset URL https://example.invalid/?token=secret")
+    }
+    UpdateManifestPolicy.optionalPatch<String>(messages::add) {
+      throw java.io.IOException("private download path /tmp/secret")
+    }
+
+    assertEquals(
+      listOf(
+        "Differential patch metadata rejected (invalid field value). Using the full APK.",
+        "Differential patch metadata rejected (unreadable field). Using the full APK.",
+      ),
+      messages,
+    )
+    assertTrue(messages.none { it.contains("secret") || it.contains("example.invalid") })
+  }
+
+  @Test
   fun optionalPatchPreservesValidAndAbsentResultsWithoutWarnings() {
     val onInvalid: (String) -> Unit = { throw AssertionError(it) }
     assertEquals("delta", UpdateManifestPolicy.optionalPatch(onInvalid) { "delta" })
