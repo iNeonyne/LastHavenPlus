@@ -45,13 +45,18 @@ internal object UpdateFileCleanup {
     val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     return protectedApkNames(
       pendingUriName =
-        preferences.getString(KEY_PENDING_UPDATE_URI, null)?.let { value ->
-          runCatching { Uri.parse(value) }
-            .getOrNull()
-            ?.let { managedApkName(it, context.packageName) }
-        },
-      handoffApkName = preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null),
-      candidateApkName = preferences.getString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, null),
+        runCatching { preferences.getString(KEY_PENDING_UPDATE_URI, null) }
+          .getOrNull()
+          ?.let { value ->
+            runCatching { Uri.parse(value) }
+              .getOrNull()
+              ?.let { managedApkName(it, context.packageName) }
+          },
+      handoffApkName =
+        runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null) }.getOrNull(),
+      candidateApkName =
+        runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, null) }
+          .getOrNull(),
     )
   }
 
