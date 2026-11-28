@@ -193,6 +193,8 @@ class MainActivity : ComponentActivity() {
 
     val previousHandoff =
       runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null) }.getOrNull()
+    val candidateState =
+      UpdateInstallerStatePolicy.prepareCandidate(previousHandoff, handoffApkName)
 
     // Persist a candidate before handing the URI to Android. If the process dies between the
     // launch and promotion, cleanup protects both the previous handoff and this candidate.
@@ -200,7 +202,7 @@ class MainActivity : ComponentActivity() {
       !runCatching {
         preferences
           .edit()
-          .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, handoffApkName)
+          .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, candidateState.candidateApkName)
           .remove(KEY_PENDING_UPDATE_URI)
           .commit()
       }.getOrDefault(false)
@@ -231,13 +233,19 @@ class MainActivity : ComponentActivity() {
     } catch (_: Exception) {
       val restored =
         runCatching {
+          val rollbackState =
+            UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
+              candidateState,
+              uri.toString(),
+              previousHandoff,
+            )
           val rollback =
             preferences
               .edit()
               .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-              .putString(KEY_PENDING_UPDATE_URI, uri.toString())
-          if (previousHandoff == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
-          else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, previousHandoff)
+              .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
+          if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
+          else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
           rollback.commit()
         }.getOrDefault(false)
       if (!restored) {
@@ -248,11 +256,12 @@ class MainActivity : ComponentActivity() {
       return
     }
 
+    val promotedState = UpdateInstallerStatePolicy.promoteAfterLaunch(candidateState)
     val promoted =
       runCatching {
         preferences
           .edit()
-          .putString(KEY_INSTALLER_HANDOFF_APK_NAME, handoffApkName)
+          .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
           .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
           .remove(KEY_PENDING_UPDATE_URI)
           .commit()
