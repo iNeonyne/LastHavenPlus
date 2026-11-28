@@ -49,7 +49,7 @@ Update this file when strategic priorities, sequence or release direction change
 <!-- ROADMAP-LIVE-START -->
 ## Live issue and PR inventory
 
-Generated: 2026-11-28T20:12:42+00:00
+Generated: 2026-11-28T20:52:09+00:00
 Source of truth: live GitHub Issues, pull requests and labels. This section is generated automatically; do not edit it manually.
 
 Every open issue is listed below, grouped by its current priority. Opening a newer issue or PR does not supersede an older one. Duplicates and supersession must be explicitly reviewed and linked in GitHub.
@@ -79,7 +79,7 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 - [#221 — P2 — Audit localization completeness and RTL layout behavior](https://github.com/iNeonyne/LastHavenPlus/issues/221) — enhancement, P2
 - [#223 — P2 — Confirm destructive clearing of local diagnostic logs](https://github.com/iNeonyne/LastHavenPlus/issues/223) — bug, P2
 - [#230 — P2 — Handle malformed updater installer handoff state without crashing](https://github.com/iNeonyne/LastHavenPlus/issues/230) — bug, P2
-- [#231 — P2 — Make addon runtime origin restrictions visible to users](https://github.com/iNeonyne/LastHavenPlus/issues/231) — enhancement, P2
+- [#231 — P2 — Make addon runtime origin restrictions visible to users](https://github.com/iNeonyne/LastHavenPlus/issues/231) — enhancement, P2, coderabbit-fix
 - [#232 — P2 — Verify and constrain GeckoView popup and new-session requests](https://github.com/iNeonyne/LastHavenPlus/issues/232) — bug, P2, security
 - [#234 — P2 — Apply small updater, bridge protocol and archive safety cleanups](https://github.com/iNeonyne/LastHavenPlus/issues/234) — P2, maintenance
 - [#235 — P2 — Preserve explicit return destinations when opening Diagnostics](https://github.com/iNeonyne/LastHavenPlus/issues/235) — bug, P2
@@ -97,6 +97,7 @@ Every open issue is listed below, grouped by its current priority. Opening a new
 - [#250 — ui: start landscape launcher redesign and POCO smoke coverage (#248)](https://github.com/iNeonyne/LastHavenPlus/pull/250) (beta <- chaty/native-landscape-ui-248)
 - [#266 — fix: preflight updater storage and skip oversized deltas](https://github.com/iNeonyne/LastHavenPlus/pull/266) (beta <- coderabbit/issue-264-updater-storage)
 - [#267 — Report malformed differential patch metadata before full APK fallback](https://github.com/iNeonyne/LastHavenPlus/pull/267) (beta <- coderabbit/issue-4-patch-metadata)
+- [#268 — Resolve versioned APKs from update manifests](https://github.com/iNeonyne/LastHavenPlus/pull/268) (beta <- coderabbit/issue-243-versioned-apk)
 
 ### Recently completed (last 30 days)
 
