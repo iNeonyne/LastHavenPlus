@@ -36,14 +36,15 @@ internal object UpdateInstallerStatePolicy {
       segments,
       packageName,
     ) ?: return null
+    if (parsed.rawPath != "/update_apks/$name") return null
     val directory = runCatching { updatesDirectory.canonicalFile }.getOrNull() ?: return null
     val apk = File(updatesDirectory, name)
-    if (
-      Files.isSymbolicLink(apk.toPath()) ||
-        !Files.isRegularFile(apk.toPath(), LinkOption.NOFOLLOW_LINKS)
-    ) {
-      return null
-    }
+    val isSafeRegularFile =
+      runCatching {
+        !Files.isSymbolicLink(apk.toPath()) &&
+          Files.isRegularFile(apk.toPath(), LinkOption.NOFOLLOW_LINKS)
+      }.getOrDefault(false)
+    if (!isSafeRegularFile) return null
     val canonicalApk = runCatching { apk.canonicalFile }.getOrNull() ?: return null
     if (canonicalApk.parentFile != directory) return null
     return rawUri
@@ -56,11 +57,19 @@ internal object UpdateInstallerStatePolicy {
     onInvalid: () -> Unit,
     onClearFailure: () -> Unit,
   ): String? {
-    val rawUri = store.getString(UpdateFileCleanup.KEY_PENDING_UPDATE_URI) ?: return null
+    val key = UpdateFileCleanup.KEY_PENDING_UPDATE_URI
+    val rawUri =
+      try {
+        store.getString(key)
+      } catch (_: Exception) {
+        onInvalid()
+        if (!runCatching { store.remove(key) }.getOrDefault(false)) onClearFailure()
+        return null
+      } ?: return null
     val validated = validatedPendingUri(rawUri, packageName, updatesDirectory)
     if (validated != null) return validated
     onInvalid()
-    if (!store.remove(UpdateFileCleanup.KEY_PENDING_UPDATE_URI)) onClearFailure()
+    if (!runCatching { store.remove(key) }.getOrDefault(false)) onClearFailure()
     return null
   }
 
