@@ -246,7 +246,8 @@ class MainActivity : ComponentActivity() {
         if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
         else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
         rollback.commit()
-      }.getOrDefault(false)
+      }
+        .getOrDefault(false)
       if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
@@ -279,8 +280,7 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
     if (pendingUpdateUri == null) {
-      pendingUpdateUri =
-        loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
+      pendingUpdateUri = loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
     val uri = pendingUpdateUri
     if (
