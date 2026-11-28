@@ -1384,4 +1384,12 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
   const unsatisfiable = core.serveWorkerFileRequest(payload, request("bytes=20-30"), xhrCore);
   assert.equal(unsatisfiable.status, 416);
   assert.match(unsatisfiable.headers, /bytes \*\/10/i);
+
+  const encodedSeparator = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "game/Interface%2FAddOns%2FFoo/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(encodedSeparator.status, 404, "encoded path separators must fail closed");
 });
