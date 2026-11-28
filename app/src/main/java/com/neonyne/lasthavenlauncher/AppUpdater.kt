@@ -500,16 +500,6 @@ object AppUpdater {
         PackageManager.GET_SIGNING_CERTIFICATES,
       ) ?: error("Downloaded file is not a valid Android APK")
 
-    check(archiveInfo.packageName == context.packageName) {
-      "Update package ID does not match this launcher"
-    }
-    check(archiveInfo.longVersionCode == update.versionCode) {
-      "Update APK versionCode does not match the release manifest"
-    }
-    check(archiveInfo.versionName == update.version) {
-      "Update APK version does not match the release tag"
-    }
-
     val installed = installedPackageInfo(context)
     val installedSigners =
       installed.signingInfo?.apkContentsSigners
@@ -517,20 +507,19 @@ object AppUpdater {
     val archiveSigners =
       archiveInfo.signingInfo?.apkContentsSigners
         ?: error("Update APK signing certificate could not be read")
-    check(installedSigners.isNotEmpty() && archiveSigners.isNotEmpty()) {
-      "Update APK has no signing certificate"
-    }
-
     val installedFingerprints = installedSigners.map { certificateSha256(it.toByteArray()) }.toSet()
     val updateFingerprints = archiveSigners.map { certificateSha256(it.toByteArray()) }.toSet()
-    check(RELEASE_CERT_SHA256 in installedFingerprints) {
-      "Installed app does not use the configured LastHaven release key"
-    }
-    check(
-      updateFingerprints == installedFingerprints && RELEASE_CERT_SHA256 in updateFingerprints,
-    ) {
-      "Update APK was not signed with the installed LastHaven release key"
-    }
+    UpdatePackagePolicy.validate(
+      packageName = archiveInfo.packageName,
+      expectedPackageName = context.packageName,
+      versionCode = archiveInfo.longVersionCode,
+      expectedVersionCode = update.versionCode,
+      versionName = archiveInfo.versionName,
+      expectedVersionName = update.version,
+      installedSignerFingerprints = installedFingerprints,
+      updateSignerFingerprints = updateFingerprints,
+      releaseSignerFingerprint = RELEASE_CERT_SHA256,
+    )
   }
 
   @Suppress("DEPRECATION")
