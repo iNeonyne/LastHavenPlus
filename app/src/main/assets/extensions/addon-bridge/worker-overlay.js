@@ -822,12 +822,12 @@
       "    try { baseOrigin = new URL(baseHref()).origin; } catch (error) {}\n" +
       "    var sameOrigin = parsed && parsed.protocol === 'https:' && GAME_HOSTS.has(parsed.hostname) && parsed.origin === baseOrigin;\n" +
       "    state.manifestRequest = Boolean(sameOrigin && state.method === 'GET' && parsed.pathname === '/game-manifest.txt' && parsed.search === '' && parsed.hash === '');\n" +
+      "    var isAddonRoute = Boolean(parsed && parsed.pathname.indexOf(ADDON_PREFIX) !== -1);\n" +
+      "    try { isAddonRoute = isAddonRoute || Boolean(parsed && decodeURIComponent(parsed.pathname).indexOf(ADDON_PREFIX) !== -1); } catch (error) {}\n" +
       "    if (sameOrigin && state.method !== 'GET' && state.method !== 'HEAD') {\n" +
-      "      var isAddonRoute = false;\n" +
-      "      try { isAddonRoute = decodeURIComponent(parsed.pathname).indexOf(ADDON_PREFIX) !== -1; } catch (error) { isAddonRoute = false; }\n" +
       "      if (isAddonRoute) { state.url = ''; state.intercepted = true; state.failClosed = 405; return; }\n" +
       "    }\n" +
-      "    if (sameOrigin && parsed.pathname.indexOf(ADDON_PREFIX) !== -1) {\n" +
+      "    if (sameOrigin && isAddonRoute) {\n" +
       "      if (!state.async) { state.failClosed = 404; state.intercepted = true; return; }\n" +
       "      state.intercepted = true;\n" +
       "      return;\n" +
@@ -861,7 +861,7 @@
       "    inflightCount += 1;\n" +
       "    pending[requestId] = { state: state, target: this };\n" +
       "    var pathOnly = '';\n" +
-      "    try { pathOnly = decodeURIComponent(new URL(state.url, baseHref()).pathname.replace(/^\\//, '')); } catch (error) { pathOnly = ''; }\n" +
+      "    try { pathOnly = new URL(state.url, baseHref()).pathname.replace(/^\\//, ''); } catch (error) { pathOnly = ''; }\n" +
       "    workerPort.postMessage({\n" +
       "      type: REQUEST_SIGNAL,\n" +
       "      requestId: requestId,\n" +
