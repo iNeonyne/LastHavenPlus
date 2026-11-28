@@ -141,6 +141,43 @@ class UpdateInstallerStatePolicyTest {
   }
 
   @Test
+  fun installerHandoffTransitionsRetainCandidateUntilPromotionAndRestoreOnFailure() {
+    val previous = "LastHavenPlus-update-1-12345678-1234-1234-1234-123456789abc.apk"
+    val candidate = "LastHavenPlus-update-2-22345678-1234-1234-1234-123456789abc.apk"
+    val pending = uri(candidate)
+
+    val beforeLaunch =
+      UpdateInstallerStatePolicy.prepareCandidate(previous, candidate)
+    assertNull(beforeLaunch.pendingUri)
+    assertEquals(previous, beforeLaunch.handoffApkName)
+    assertEquals(candidate, beforeLaunch.candidateApkName)
+    assertEquals(
+      setOf(previous, candidate),
+      UpdateFileCleanup.protectedApkNames(
+        beforeLaunch.pendingUri?.let { UpdateFileCleanup.managedApkName(
+          "content", "$packageName.updates", listOf("update_apks", candidate), packageName
+        ) },
+        beforeLaunch.handoffApkName,
+        beforeLaunch.candidateApkName,
+      ),
+    )
+
+    val afterLaunchFailure =
+      UpdateInstallerStatePolicy.restoreAfterLaunchFailure(beforeLaunch, pending, previous)
+    assertEquals(pending, afterLaunchFailure.pendingUri)
+    assertEquals(previous, afterLaunchFailure.handoffApkName)
+    assertNull(afterLaunchFailure.candidateApkName)
+
+    val afterSuccessfulLaunch = UpdateInstallerStatePolicy.promoteAfterLaunch(beforeLaunch)
+    assertNull(afterSuccessfulLaunch.pendingUri)
+    assertEquals(candidate, afterSuccessfulLaunch.handoffApkName)
+    assertNull(afterSuccessfulLaunch.candidateApkName)
+
+    // If promotion persistence fails, the pre-launch candidate snapshot remains on disk/protected.
+    assertEquals(candidate, beforeLaunch.candidateApkName)
+  }
+
+  @Test
   fun validPersistedUriIsRetainedForActivityResume() {
     class Store(var value: String?) : PendingInstallerStateStore {
       override fun getString(key: String): String? = value
