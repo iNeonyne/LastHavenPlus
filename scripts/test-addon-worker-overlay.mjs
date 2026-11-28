@@ -705,7 +705,8 @@ test("page rejects unsupported methods on addon routes with 405", () => {
 });
 
 test("page fails closed on non-addon, traversal, blizzard and missing paths", () => {
-  const { core, setPayload } = createPageContext();
+  const { context, core, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   const payload = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("x") } }] };
   setPayload(payload);
   const cases = [
@@ -720,19 +721,20 @@ test("page fails closed on non-addon, traversal, blizzard and missing paths", ()
     const response = core.serveWorkerFileRequest(
       payload,
       { requestId: "r1", method: "GET", path: path },
-      null,
+      xhrCore,
     );
     assert.equal(response.status, 404, "expected 404 for " + path);
   }
 });
 
 test("page fails closed on oversized or invalid base64 payloads", () => {
-  const { core } = createPageContext();
+  const { context, core } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   const oversized = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "big.bin": "A".repeat(12 * 1024 * 1024) } }] };
   let response = core.serveWorkerFileRequest(
     oversized,
     { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/big.bin" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 404);
   const invalid = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "bad.bin": "not+base64!!" } }] };
