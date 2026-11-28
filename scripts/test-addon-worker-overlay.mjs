@@ -1434,7 +1434,12 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
 
 test("pthread worker fetch has a bounded bridge timeout", async () => {
   const { core } = createPageContext();
-  const { context, scope, dispatchBoot } = bootWorkerScope(core);
+  const { context, scope, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
   dispatchBoot();
   const pending = context.self.fetch(
     "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
