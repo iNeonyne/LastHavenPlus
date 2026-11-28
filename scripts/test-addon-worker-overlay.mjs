@@ -123,7 +123,7 @@ function maskBufferFor(records) {
   return buffer.buffer;
 }
 
-function createPageContext({ allowlist = [WORKER_URL], withXhrCore = true, opfsBytes = new Uint8Array(0) } = {}) {
+function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) } = {}) {
   const state = {
     timers: [],
     timerId: 0,
@@ -198,9 +198,6 @@ function createPageContext({ allowlist = [WORKER_URL], withXhrCore = true, opfsB
   }
   vm.runInContext(overlaySource, context, { filename: "worker-overlay.js" });
   const coreOut = context.__LHAddonWorkerOverlayCore;
-  if (allowlist.length > 0) {
-    assert.equal(coreOut.setWorkerUrlAllowlist(allowlist), true);
-  }
   return {
     context,
     core: coreOut,
@@ -214,7 +211,7 @@ function createPageContext({ allowlist = [WORKER_URL], withXhrCore = true, opfsB
   };
 }
 
-const VALID_CONFIG = { baseHref: BASE_HREF, allowlist: [WORKER_URL] };
+const VALID_CONFIG = { baseHref: BASE_HREF };
 
 function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
   const scope = {
@@ -359,37 +356,36 @@ test("gate rejects path traversal, backslashes and control characters", () => {
   assert.equal(core.shouldInterceptWorker("https://lasthavens.com/game/a\u0000b.js", { name: "em-pthread" }, VALID_CONFIG).ok, false);
 });
 
-test("gate is inert when the allowlist is empty (fail closed)", () => {
+test("worker gate follows the XPI pthread substring rule", () => {
   const { core } = createPageContext();
-  const decision = core.shouldInterceptWorker(WORKER_URL, { name: "em-pthread" }, {
-    baseHref: BASE_HREF,
-    allowlist: [],
-  });
-  assert.equal(decision.ok, false);
-  assert.equal(decision.reason, "allowlist-empty");
+  for (const name of ["em-pthread", "Emscripten-PTHREAD-2", "my-pthread-worker"]) {
+    const decision = core.shouldInterceptWorker(WORKER_URL, { name }, VALID_CONFIG);
+    assert.equal(decision.ok, true, name);
+    assert.equal(decision.href, WORKER_URL);
+  }
+  for (const name of ["worker", "thread", ""]) {
+    const decision = core.shouldInterceptWorker(WORKER_URL, { name }, VALID_CONFIG);
+    assert.equal(decision.ok, false, name);
+    assert.equal(decision.reason, "worker-name");
+  }
 });
 
-test("runtime worker gate pins the first validated em-pthread URL", () => {
-  const { core } = createPageContext({ allowlist: [] });
-  const config = { baseHref: BASE_HREF };
-  const first = core.shouldInterceptWorker(WORKER_URL, { name: "em-pthread" }, config);
-  assert.equal(first.ok, true);
-  assert.equal(first.reason, "learned");
-  assert.equal(first.href, WORKER_URL);
-
-  const repeated = core.shouldInterceptWorker(WORKER_URL, { name: "em-pthread" }, config);
-  assert.equal(repeated.ok, true);
-  const different = core.shouldInterceptWorker(
-    "https://lasthavens.com/game/other-worker.js",
-    { name: "em-pthread" },
-    config,
+test("worker gate accepts each validated same-origin pthread URL without pinning the first", () => {
+  const { core } = createPageContext();
+  const first = core.shouldInterceptWorker(WORKER_URL, { name: "em-pthread" }, VALID_CONFIG);
+  const secondUrl = "https://lasthavens.com/game/secondary-worker.js";
+  const second = core.shouldInterceptWorker(
+    secondUrl,
+    { name: "em-pthread-secondary" },
+    VALID_CONFIG,
   );
-  assert.equal(different.ok, false);
-  assert.equal(different.reason, "allowlist-miss");
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(second.href, secondUrl);
 });
 
 test("runtime worker gate supports the alternate approved game origin only in its own page", () => {
-  const { core } = createPageContext({ allowlist: [] });
+  const { core } = createPageContext();
   const altUrl = "https://alt.lasthavens.com/game/emscripten.py";
   const decision = core.shouldInterceptWorker(altUrl, { name: "em-pthread" }, {
     baseHref: "https://alt.lasthavens.com/play",
@@ -405,22 +401,22 @@ test("runtime worker gate supports the alternate approved game origin only in it
   assert.equal(crossOrigin.reason, "url-origin");
 });
 
-test("gate accepts the exact allowlisted same-origin classic worker", () => {
+test("gate accepts a validated same-origin classic pthread worker", () => {
   const { core } = createPageContext();
   const decision = core.shouldInterceptWorker(WORKER_URL, { name: "em-pthread" }, VALID_CONFIG);
   assert.equal(decision.ok, true);
   assert.equal(decision.href, WORKER_URL);
 });
 
-test("gate rejects allowlist miss even with the correct name", () => {
+test("worker gate still rejects untrusted same-origin paths", () => {
   const { core } = createPageContext();
   const decision = core.shouldInterceptWorker(
-    "https://lasthavens.com/game/other-worker.js",
+    "https://lasthavens.com/game/../secret.js",
     { name: "em-pthread" },
     VALID_CONFIG,
   );
   assert.equal(decision.ok, false);
-  assert.equal(decision.reason, "allowlist-miss");
+  assert.equal(decision.reason, "url-path");
 });
 
 test("manifest entry builder excludes game-provided folders and validates addon files", () => {
@@ -511,8 +507,8 @@ test("manifest appender adds size/path records without duplicating an existing a
 test("page Worker wrapper passes non-target workers through untouched", () => {
   const { context, constructed } = createPageContext();
   vm.runInContext(`
-    new Worker("https://lasthavens.com/game/other.js", { name: "em-pthread" });
-    new Worker(${JSON.stringify(WORKER_URL)}, { name: "not-em-pthread" });
+    new Worker("https://cdn.example.com/game/other.js", { name: "em-pthread" });
+    new Worker(${JSON.stringify(WORKER_URL)}, { name: "plain-worker" });
     new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread", type: "module" });
   `, context);
   assert.equal(constructed.length, 3);
@@ -521,15 +517,29 @@ test("page Worker wrapper passes non-target workers through untouched", () => {
   }
 });
 
-test("page Worker wrapper pins the first validated worker when no static allowlist is supplied", () => {
-  const { context, constructed } = createPageContext({ allowlist: [] });
+test("page Worker wrapper intercepts all validated pthread workers and preserves options", () => {
+  const { context, constructed } = createPageContext();
   vm.runInContext(`
     new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
-    new Worker("https://lasthavens.com/game/other-worker.js", { name: "em-pthread" });
+    new Worker("https://lasthavens.com/game/other-worker.js", {
+      name: "Emscripten-PTHREAD-2",
+      credentials: "include",
+    });
   `, context);
   assert.equal(constructed.length, 2);
   assert.ok(constructed[0].url.startsWith("blob:"));
-  assert.ok(!constructed[1].url.startsWith("blob:"));
+  assert.ok(constructed[1].url.startsWith("blob:"));
+  assert.equal(constructed[1].options.credentials, "include");
+});
+
+test("page Worker wrapper resolves URL objects like the reference XPI", () => {
+  const { context, constructed } = createPageContext();
+  vm.runInContext(`
+    new Worker(new URL(${JSON.stringify(WORKER_URL)}), { name: "em-pthread" });
+  `, context);
+  assert.equal(constructed.length, 1);
+  assert.ok(constructed[0].url.startsWith("blob:"));
+  assert.equal(constructed[0].options.name, "em-pthread");
 });
 
 test("intercepted worker bootstraps through a Blob with the exact original url", async () => {

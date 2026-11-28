@@ -100,8 +100,10 @@ class AddonBridgeAssetsTest {
   fun `worker overlay gates interception without page-forgeable channels`() {
     val overlay = File(assetsDir, "extensions/addon-bridge/worker-overlay.js").readText()
     assertTrue(overlay.contains("__LHAddonWorkerOverlayCore"))
-    assertTrue(overlay.contains("setWorkerUrlAllowlist"))
-    assertTrue(overlay.contains("em-pthread"))
+    assertTrue(overlay.contains("/pthread/i"))
+    assertTrue(overlay.contains("WORKER_NAME_PATTERN.test(name)"))
+    assertFalse(overlay.contains("WORKER_URL_ALLOWLIST"))
+    assertFalse(overlay.contains("setWorkerUrlAllowlist"))
     assertTrue(overlay.contains("parseBlocksIndex"))
     assertTrue(overlay.contains("maskWebVfsStoreIo"))
     assertTrue(overlay.contains("Interface/AddOns/"))
