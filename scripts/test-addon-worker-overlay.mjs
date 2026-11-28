@@ -507,7 +507,7 @@ test("manifest appender adds size/path records without duplicating an existing a
 test("page Worker wrapper passes non-target workers through untouched", () => {
   const { context, constructed } = createPageContext();
   vm.runInContext(`
-    new Worker("https://lasthavens.com/game/other.js", { name: "em-pthread" });
+    new Worker("https://cdn.example.com/game/other.js", { name: "em-pthread" });
     new Worker(${JSON.stringify(WORKER_URL)}, { name: "not-em-pthread" });
     new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread", type: "module" });
   `, context);
