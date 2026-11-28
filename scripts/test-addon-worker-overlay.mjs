@@ -1326,6 +1326,31 @@ test("buildBootstrapSource rejects non-https urls", () => {
 });
 
 
+test("pthread worker fetch honors AbortSignal and releases its bridge request", async () => {
+  const { core } = createPageContext();
+  const { context, scope, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const controller = new AbortController();
+  const reason = new Error("cancelled by caller");
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+    { signal: controller.signal },
+  );
+  const pending = context.self.fetch(request);
+  await Promise.resolve();
+  await Promise.resolve();
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "the worker bridge request should have a timeout");
+  controller.abort(reason);
+  await assert.rejects(pending, (error) => error === reason);
+  assert.equal(timer.cleared, true, "aborting should release the in-flight timer");
+});
+
 test("pthread worker fetch forwards addon requests through the bounded bridge", async () => {
   const { core } = createPageContext();
   const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
