@@ -1542,7 +1542,7 @@
         xhr.onload = function () {
           const headers = new global.Headers();
           const rawHeaders = xhr.getAllResponseHeaders();
-          for (const line of String(rawHeaders || "").split(/\\r?\\n/)) {
+          for (const line of String(rawHeaders || "").split(/\r?\n/)) {
             const separator = line.indexOf(":");
             if (separator > 0) {
               try {
