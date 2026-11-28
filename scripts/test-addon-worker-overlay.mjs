@@ -1397,6 +1397,38 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
   assert.equal(await response.text(), "2345");
 });
 
+test("pthread worker fetch supports HEAD with headers and an empty body", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+    { method: "HEAD" },
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "HEAD fetch must use the existing worker bridge");
+  assert.equal(request.method, "HEAD");
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 200,
+    statusText: "OK",
+    headers: ["content-type: text/plain", "content-length: 11"].join("\\r\\n"),
+    base64: null,
+  });
+  const response = await pending;
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), "11");
+  assert.equal(await response.text(), "");
+});
+
 test("pthread worker fetch keeps unrelated URLs on native fetch", async () => {
   const { core } = createPageContext();
   const { context, dispatchBoot } = bootWorkerScope(core);
