@@ -193,6 +193,10 @@ function loadWrapper({ payload, bridgeState, dateNow, nativeXhr, atobImpl } = {}
   const overrides = {
     XMLHttpRequest: nativeXhr || MockNativeXHR,
     atob: atobImpl || atob,
+    Request,
+    Response,
+    Headers,
+    fetch: async () => new Response("native"),
   };
   if (dateNow) {
     overrides.Date = { now: dateNow, parse: Date.parse, UTC: Date.UTC };
@@ -1537,4 +1541,52 @@ test("large-bundle regression: repeated big-file requests decode and clone once"
   }
   assert.equal(counts.getBundle, 1, "one clone for the whole revision");
   assert.equal(decodeCalls, 1, "one base64 decode for the repeated large file");
+});
+
+
+test("page fetch serves addon files through the validated XHR overlay", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "fetch-content" });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "fetch-content");
+  assert.match(response.headers.get("content-type"), /text\/plain/);
+});
+
+test("page fetch preserves Request headers and applies byte ranges", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "0123456789" });
+  const { context } = loadWrapper({ payload });
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { headers: { range: "bytes=2-5", "x-test": "preserved" } },
+  );
+  const response = await context.fetch(request);
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 2-5/10");
+  assert.equal(await response.text(), "2345");
+});
+
+test("page fetch returns 404 for missing addon files and passes unrelated URLs through", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "present" });
+  const { context } = loadWrapper({ payload });
+  const missing = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/missing.lua",
+  );
+  assert.equal(missing.status, 404);
+  const native = await context.fetch("https://lasthavens.com/game/ordinary.txt");
+  assert.equal(native.status, 200);
+  assert.equal(await native.text(), "native");
+});
+
+test("page fetch supports HEAD without exposing a response body", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "head-content" });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { method: "HEAD" },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "");
 });
