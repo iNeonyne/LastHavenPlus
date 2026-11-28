@@ -1417,7 +1417,14 @@
   }
 
   function PatchedWorker(rawUrl, options) {
-    const decision = core.shouldInterceptWorker(rawUrl, options, {
+    let candidateUrl;
+    try {
+      // The reference XPI stringifies URL objects as well as string inputs before resolving.
+      candidateUrl = String(rawUrl);
+    } catch (error) {
+      return new NativeWorker(rawUrl, options);
+    }
+    const decision = core.shouldInterceptWorker(candidateUrl, options, {
       baseHref: location.href
     });
     if (!decision.ok) {
