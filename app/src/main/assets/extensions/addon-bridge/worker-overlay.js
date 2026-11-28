@@ -7,14 +7,12 @@
  * Addon Manager XPI contract. Each qualifying worker URL is validated independently; no fixed
  * URL or first-worker pin is required. The Blob shim waits for the page boot signal, installs a
  * bounded addon XHR forwarder in the worker scope, then importScripts() the original URL.
- * Unrelated, module, and cross-origin workers pass through to the native constructor untouched.
  *
  * The overlay also exposes the read-only blocks.idx masking core: a bounded index parser and a
  * guarded WebVfsStoreIo replacement that fills only intersecting read spans in worker memory with
  * 48 ('0') / 35 ('#') without ever writing persistent storage. The masking hook stays disabled
  * until verified index records are supplied; fail closed means "no masking", never "guessed mask".
  *
- * No page-forgeable globals beyond the frozen core export, no storage, no telemetry, no writes.
  */
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
