@@ -1325,26 +1325,29 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     },
   });
   dispatchBoot();
-  const pending = context.self.fetch(
+  const pending = context.self.fetch(new Request(
     "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
-  );
+    { headers: { range: "bytes=2-5" } },
+  ));
   await Promise.resolve();
   await Promise.resolve();
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "addon fetch must use the existing worker bridge");
   assert.equal(request.method, "GET");
   assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
+  assert.ok(request.headers.some(([name, value]) => name === "range" && value === "bytes=2-5"));
   workerPort.dispatch({
     type: "lhAddonResponse",
     requestId: request.requestId,
-    status: 200,
-    statusText: "OK",
-    headers: "content-type: text/plain",
-    base64: Buffer.from("worker-fetch").toString("base64"),
+    status: 206,
+    statusText: "Partial Content",
+    headers: "content-type: text/plain\\r\\ncontent-range: bytes 2-5/10",
+    base64: Buffer.from("2345").toString("base64"),
   });
   const response = await pending;
-  assert.equal(response.status, 200);
-  assert.equal(await response.text(), "worker-fetch");
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 2-5/10");
+  assert.equal(await response.text(), "2345");
 });
 
 test("pthread worker fetch keeps unrelated URLs on native fetch", async () => {
