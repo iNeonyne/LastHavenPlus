@@ -13,7 +13,42 @@ internal interface PendingInstallerStateStore {
   fun remove(key: String): Boolean
 }
 
+internal data class InstallerHandoffSnapshot(
+  val pendingUri: String?,
+  val handoffApkName: String?,
+  val candidateApkName: String?,
+)
+
 internal object UpdateInstallerStatePolicy {
+  fun prepareCandidate(
+    pendingUri: String?,
+    previousHandoffApkName: String?,
+    candidateApkName: String,
+  ): InstallerHandoffSnapshot =
+    InstallerHandoffSnapshot(
+      pendingUri = null,
+      handoffApkName = previousHandoffApkName?.takeIf(UpdateFileCleanup::isManagedApkName),
+      candidateApkName = candidateApkName.takeIf(UpdateFileCleanup::isManagedApkName),
+    )
+
+  fun restoreAfterLaunchFailure(
+    candidateState: InstallerHandoffSnapshot,
+    pendingUri: String,
+    previousHandoffApkName: String?,
+  ): InstallerHandoffSnapshot =
+    candidateState.copy(
+      pendingUri = pendingUri,
+      handoffApkName = previousHandoffApkName?.takeIf(UpdateFileCleanup::isManagedApkName),
+      candidateApkName = null,
+    )
+
+  fun promoteAfterLaunch(candidateState: InstallerHandoffSnapshot): InstallerHandoffSnapshot =
+    candidateState.copy(
+      pendingUri = null,
+      handoffApkName = candidateState.candidateApkName,
+      candidateApkName = null,
+    )
+
   fun validatedPendingUri(
     rawUri: String?,
     packageName: String,
