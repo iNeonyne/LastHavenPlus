@@ -1,21 +1,7 @@
 "use strict";
 
-/**
- * MAIN-world Worker bootstrap overlay for the ZIP 0.5.1 addon runtime (issue #169).
- *
- * Wraps same-origin HTTPS classic workers whose name contains "pthread", matching the proven
- * Addon Manager XPI contract. Each qualifying worker URL is validated independently; no fixed
- * URL or first-worker pin is required. The Blob shim waits for the page boot signal, installs a
- * bounded addon XHR forwarder in the worker scope, then importScripts() the original URL.
- * Unrelated, module, and cross-origin workers pass through to the native constructor untouched.
- *
- * The overlay also exposes the read-only blocks.idx masking core: a bounded index parser and a
- * guarded WebVfsStoreIo replacement that fills only intersecting read spans in worker memory with
- * 48 ('0') / 35 ('#') without ever writing persistent storage. The masking hook stays disabled
- * until verified index records are supplied; fail closed means "no masking", never "guessed mask".
- *
- * No page-forgeable globals beyond the frozen core export, no storage, no telemetry, no writes.
- */
+// Worker overlay for the Addon Manager runtime.
+
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
   const XHR_CORE_KEY = "__LHAddonXhrOverlayCore";
@@ -259,6 +245,91 @@
         method = String((init && init.method) || (isRequest && input.method) || "GET").toUpperCase();
       } catch (error) {
         return nativeFetch.call(self, input, init);
+      }
+      // Route addon-file fetches through the existing worker XHR forwarder. This keeps
+      // payload validation and byte/range serving in the page bridge instead of duplicating it.
+      let addonCandidate = false;
+      if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
+        const rawPath = url.pathname.startsWith("/game/")
+          ? url.pathname.slice(6)
+          : url.pathname.startsWith("/blocks/")
+            ? url.pathname.slice(8)
+            : "";
+        if (rawPath) {
+          addonCandidate = rawPath.replace(/%2f/ig, "/").startsWith("Interface/AddOns/");
+          let decodedPrefix = "";
+          for (const segment of rawPath.split("/").slice(0, 3)) {
+            try { decodedPrefix += decodeURIComponent(segment) + "/"; }
+            catch (error) { break; }
+            if (decodedPrefix.startsWith("Interface/AddOns/")) {
+              addonCandidate = true;
+              break;
+            }
+          }
+        }
+      }
+      if (addonCandidate) {
+        if (method !== "GET" && method !== "HEAD") {
+          return Promise.resolve(new self.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+        let request;
+        try { request = new self.Request(input instanceof self.Request ? input : url.href, init); }
+        catch (error) { return nativeFetch.call(self, input, init); }
+        const signal = request.signal;
+        return new Promise(function (resolve, reject) {
+          const xhr = new self.XMLHttpRequest();
+          let settled = false;
+          const finish = (callback, value) => {
+            if (settled) return;
+            settled = true;
+            signal.removeEventListener("abort", onAbort);
+            callback(value);
+          };
+          const onAbort = () => {
+            finish(reject, signal.reason);
+            try { xhr.abort(); } catch (error) {}
+          };
+          xhr.open(method, url.href, true);
+          xhr.responseType = "arraybuffer";
+          request.headers.forEach(function (value, name) {
+            try { xhr.setRequestHeader(name, value); } catch (error) {}
+          });
+          xhr.onload = function () {
+            if (xhr.status === 0 && xhr.statusText === "LH Native Passthrough") {
+              nativeFetch.call(self, request).then(
+                function (response) { finish(resolve, response); },
+                function (error) { finish(reject, error); }
+              );
+              return;
+            }
+            const headers = new self.Headers();
+            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\r?\n/)) {
+              const separator = line.indexOf(":");
+              if (separator > 0) {
+                try { headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim()); }
+                catch (error) {}
+              }
+            }
+            if (!headers.has("content-type")) headers.set("content-type", "application/octet-stream");
+            try {
+              finish(resolve, new self.Response(method === "HEAD" ? null : xhr.response, {
+                status: xhr.status || 404,
+                statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
+                headers: headers
+              }));
+            } catch (error) { finish(reject, error); }
+          };
+          xhr.onerror = function () { finish(reject, new TypeError("Failed to fetch")); };
+          xhr.ontimeout = function () { finish(reject, new TypeError("Fetch timed out")); };
+          xhr.onabort = function () { finish(reject, new TypeError("Fetch aborted")); };
+          if (signal.aborted) { onAbort(); return; }
+          signal.addEventListener("abort", onAbort, { once: true });
+          try { xhr.send(); } catch (error) { finish(reject, error); }
+        });
       }
       if (method !== "GET" || url.origin !== self.location.origin ||
           url.pathname !== "/game-manifest.txt" || url.search !== "" || url.hash !== "") {
@@ -689,10 +760,12 @@
       "  var requestIdCounter = 0;\n" +
       "  var inflightCount = 0;\n" +
       "  var pending = Object.create(null);\n" +
+      "  var requestTimeoutMs = 20000;\n" +
       "  xhrResponseHandler = function (data) {\n" +
       "    var entry = pending[data.requestId];\n" +
       "    if (!entry) { return; }\n" +
       "    delete pending[data.requestId];\n" +
+      "    clearTimeout(entry.timer);\n" +
       "    inflightCount -= 1;\n" +
       "    respond(entry, data);\n" +
       "  };\n" +
@@ -757,12 +830,13 @@
       "    try { baseOrigin = new URL(baseHref()).origin; } catch (error) {}\n" +
       "    var sameOrigin = parsed && parsed.protocol === 'https:' && GAME_HOSTS.has(parsed.hostname) && parsed.origin === baseOrigin;\n" +
       "    state.manifestRequest = Boolean(sameOrigin && state.method === 'GET' && parsed.pathname === '/game-manifest.txt' && parsed.search === '' && parsed.hash === '');\n" +
+      "    var isAddonRoute = Boolean(parsed && parsed.pathname.indexOf(ADDON_PREFIX) !== -1);\n" +
+      "    isAddonRoute = isAddonRoute || Boolean(parsed && parsed.pathname.replace(/%2f/ig, '/').indexOf(ADDON_PREFIX) !== -1);\n" +
+      "    try { isAddonRoute = isAddonRoute || Boolean(parsed && decodeURIComponent(parsed.pathname).indexOf(ADDON_PREFIX) !== -1); } catch (error) {}\n" +
       "    if (sameOrigin && state.method !== 'GET' && state.method !== 'HEAD') {\n" +
-      "      var isAddonRoute = false;\n" +
-      "      try { isAddonRoute = decodeURIComponent(parsed.pathname).indexOf(ADDON_PREFIX) !== -1; } catch (error) { isAddonRoute = false; }\n" +
       "      if (isAddonRoute) { state.url = ''; state.intercepted = true; state.failClosed = 405; return; }\n" +
       "    }\n" +
-      "    if (sameOrigin && parsed.pathname.indexOf(ADDON_PREFIX) !== -1) {\n" +
+      "    if (sameOrigin && isAddonRoute) {\n" +
       "      if (!state.async) { state.failClosed = 404; state.intercepted = true; return; }\n" +
       "      state.intercepted = true;\n" +
       "      return;\n" +
@@ -794,20 +868,31 @@
       "    }\n" +
       "    var requestId = 'r' + (requestIdCounter += 1);\n" +
       "    inflightCount += 1;\n" +
-      "    pending[requestId] = { state: state, target: this };\n" +
+      "    var entry = { state: state, target: this };\n" +
+      "    pending[requestId] = entry;\n" +
+      "    state.requestId = requestId;\n" +
+      "    entry.timer = setTimeout(function () {\n" +
+      "      if (!pending[requestId]) { return; }\n" +
+      "      delete pending[requestId]; inflightCount -= 1;\n" +
+      "      state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0);\n" +
+      "      fire(entry.target, 'readystatechange'); fire(entry.target, 'timeout'); fire(entry.target, 'loadend');\n" +
+      "    }, requestTimeoutMs);\n" +
       "    var pathOnly = '';\n" +
-      "    try { pathOnly = decodeURIComponent(new URL(state.url, baseHref()).pathname.replace(/^\\//, '')); } catch (error) { pathOnly = ''; }\n" +
+      "    try { pathOnly = new URL(state.url, baseHref()).pathname.replace(/^\\//, ''); } catch (error) { pathOnly = ''; }\n" +
       "    workerPort.postMessage({\n" +
       "      type: REQUEST_SIGNAL,\n" +
       "      requestId: requestId,\n" +
       "      method: state.method,\n" +
       "      path: pathOnly,\n" +
+      "      headers: state.requestHeaders,\n" +
       "      origin: (function () { try { return new URL(baseHref()).origin; } catch (error) { return ''; } })()\n" +
       "    });\n" +
       "  };\n" +
       "  prototype.abort = function () {\n" +
       "    var state = this.__lhState;\n" +
-      "    if (state.native) { state.native.abort(); }\n" +
+      "    if (state.native) { state.native.abort(); return; }\n" +
+      "    var entry = pending[state.requestId];\n" +
+      "    if (entry) { clearTimeout(entry.timer); delete pending[state.requestId]; inflightCount -= 1; state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0); fire(this, 'readystatechange'); fire(this, 'abort'); fire(this, 'loadend'); }\n" +
       "  };\n" +
       "  prototype.setRequestHeader = function (name, value) {\n" +
       "    var state = this.__lhState;\n" +
@@ -1019,87 +1104,61 @@
   }
 
   function serveWorkerFileRequest(bridgePayload, request, xhrCore) {
-    if (!request || typeof request !== "object") {
-      return notFoundWorkerResponse();
-    }
+    if (!request || typeof request !== "object") return notFoundWorkerResponse();
     const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
-    const rawPath = typeof request.path === "string" ? request.path : "";
     if (method !== "GET" && method !== "HEAD") {
-      return workerFileResponse(405, "Method Not Allowed", "", null);
+      return workerFileResponse(405, "Method Not Allowed", "allow: GET, HEAD", null);
     }
-    if (rawPath.length === 0 || rawPath.length > MAX_URL_CHARS) {
-      return notFoundWorkerResponse();
-    }
+    const rawPath = typeof request.path === "string" ? request.path : "";
+    if (!rawPath || rawPath.length > MAX_URL_CHARS || !xhrCore ||
+        typeof xhrCore.servePayloadRequest !== "function") return notFoundWorkerResponse();
     let origin;
     try {
-      const expectedOrigin = typeof request.origin === "string" ? request.origin : "https://" + GAME_HOST;
-      const parsedOrigin = new URL(expectedOrigin);
-      if (parsedOrigin.protocol !== "https:" || !GAME_HOSTS.has(parsedOrigin.hostname) ||
-          parsedOrigin.port !== "" || parsedOrigin.username !== "" || parsedOrigin.password !== "" ||
-          parsedOrigin.origin !== expectedOrigin) {
+      const expected = typeof request.origin === "string" ? request.origin : "https://" + GAME_HOST;
+      const parsed = new URL(expected);
+      if (parsed.protocol !== "https:" || !GAME_HOSTS.has(parsed.hostname) ||
+          parsed.port || parsed.username || parsed.password || parsed.origin !== expected) {
         return notFoundWorkerResponse();
       }
-      origin = parsedOrigin.origin;
+      origin = parsed.origin;
     } catch (error) {
       return notFoundWorkerResponse();
     }
-    const href = origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath);
-    let route;
-    if (xhrCore && typeof xhrCore.resolveRoute === "function") {
-      route = xhrCore.resolveRoute(method, href, origin + "/play");
-    } else {
-      route = localResolveRoute(method, href);
-    }
-    if (!route || route.kind === "passthrough" || route.kind === "bundleMask") {
-      return notFoundWorkerResponse();
-    }
-    if (route.kind === "methodNotAllowed") {
-      return workerFileResponse(405, "Method Not Allowed", "", null);
-    }
-    if (route.kind !== "file" || typeof route.payloadPath !== "string") {
-      return notFoundWorkerResponse();
-    }
-    const entry = resolveBundleEntry(bridgePayload, route.payloadPath);
-    if (entry === null) {
-      return notFoundWorkerResponse();
-    }
-    const base64 = entry.base64;
-    if (typeof base64 !== "string" || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
-      return notFoundWorkerResponse();
-    }
-    const byteLength = Math.floor(base64.length / 4) * 3 -
-      (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
-    if (byteLength > MAX_WORKER_FILE_BYTES) {
-      return notFoundWorkerResponse();
-    }
-    const contentType = xhrCore && typeof xhrCore.contentTypeFor === "function"
-      ? xhrCore.contentTypeFor(route.payloadPath, false)
-      : contentTypeForWorkerPath(route.payloadPath);
-    if (route.block !== null) {
-      const blockOffset = route.block.offset;
-      const blockLength = route.block.length;
-      if (byteLength === 0 || blockOffset >= byteLength) {
-        return workerFileResponse(416, "Range Not Satisfiable", "content-range: bytes */" + byteLength, null);
+    const requestHeaders = [];
+    let headerBytes = 0;
+    if (request.headers !== undefined && !Array.isArray(request.headers)) return notFoundWorkerResponse();
+    if (Array.isArray(request.headers)) {
+      if (request.headers.length > 32) return notFoundWorkerResponse();
+      for (let i = 0; i < request.headers.length; i += 1) {
+        const pair = request.headers[i];
+        if (!Array.isArray(pair) || pair.length !== 2) return notFoundWorkerResponse();
+        const name = String(pair[0]).toLowerCase();
+        const value = String(pair[1]);
+        headerBytes += name.length + value.length;
+        if (!/^[!#$%&'*+.^_`|~0-9a-z-]+$/.test(name) ||
+            name.length > 128 || value.length > 1024 || headerBytes > 8192) {
+          return notFoundWorkerResponse();
+        }
+        requestHeaders.push([name, value]);
       }
-      const end = Math.min(blockOffset + blockLength, byteLength) - 1;
-      const decoded = base64ToBytes(base64);
-      if (decoded === null) {
-        return notFoundWorkerResponse();
-      }
-      const slice = decoded.subarray(blockOffset, end + 1);
-      return workerFileResponse(
-        206,
-        "Partial Content",
-        "content-type: application/octet-stream\r\ncontent-range: bytes " +
-          blockOffset + "-" + end + "/" + byteLength,
-        bytesToBase64(slice)
-      );
     }
+    const result = xhrCore.servePayloadRequest(
+      bridgePayload,
+      method,
+      origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
+      origin + "/play",
+      requestHeaders
+    );
+    if (result && result.kind === "passthrough") {
+      return workerFileResponse(0, "LH Native Passthrough", "", null);
+    }
+    if (!result || result.kind !== "serve") return notFoundWorkerResponse();
+    const headers = result.headers.map((header) => header[0] + ": " + header[1]).join("\r\n");
     return workerFileResponse(
-      200,
-      "OK",
-      "Content-Type: " + contentType + "\r\nContent-Length: " + byteLength,
-      route.isHead ? null : base64
+      result.status,
+      result.statusText,
+      headers,
+      result.body.length > 0 ? bytesToBase64(result.body) : null
     );
   }
 

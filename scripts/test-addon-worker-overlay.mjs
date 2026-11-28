@@ -218,9 +218,15 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     imported: [],
     closed: false,
     posted: [],
+    timers: [],
     onmessage: null,
     listeners: new Map(),
-    location: { href: "blob:https://lasthavens.com/worker-uuid" },
+    location: { href: "blob:https://lasthavens.com/worker-uuid", origin: "https://lasthavens.com" },
+    URL,
+    Request,
+    Response,
+    Headers,
+    fetch: async () => new Response("native"),
     addEventListener(type, callback) {
       if (!scope.listeners.has(type)) scope.listeners.set(type, []);
       scope.listeners.get(type).push(callback);
@@ -256,11 +262,16 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     TextEncoder,
     atob,
     btoa,
-    setTimeout: (fn) => {
-      fn();
-      return 0;
+    setTimeout: (fn, ms) => {
+      const timer = { id: scope.timers.length + 1, fn, ms, cleared: false };
+      scope.timers.push(timer);
+      if (ms === 0) fn();
+      return timer.id;
     },
-    clearTimeout: () => {},
+    clearTimeout: (id) => {
+      const timer = scope.timers.find((entry) => entry.id === id);
+      if (timer) timer.cleared = true;
+    },
     Number,
     Math,
     Object,
@@ -648,30 +659,32 @@ test("native workers do not consume intercepted worker slots", () => {
 });
 
 test("page serves addon GET file requests from the bridge payload", () => {
-  const { core, getPayload, setPayload } = createPageContext();
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello addon") } }] });
   const response = core.serveWorkerFileRequest(
     getPayload(),
     { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.match(response.headers, /Content-Type: text\/plain/);
-  assert.match(response.headers, /Content-Length: 11/);
+  assert.ok(response.headers.toLowerCase().includes("content-type: text/plain"));
+  assert.match(response.headers, /content-length: 11/i);
   assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "hello addon");
 });
 
 test("page serves HEAD without body", () => {
-  const { core, getPayload, setPayload } = createPageContext();
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
   const response = core.serveWorkerFileRequest(
     getPayload(),
     { requestId: "r1", method: "HEAD", path: "/game/Interface/AddOns/Foo/main.lua" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 200);
   assert.equal(response.base64, null);
-  assert.match(response.headers, /Content-Length: 5/);
+  assert.match(response.headers, /content-length: 5/i);
 });
 
 test("page serves block slice requests with content-range", () => {
@@ -698,7 +711,8 @@ test("page rejects unsupported methods on addon routes with 405", () => {
 });
 
 test("page fails closed on non-addon, traversal, blizzard and missing paths", () => {
-  const { core, setPayload } = createPageContext();
+  const { context, core, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   const payload = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("x") } }] };
   setPayload(payload);
   const cases = [
@@ -713,19 +727,20 @@ test("page fails closed on non-addon, traversal, blizzard and missing paths", ()
     const response = core.serveWorkerFileRequest(
       payload,
       { requestId: "r1", method: "GET", path: path },
-      null,
+      xhrCore,
     );
     assert.equal(response.status, 404, "expected 404 for " + path);
   }
 });
 
 test("page fails closed on oversized or invalid base64 payloads", () => {
-  const { core } = createPageContext();
+  const { context, core } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
   const oversized = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "big.bin": "A".repeat(12 * 1024 * 1024) } }] };
   let response = core.serveWorkerFileRequest(
     oversized,
     { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/big.bin" },
-    null,
+    xhrCore,
   );
   assert.equal(response.status, 404);
   const invalid = { revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "bad.bin": "not+base64!!" } }] };
@@ -1308,4 +1323,224 @@ test("buildBootstrapSource rejects non-https urls", () => {
   const { core } = createPageContext();
   assert.throws(() => core.buildBootstrapSource("http://lasthavens.com/game/w.js"), /lh-worker-bootstrap-url/);
   assert.throws(() => core.buildBootstrapSource("https://evil.example.com/w.js"), /lh-worker-bootstrap-url/);
+});
+
+
+test("pthread worker fetch honors AbortSignal and releases its bridge request", async () => {
+  const { core } = createPageContext();
+  const { context, scope, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const controller = new AbortController();
+  const reason = new Error("cancelled by caller");
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+    { signal: controller.signal },
+  );
+  const pending = context.self.fetch(request);
+  await Promise.resolve();
+  await Promise.resolve();
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "the worker bridge request should have a timeout");
+  controller.abort(reason);
+  await assert.rejects(pending, (error) => error === reason);
+  assert.equal(timer.cleared, true, "aborting should release the in-flight timer");
+});
+
+test("pthread fetch keeps game-manifest appending after addon fetch installation", async () => {
+  const { core } = createPageContext();
+  const { context, dispatchBoot } = bootWorkerScope(core);
+  dispatchBoot(undefined, {
+    enabledFolders: ["Foo"],
+    manifestEntries: [{ path: "Interface/AddOns/Foo/main.lua", sizeBytes: 12 }],
+  });
+  const response = await context.self.fetch("https://lasthavens.com/game-manifest.txt");
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /12\tInterface\/AddOns\/Foo\/main\.lua/);
+});
+
+test("pthread worker fetch forwards addon requests through the bounded bridge", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch(
+    new Request("https://lasthavens.com/game/Interface/AddOns/Foo/main.lua"),
+    { headers: { range: "bytes=2-5" } },
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "addon fetch must use the existing worker bridge");
+  assert.equal(request.method, "GET");
+  assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
+  assert.ok(request.headers.some(([name, value]) => name === "range" && value === "bytes=2-5"));
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 206,
+    statusText: "Partial Content",
+    headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\r\n"),
+    base64: Buffer.from("2345").toString("base64"),
+  });
+  const response = await pending;
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 2-5/10");
+  assert.equal(await response.text(), "2345");
+});
+
+test("pthread worker fetch supports HEAD with headers and an empty body", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+    { method: "HEAD" },
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "HEAD fetch must use the existing worker bridge");
+  assert.equal(request.method, "HEAD");
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 200,
+    statusText: "OK",
+    headers: ["content-type: text/plain", "content-length: 11"].join("\r\n"),
+    base64: null,
+  });
+  const response = await pending;
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), "11");
+  assert.equal(await response.text(), "");
+});
+
+test("pthread worker fetch keeps unrelated URLs on native fetch", async () => {
+  const { core } = createPageContext();
+  const { context, dispatchBoot } = bootWorkerScope(core);
+  dispatchBoot();
+  const response = await context.self.fetch("https://lasthavens.com/game/ordinary.txt");
+  assert.equal(await response.text(), "native");
+});
+
+
+test("worker file bridge serves single, multiple and unsatisfiable fetch ranges", () => {
+  const page = createPageContext();
+  const core = page.core;
+  const xhrCore = page.context.__LHAddonXhrOverlayCore;
+  const payload = {
+    revision: "a".repeat(64),
+    addons: [{ folder: "Foo", files: { "main.lua": Buffer.from("0123456789").toString("base64") } }],
+  };
+  const request = (range) => ({
+    method: "GET",
+    path: "game/Interface/AddOns/Foo/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [["range", range]],
+  });
+  const single = core.serveWorkerFileRequest(payload, request("bytes=2-5"), xhrCore);
+  assert.equal(single.status, 206);
+  assert.equal(Buffer.from(single.base64, "base64").toString(), "2345");
+  assert.match(single.headers, /content-range: bytes 2-5\/10/i);
+
+  const multiple = core.serveWorkerFileRequest(payload, request("bytes=0-1,8-9"), xhrCore);
+  assert.equal(multiple.status, 206);
+  assert.match(multiple.headers, /multipart\/byteranges/i);
+  const multipart = Buffer.from(multiple.base64, "base64").toString("latin1");
+  assert.match(multipart, /01/);
+  assert.match(multipart, /89/);
+
+  const unsatisfiable = core.serveWorkerFileRequest(payload, request("bytes=20-30"), xhrCore);
+  assert.equal(unsatisfiable.status, 416);
+  assert.match(unsatisfiable.headers, /bytes \*\/10/i);
+
+  const encodedSeparator = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "game/Interface%2FAddOns%2FFoo/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(encodedSeparator.status, 404, "encoded path separators must fail closed");
+  const malformedSuffix = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "game/Interface%2FAddOns%2FFoo%ZZ/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(malformedSuffix.status, 404, "malformed encoded addon candidates must fail closed");
+  const mixedEncodedSuffix = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "game/Interface/AddOns%2FFoo%ZZ/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(mixedEncodedSuffix.status, 404, "mixed encoded separators must fail closed");
+
+  const builtinPassThrough = core.serveWorkerFileRequest(payload, {
+    method: "GET",
+    path: "blocks/Interface/AddOns/Other/bundle-1.bin",
+    origin: "https://lasthavens.com",
+    headers: [],
+  }, xhrCore);
+  assert.equal(builtinPassThrough.status, 0);
+  assert.equal(builtinPassThrough.statusText, "LH Native Passthrough");
+});
+
+
+test("pthread worker fetch has a bounded bridge timeout", async () => {
+  const { core } = createPageContext();
+  const { context, scope, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua",
+  );
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "worker addon request must have a 20-second timeout");
+  timer.fn();
+  await assert.rejects(pending, /Fetch timed out/);
+});
+
+
+test("pthread worker fetch resolves relative addon URLs against the original worker URL", async () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const pending = context.self.fetch("/game/Interface/AddOns/Foo/main.lua");
+  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
+  assert.ok(request, "relative addon URL must use the bridge");
+  assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
+  workerPort.dispatch({
+    type: "lhAddonResponse",
+    requestId: request.requestId,
+    status: 200,
+    statusText: "OK",
+    headers: "content-type: text/plain",
+    base64: Buffer.from("relative").toString("base64"),
+  });
+  const response = await pending;
+  assert.equal(await response.text(), "relative");
 });

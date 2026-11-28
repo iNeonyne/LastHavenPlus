@@ -56,6 +56,8 @@
     "loadend"
   ];
 
+  const bundleCache = { revision: null, index: null };
+
   function contentTypeFor(payloadPath, isBlock) {
     if (isBlock) {
       return "application/octet-stream";
@@ -144,7 +146,7 @@
     } else {
       return { kind: "passthrough" };
     }
-    let addonCandidate = raw.startsWith(ADDON_PREFIX);
+    let addonCandidate = raw.replace(/%2f/ig, "/").startsWith(ADDON_PREFIX);
     if (!addonCandidate) {
       // Decode only the prefix segments first so unsafe suffixes cannot hide an encoded
       // addon route and fall through to the network.
@@ -311,6 +313,26 @@
     parseBlock: parseBlock,
     resolveRoute: resolveRoute,
     parseRange: parseRange,
+    servePayloadRequest: function (payload, method, href, base, headers) {
+      const route = resolveRoute(method, href, base);
+      if (!route || route.kind === "passthrough") return { kind: "notFound" };
+      const served = serveRoute(getIndexForPayload(payload), route, headers || [], null);
+      if (served.kind === "passthrough") return { kind: "passthrough" };
+      const response = served.kind === "serve" ? served.response : notFoundResponse(route);
+      const responseHeaders = [["content-type", response.contentType]];
+      for (const header of response.headers || []) responseHeaders.push(header);
+      const length = Number.isSafeInteger(response.headLength)
+        ? response.headLength
+        : response.body.length;
+      responseHeaders.push(["content-length", String(length)]);
+      return {
+        kind: "serve",
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders,
+        body: response.body
+      };
+    },
     utf8Decode: utf8Decode
   });
   Object.defineProperty(global, CORE_KEY, {
@@ -331,7 +353,6 @@
   const LOADING = 3;
   const DONE = 4;
   const states = new WeakMap();
-  const bundleCache = { revision: null, index: null };
   let outstandingRequests = 0;
 
   function releaseOutstanding(state) {
@@ -1463,4 +1484,92 @@
     writable: true,
     configurable: true
   });
+
+  // Fetch shares the exact route resolver and XHR response pipeline so path validation,
+  // bundle revision caching, range handling and built-in bundle masking cannot drift.
+  const NativeFetch = typeof global.fetch === "function" ? global.fetch : null;
+  if (NativeFetch && typeof global.Response === "function" &&
+      typeof global.Request === "function" && typeof global.Headers === "function") {
+    global.fetch = function (input, init) {
+      let request;
+      let href;
+      let method;
+      try {
+        href = input instanceof global.Request ? input.url : String(input);
+        method = String((init && init.method) ||
+          (input instanceof global.Request ? input.method : "GET")).toUpperCase();
+        const route = core.resolveRoute(method, href, baseHref());
+        if (!route || route.kind === "passthrough") {
+          return NativeFetch.call(global, input, init);
+        }
+        if (route.kind === "methodNotAllowed") {
+          return Promise.resolve(new global.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+        request = new global.Request(input, init);
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return Promise.resolve(new global.Response(null, {
+            status: 405,
+            statusText: "Method Not Allowed",
+            headers: { allow: "GET, HEAD" }
+          }));
+        }
+      } catch (_error) {
+        return NativeFetch.call(global, input, init);
+      }
+      const signal = request.signal;
+      return new Promise(function (resolve, reject) {
+        const xhr = new global.XMLHttpRequest();
+        let settled = false;
+        const finish = (callback, value) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          callback(value);
+        };
+        const onAbort = () => {
+          finish(reject, signal.reason);
+          try { xhr.abort(); } catch (_error) {}
+        };
+        xhr.open(request.method, request.url, true);
+        xhr.responseType = "arraybuffer";
+        request.headers.forEach(function (value, name) {
+          try { xhr.setRequestHeader(name, value); } catch (_error) {}
+        });
+        xhr.onload = function () {
+          const headers = new global.Headers();
+          const rawHeaders = xhr.getAllResponseHeaders();
+          for (const line of String(rawHeaders || "").split(/\r?\n/)) {
+            const separator = line.indexOf(":");
+            if (separator > 0) {
+              try {
+                headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
+              } catch (_error) {}
+            }
+          }
+          if (!headers.has("content-type")) {
+            headers.set("content-type", "application/octet-stream");
+          }
+          try {
+            finish(resolve, new global.Response(request.method === "HEAD" ? null : xhr.response, {
+              status: xhr.status || 404,
+              statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
+              headers: headers
+            }));
+          } catch (error) {
+            finish(reject, error);
+          }
+        };
+        xhr.onerror = function () { finish(reject, new TypeError("Failed to fetch")); };
+        xhr.ontimeout = function () { finish(reject, new TypeError("Fetch timed out")); };
+        xhr.onabort = function () { finish(reject, new TypeError("Fetch aborted")); };
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener("abort", onAbort, { once: true });
+        try { xhr.send(); } catch (error) { finish(reject, error); }
+      });
+    };
+  }
 })(typeof window !== "undefined" ? window : globalThis);
