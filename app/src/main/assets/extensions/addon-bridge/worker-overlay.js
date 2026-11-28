@@ -277,7 +277,7 @@
           }));
         }
         let request;
-        try { request = new self.Request(input, init); }
+        try { request = new self.Request(input instanceof self.Request ? input : url.href, init); }
         catch (error) { return nativeFetch.call(self, input, init); }
         return new Promise(function (resolve, reject) {
           const xhr = new self.XMLHttpRequest();
