@@ -15,8 +15,6 @@ class UpdateManifestPolicyTest {
       versionCode = 1_001_000,
       expectedVersionCode = 1_001_000,
       installedVersionCode = 1_000_000,
-      apkName = "LastHavenPlus-1.1.0-stable-arm64-v8a.apk",
-      expectedApkName = "LastHavenPlus-1.1.0-stable-arm64-v8a.apk",
       apkSize = 100,
       releaseAssetSize = 100,
       maximumApkBytes = 500,
@@ -31,7 +29,6 @@ class UpdateManifestPolicyTest {
         { validate(manifestVersion = "1.2.0") },
         { validate(versionCode = 1_000_000) },
         { validate(installedVersionCode = 1_001_000) },
-        { validate(apkName = "other.apk") },
         { validate(apkSize = 0) },
         { validate(apkSize = 501) },
         { validate(releaseAssetSize = 99) },
@@ -47,16 +44,35 @@ class UpdateManifestPolicyTest {
   }
 
   @Test
-  fun derivesVersionQualifiedStableApkName() {
-    assertEquals(
-      "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
-      UpdateManifestPolicy.apkAssetName("2.5.1"),
-    )
+  fun acceptsVersionedAndLegacyManifestNames() {
+    for (name in listOf("LastHavenPlus-2.5.1-stable-arm64-v8a.apk", "lasthavenplus-arm64.apk")) {
+      assertEquals(name, UpdateManifestPolicy.validatedApkAssetName(name, "2.5.1"))
+    }
+  }
+
+  @Test
+  fun rejectsUnsafeOrUnexpectedManifestNames() {
+    val names =
+      listOf(
+        "../LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        "https://github.com/LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        "LastHavenPlus-2.5.0-stable-arm64-v8a.apk",
+        "LastHavenPlus-2.5.1-beta-arm64-v8a.apk",
+        "LastHavenPlus-2.5.1-stable-x86_64.apk",
+      )
+    for (name in names) {
+      try {
+        UpdateManifestPolicy.validatedApkAssetName(name, "2.5.1")
+        throw AssertionError("Expected APK asset name to be rejected: $name")
+      } catch (_: IllegalStateException) {
+        // Expected.
+      }
+    }
   }
 
   @Test(expected = IllegalArgumentException::class)
   fun rejectsInvalidApkAssetVersion() {
-    UpdateManifestPolicy.apkAssetName("../latest")
+    UpdateManifestPolicy.validatedApkAssetName("lasthavenplus-arm64.apk", "../latest")
   }
 
   @Test
@@ -71,7 +87,6 @@ class UpdateManifestPolicyTest {
     manifestVersion: String = "1.1.0",
     versionCode: Long = 1_001_000,
     installedVersionCode: Long = 1_000_000,
-    apkName: String = "LastHavenPlus-1.1.0-stable-arm64-v8a.apk",
     apkSize: Long = 100,
     releaseAssetSize: Long = 100,
   ) {
@@ -82,8 +97,6 @@ class UpdateManifestPolicyTest {
       versionCode = versionCode,
       expectedVersionCode = 1_001_000,
       installedVersionCode = installedVersionCode,
-      apkName = apkName,
-      expectedApkName = "LastHavenPlus-1.1.0-stable-arm64-v8a.apk",
       apkSize = apkSize,
       releaseAssetSize = releaseAssetSize,
       maximumApkBytes = 500,

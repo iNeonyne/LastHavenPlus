@@ -3,6 +3,11 @@ set -euo pipefail
 
 # The full signed APK is the required release payload. Differential
 # generation is an optimization and must never block that payload.
+if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$RELEASE_TAG" != "v$RELEASE_VERSION" ]]; then
+  echo "::error::Release tag must match the APK and manifest version."
+  exit 1
+fi
+
 mkdir -p release-assets
 APK_NAME="LastHavenPlus-${RELEASE_VERSION}-stable-arm64-v8a.apk"
 COMPAT_APK_NAME="lasthavenplus-arm64.apk"
@@ -43,30 +48,33 @@ fi
 
 if [[ -n "$PREVIOUS_RELEASE" ]]; then
   PREVIOUS_TAG="$(jq -r '.tag_name // empty' <<< "$PREVIOUS_RELEASE" 2>/dev/null || true)"
-  PREVIOUS_APK_ASSET_NAME="$(jq -r --arg version "${PREVIOUS_TAG#v}" '.assets[]? | select(.name == ("LastHavenPlus-" + $version + "-stable-arm64-v8a.apk")) | .name' <<< "$PREVIOUS_RELEASE" 2>/dev/null | head -n 1 || true)"
-  if [[ -z "$PREVIOUS_APK_ASSET_NAME" ]]; then
-    PREVIOUS_APK_ASSET_NAME="lasthavenplus-arm64.apk"
-  fi
-  PREVIOUS_APK_URL="$(jq -r --arg name "$PREVIOUS_APK_ASSET_NAME" '.assets[]? | select(.name == $name) | .browser_download_url' <<< "$PREVIOUS_RELEASE" 2>/dev/null | head -n 1 || true)"
   PREVIOUS_MANIFEST_URL="$(jq -r '.assets[]? | select(.name == "lasthavenplus-update.json") | .browser_download_url' <<< "$PREVIOUS_RELEASE" 2>/dev/null | head -n 1 || true)"
+  PREVIOUS_APK_URL=""
 
+  # Read the manifest before choosing either the versioned APK or the historical alias.
   if [[ "$PREVIOUS_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ &&
-    -n "$PREVIOUS_APK_URL" && "$PREVIOUS_APK_URL" != "null" &&
-    -n "$PREVIOUS_MANIFEST_URL" && "$PREVIOUS_MANIFEST_URL" != "null" ]]; then
-    # Release asset downloads are streamed and hard-capped even if Content-Length is absent.
-    if timeout 90s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_APK_URL" "$RUNNER_TEMP/previous.apk" 268435456 &&
-      timeout 30s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_MANIFEST_URL" "$RUNNER_TEMP/previous-manifest.json" 1048576; then
+    -n "$PREVIOUS_MANIFEST_URL" && "$PREVIOUS_MANIFEST_URL" != "null" ]] &&
+    timeout 30s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_MANIFEST_URL" "$RUNNER_TEMP/previous-manifest.json" 1048576; then
+    PREVIOUS_APK_ASSET_NAME="$(jq -r --arg version "${PREVIOUS_TAG#v}" --arg alias "$COMPAT_APK_NAME" '
+      select(.version == $version)
+      | .apk.name
+      | select(. == $alias or . == ("LastHavenPlus-" + $version + "-stable-arm64-v8a.apk"))
+    ' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
+    if [[ -n "$PREVIOUS_APK_ASSET_NAME" ]]; then
+      PREVIOUS_APK_URL="$(jq -r --arg name "$PREVIOUS_APK_ASSET_NAME" '.assets[]? | select(.name == $name) | .browser_download_url' <<< "$PREVIOUS_RELEASE" 2>/dev/null | head -n 1 || true)"
+    fi
+  fi
 
-      BASE_VERSION="$(jq -r '.version // empty' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
+  if [[ -n "$PREVIOUS_APK_URL" && "$PREVIOUS_APK_URL" != "null" ]]; then
+    # Release asset downloads are streamed and hard-capped even if Content-Length is absent.
+    if timeout 90s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_APK_URL" "$RUNNER_TEMP/previous.apk" 268435456; then
+
+      BASE_VERSION="${PREVIOUS_TAG#v}"
       BASE_VERSION_CODE="$(jq -r '.versionCode // empty' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
-      BASE_APK_NAME="$(jq -r '.apk.name // empty' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
       BASE_EXPECTED_SHA="$(jq -r '.apk.sha256 // empty' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
       BASE_SHA="$(sha256sum "$RUNNER_TEMP/previous.apk" 2>/dev/null | awk '{print $1}' || true)"
 
-      if [[ "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ &&
-        "$PREVIOUS_TAG" == "v$BASE_VERSION" &&
-        "$BASE_APK_NAME" == "$PREVIOUS_APK_ASSET_NAME" &&
-        "$BASE_VERSION_CODE" =~ ^[0-9]+$ &&
+      if [[ "$BASE_VERSION_CODE" =~ ^[0-9]+$ &&
         "$BASE_EXPECTED_SHA" =~ ^[0-9a-fA-F]{64}$ &&
         "$BASE_SHA" =~ ^[0-9a-fA-F]{64}$ &&
         "$BASE_SHA" == "$BASE_EXPECTED_SHA" ]]; then
