@@ -1592,6 +1592,20 @@ test("page fetch supports HEAD without exposing a response body", async () => {
 });
 
 
+test("page fetch honors Request AbortSignal and stops the intercepted request", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "abort-content" });
+  const { context } = loadWrapper({ payload });
+  const controller = new AbortController();
+  const reason = new Error("cancelled by caller");
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { signal: controller.signal },
+  );
+  const pending = context.fetch(request);
+  controller.abort(reason);
+  await assert.rejects(pending, (error) => error === reason);
+});
+
 test("encoded addon prefixes with malformed suffixes fail closed", () => {
   const core = loadCore();
   const route = core.resolveRoute(
