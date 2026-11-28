@@ -5,6 +5,10 @@ internal object UpdateStoragePolicy {
   // The space check is a snapshot, so download and reconstruction still handle I/O failures.
   private const val SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
 
+  fun isNoSpaceMessage(message: String?): Boolean =
+    message.orEmpty().contains("ENOSPC", ignoreCase = true) ||
+      message.orEmpty().contains("No space left on device", ignoreCase = true)
+
   fun requireSpace(availableBytes: Long?, apkSize: Long, patchSize: Long = 0) {
     check(availableBytes != null && availableBytes >= 0) {
       "Could not check storage for the update. Check device storage in Settings and try again."
