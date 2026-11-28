@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
         override fun getString(key: String): String? = preferences.getString(key, null)
 
         override fun remove(key: String): Boolean =
-          runCatching { preferences.edit().remove(key).commit() }.getOrDefault(false)
+          UpdateInstallerStatePolicy.commitSafely { preferences.edit().remove(key).commit() }
       }
     val rawUri =
       UpdateInstallerStatePolicy.loadPendingUri(
@@ -155,13 +155,13 @@ class MainActivity : ComponentActivity() {
     if (handoffApkName == null) {
       pendingUpdateUri = null
       val cleared =
-        runCatching {
+        UpdateInstallerStatePolicy.commitSafely {
           preferences
             .edit()
             .remove(KEY_PENDING_UPDATE_URI)
             .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
             .commit()
-        }.getOrDefault(false)
+        }
       Diagnostics.warn(this, "Updater", "Discarded invalid or missing update installer APK")
       if (!cleared) {
         Diagnostics.error(this, "Updater", "Could not clear invalid update installer state")
@@ -171,9 +171,9 @@ class MainActivity : ComponentActivity() {
     if (!packageManager.canRequestPackageInstalls()) {
       pendingUpdateUri = uri
       if (
-        !runCatching {
+        !UpdateInstallerStatePolicy.commitSafely {
           preferences.edit().putString(KEY_PENDING_UPDATE_URI, uri.toString()).commit()
-        }.getOrDefault(false)
+        }
       ) {
         Diagnostics.error(this, "Updater", "Could not persist pending installer permission state")
         return
@@ -199,23 +199,23 @@ class MainActivity : ComponentActivity() {
     // Persist a candidate before handing the URI to Android. If the process dies between the
     // launch and promotion, cleanup protects both the previous handoff and this candidate.
     if (
-      !runCatching {
+      !UpdateInstallerStatePolicy.commitSafely {
         preferences
           .edit()
           .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, candidateState.candidateApkName)
           .remove(KEY_PENDING_UPDATE_URI)
           .commit()
-      }.getOrDefault(false)
+      }
     ) {
       pendingUpdateUri = uri
       val restored =
-        runCatching {
+        UpdateInstallerStatePolicy.commitSafely {
           preferences
             .edit()
             .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
             .putString(KEY_PENDING_UPDATE_URI, uri.toString())
             .commit()
-        }.getOrDefault(false)
+        }
       Diagnostics.error(this, "Updater", "Could not persist installer handoff state")
       if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore pending installer state")
@@ -258,14 +258,14 @@ class MainActivity : ComponentActivity() {
 
     val promotedState = UpdateInstallerStatePolicy.promoteAfterLaunch(candidateState)
     val promoted =
-      runCatching {
+      UpdateInstallerStatePolicy.commitSafely {
         preferences
           .edit()
           .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
           .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
           .remove(KEY_PENDING_UPDATE_URI)
           .commit()
-      }.getOrDefault(false)
+      }
     if (!promoted) {
       // The candidate was committed before launch and remains protected if promotion fails.
       Diagnostics.warn(this, "Updater", "Installer opened, but handoff state promotion failed")
