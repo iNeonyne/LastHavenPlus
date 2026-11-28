@@ -1092,17 +1092,17 @@
   }
 
   function serveWorkerFileRequest(bridgePayload, request, xhrCore) {
-    if (!request || typeof request !== "object" || !xhrCore ||
-        typeof xhrCore.servePayloadRequest !== "function") {
-      return notFoundWorkerResponse();
-    }
+    if (!request || typeof request !== "object") return notFoundWorkerResponse();
     const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
+    if (method !== "GET" && method !== "HEAD") {
+      return workerFileResponse(405, "Method Not Allowed", "allow: GET, HEAD", null);
+    }
     const rawPath = typeof request.path === "string" ? request.path : "";
-    if ((method !== "GET" && method !== "HEAD") || !rawPath ||
-        rawPath.length > MAX_URL_CHARS) return notFoundWorkerResponse();
+    if (!rawPath || rawPath.length > MAX_URL_CHARS || !xhrCore ||
+        typeof xhrCore.servePayloadRequest !== "function") return notFoundWorkerResponse();
     let origin;
     try {
-      const expected = typeof request.origin === "string" ? request.origin : "";
+      const expected = typeof request.origin === "string" ? request.origin : "https://" + GAME_HOST;
       const parsed = new URL(expected);
       if (parsed.protocol !== "https:" || !GAME_HOSTS.has(parsed.hostname) ||
           parsed.port || parsed.username || parsed.password || parsed.origin !== expected) {
