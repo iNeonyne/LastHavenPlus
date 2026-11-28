@@ -1360,7 +1360,7 @@ test("pthread fetch keeps game-manifest appending after addon fetch installation
   });
   const response = await context.self.fetch("https://lasthavens.com/game-manifest.txt");
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /12\\tInterface\\/AddOns\\/Foo\\/main\\.lua/);
+  assert.match(await response.text(), /12\tInterface\/AddOns\/Foo\/main\.lua/);
 });
 
 test("pthread worker fetch forwards addon requests through the bounded bridge", async () => {
