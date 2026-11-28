@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
@@ -234,7 +235,12 @@ private fun SettingsNavigationFrame(
   BoxWithConstraints(
     modifier = Modifier.fillMaxSize().background(DesignTokens.ink).padding(12.dp),
   ) {
-    val railWidth = if (maxWidth < 680.dp) 148.dp else 184.dp
+    val railWidth =
+      when {
+        maxWidth < 480.dp -> 112.dp
+        maxWidth < 680.dp -> 148.dp
+        else -> 184.dp
+      }
     Row(
       modifier = Modifier.fillMaxSize(),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -272,6 +278,7 @@ private fun SettingsNavigationFrame(
                     else androidx.compose.ui.graphics.Color.Transparent,
                   )
                   .clickable { onSelect(destination) }
+                  .semantics { selected = isSelected }
                   .padding(horizontal = 10.dp, vertical = 12.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(10.dp),
