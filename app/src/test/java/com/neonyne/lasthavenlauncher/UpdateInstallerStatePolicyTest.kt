@@ -18,6 +18,17 @@ class UpdateInstallerStatePolicyTest {
     "content://$packageName.updates/update_apks/$name"
 
   @Test
+  fun preferenceCommitsReturnFalseInsteadOfThrowing() {
+    assertTrue(UpdateInstallerStatePolicy.commitSafely { true })
+    assertFalse(UpdateInstallerStatePolicy.commitSafely { false })
+    assertFalse(
+      UpdateInstallerStatePolicy.commitSafely {
+        throw IllegalStateException("preference disk write failed")
+      },
+    )
+  }
+
+  @Test
   fun acceptsOnlyExistingRegularApksFromTheExpectedProviderRoot() {
     val directory = Files.createTempDirectory("installer-state").toFile()
     try {
@@ -105,6 +116,35 @@ class UpdateInstallerStatePolicyTest {
       assertTrue(invalidReported)
       assertTrue(clearFailureReported)
       assertEquals("not a content uri", store.value)
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun successfullyClearsMalformedPendingUri() {
+    class Store(var value: String?) : PendingInstallerStateStore {
+      override fun getString(key: String): String? = value
+
+      override fun remove(key: String): Boolean {
+        value = null
+        return true
+      }
+    }
+
+    val directory = Files.createTempDirectory("installer-state").toFile()
+    try {
+      val store = Store("not a content uri")
+      val result =
+        UpdateInstallerStatePolicy.loadPendingUri(
+          store,
+          packageName,
+          directory,
+          onInvalid = {},
+          onClearFailure = { throw AssertionError("successful preference removal must not fail") },
+        )
+      assertNull(result)
+      assertNull(store.value)
     } finally {
       directory.deleteRecursively()
     }
