@@ -302,6 +302,10 @@
             try { xhr.setRequestHeader(name, value); } catch (error) {}
           });
           xhr.onload = function () {
+            if (xhr.status === 0 && xhr.statusText === "LH Native Passthrough") {
+              nativeFetch.call(self, request).then(resolve, reject);
+              return;
+            }
             const headers = new self.Headers();
             for (const line of String(xhr.getAllResponseHeaders() || "").split(/\r?\n/)) {
               const separator = line.indexOf(":");
@@ -1115,6 +1119,9 @@
       origin + "/play",
       Array.isArray(request.headers) ? request.headers : []
     );
+    if (result && result.kind === "passthrough") {
+      return workerFileResponse(0, "LH Native Passthrough", "", null);
+    }
     if (!result || result.kind !== "serve") return notFoundWorkerResponse();
     const headers = result.headers.map((header) => header[0] + ": " + header[1]).join("\r\n");
     return workerFileResponse(
