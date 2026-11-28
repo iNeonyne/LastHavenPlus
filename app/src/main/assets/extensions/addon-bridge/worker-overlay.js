@@ -301,7 +301,7 @@
           });
           xhr.onload = function () {
             const headers = new self.Headers();
-            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\\r?\\n/)) {
+            for (const line of String(xhr.getAllResponseHeaders() || "").split(/\r?\n/)) {
               const separator = line.indexOf(":");
               if (separator > 0) {
                 try { headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim()); }
