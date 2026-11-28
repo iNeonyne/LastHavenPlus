@@ -1112,12 +1112,30 @@
     } catch (error) {
       return notFoundWorkerResponse();
     }
+    const headers = [];
+    let headerBytes = 0;
+    if (request.headers !== undefined && !Array.isArray(request.headers)) return notFoundWorkerResponse();
+    if (Array.isArray(request.headers)) {
+      if (request.headers.length > 32) return notFoundWorkerResponse();
+      for (let i = 0; i < request.headers.length; i += 1) {
+        const pair = request.headers[i];
+        if (!Array.isArray(pair) || pair.length !== 2) return notFoundWorkerResponse();
+        const name = String(pair[0]).toLowerCase();
+        const value = String(pair[1]);
+        headerBytes += name.length + value.length;
+        if (!/^[!#$%&'*+.^_`|~0-9a-z-]+$/.test(name) ||
+            name.length > 128 || value.length > 1024 || headerBytes > 8192) {
+          return notFoundWorkerResponse();
+        }
+        headers.push([name, value]);
+      }
+    }
     const result = xhrCore.servePayloadRequest(
       bridgePayload,
       method,
       origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
       origin + "/play",
-      Array.isArray(request.headers) ? request.headers : []
+      headers
     );
     if (result && result.kind === "passthrough") {
       return workerFileResponse(0, "LH Native Passthrough", "", null);
