@@ -1112,7 +1112,7 @@
     } catch (error) {
       return notFoundWorkerResponse();
     }
-    const headers = [];
+    const requestHeaders = [];
     let headerBytes = 0;
     if (request.headers !== undefined && !Array.isArray(request.headers)) return notFoundWorkerResponse();
     if (Array.isArray(request.headers)) {
@@ -1127,7 +1127,7 @@
             name.length > 128 || value.length > 1024 || headerBytes > 8192) {
           return notFoundWorkerResponse();
         }
-        headers.push([name, value]);
+        requestHeaders.push([name, value]);
       }
     }
     const result = xhrCore.servePayloadRequest(
@@ -1135,7 +1135,7 @@
       method,
       origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
       origin + "/play",
-      headers
+      requestHeaders
     );
     if (result && result.kind === "passthrough") {
       return workerFileResponse(0, "LH Native Passthrough", "", null);
