@@ -1580,6 +1580,20 @@ test("page fetch returns 404 for missing addon files and passes unrelated URLs t
   assert.equal(await native.text(), "native");
 });
 
+test("page fetch masks built-in blocks for installed addons and leaves cross-origin fetch native", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "present" });
+  const { context } = loadWrapper({ payload });
+  const masked = await context.fetch(
+    "https://lasthavens.com/blocks/Interface/AddOns/Foo/bundle-9.bin",
+  );
+  assert.equal(masked.status, 404);
+  const crossOrigin = await context.fetch(
+    "https://cdn.example.com/game/Interface/AddOns/Foo/bar.lua",
+  );
+  assert.equal(crossOrigin.status, 200);
+  assert.equal(await crossOrigin.text(), "native");
+});
+
 test("page fetch supports HEAD without exposing a response body", async () => {
   const payload = makePayloadWithFiles({ "bar.lua": "head-content" });
   const { context } = loadWrapper({ payload });
