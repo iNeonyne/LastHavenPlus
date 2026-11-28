@@ -122,10 +122,9 @@ class MainActivity : ComponentActivity() {
       object : PendingInstallerStateStore {
         override fun getString(key: String): String? = preferences.getString(key, null)
 
-        override fun remove(key: String): Boolean =
-          UpdateInstallerStatePolicy.commitSafely {
-            preferences.edit().remove(key).commit()
-          }
+        override fun remove(key: String): Boolean = UpdateInstallerStatePolicy.commitSafely {
+          preferences.edit().remove(key).commit()
+        }
       }
     val rawUri =
       UpdateInstallerStatePolicy.loadPendingUri(
@@ -155,14 +154,13 @@ class MainActivity : ComponentActivity() {
     }
     if (handoffApkName == null) {
       pendingUpdateUri = null
-      val cleared =
-        UpdateInstallerStatePolicy.commitSafely {
-          preferences
-            .edit()
-            .remove(KEY_PENDING_UPDATE_URI)
-            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-            .commit()
-        }
+      val cleared = UpdateInstallerStatePolicy.commitSafely {
+        preferences
+          .edit()
+          .remove(KEY_PENDING_UPDATE_URI)
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .commit()
+      }
       Diagnostics.warn(this, "Updater", "Discarded invalid or missing update installer APK")
       if (!cleared) {
         Diagnostics.error(this, "Updater", "Could not clear invalid update installer state")
@@ -192,8 +190,9 @@ class MainActivity : ComponentActivity() {
       return
     }
 
-    val previousHandoff =
-      runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null) }.getOrNull()
+    val previousHandoff = runCatching {
+      preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null)
+    }.getOrNull()
     val candidateState =
       UpdateInstallerStatePolicy.prepareCandidate(previousHandoff, handoffApkName)
 
