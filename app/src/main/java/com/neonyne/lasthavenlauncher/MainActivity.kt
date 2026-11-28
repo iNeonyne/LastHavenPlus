@@ -1,19 +1,3 @@
-val restored = runCatching {
-        val rollbackState =
-          UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
-            candidateState,
-            uri.toString(),
-            previousHandoff,
-          )
-        val rollback =
-          preferences
-            .edit()
-            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-            .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
-        if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
-        else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
-        rollback.commit()
-      }.getOrDefault(false)
 package com.neonyne.lasthavenlauncher
 
 import android.content.Intent
@@ -248,21 +232,21 @@ class MainActivity : ComponentActivity() {
       )
     } catch (_: Exception) {
       val restored = runCatching {
-          val rollbackState =
-            UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
-              candidateState,
-              uri.toString(),
-              previousHandoff,
-            )
-          val rollback =
-            preferences
-              .edit()
-              .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-              .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
-          if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
-          else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
-          rollback.commit()
-        }.getOrDefault(false)
+        val rollbackState =
+          UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
+            candidateState,
+            uri.toString(),
+            previousHandoff,
+          )
+        val rollback =
+          preferences
+            .edit()
+            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+            .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
+        if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
+        else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
+        rollback.commit()
+      }.getOrDefault(false)
       if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
