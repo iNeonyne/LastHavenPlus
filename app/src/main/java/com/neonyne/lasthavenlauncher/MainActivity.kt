@@ -1,3 +1,19 @@
+val restored = runCatching {
+        val rollbackState =
+          UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
+            candidateState,
+            uri.toString(),
+            previousHandoff,
+          )
+        val rollback =
+          preferences
+            .edit()
+            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+            .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
+        if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
+        else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
+        rollback.commit()
+      }.getOrDefault(false)
 package com.neonyne.lasthavenlauncher
 
 import android.content.Intent
@@ -261,13 +277,13 @@ class MainActivity : ComponentActivity() {
 
     val promotedState = UpdateInstallerStatePolicy.promoteAfterLaunch(candidateState)
     val promoted = UpdateInstallerStatePolicy.commitSafely {
-        preferences
-          .edit()
-          .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
-          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-          .remove(KEY_PENDING_UPDATE_URI)
-          .commit()
-      }
+      preferences
+        .edit()
+        .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
+        .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+        .remove(KEY_PENDING_UPDATE_URI)
+        .commit()
+    }
     if (!promoted) {
       // The candidate was committed before launch and remains protected if promotion fails.
       Diagnostics.warn(this, "Updater", "Installer opened, but handoff state promotion failed")
