@@ -270,6 +270,8 @@
             ? url.pathname.slice(8)
             : "";
         if (rawPath) {
+          addonCandidate = rawPath.startsWith("Interface/AddOns/") ||
+            rawPath.toLowerCase().startsWith("interface%2faddons%2f");
           let decodedPrefix = "";
           for (const segment of rawPath.split("/").slice(0, 3)) {
             try { decodedPrefix += decodeURIComponent(segment) + "/"; }
@@ -823,6 +825,7 @@
       "    var sameOrigin = parsed && parsed.protocol === 'https:' && GAME_HOSTS.has(parsed.hostname) && parsed.origin === baseOrigin;\n" +
       "    state.manifestRequest = Boolean(sameOrigin && state.method === 'GET' && parsed.pathname === '/game-manifest.txt' && parsed.search === '' && parsed.hash === '');\n" +
       "    var isAddonRoute = Boolean(parsed && parsed.pathname.indexOf(ADDON_PREFIX) !== -1);\n" +
+      "    isAddonRoute = isAddonRoute || Boolean(parsed && parsed.pathname.toLowerCase().indexOf('interface%2faddons%2f') !== -1);\n" +
       "    try { isAddonRoute = isAddonRoute || Boolean(parsed && decodeURIComponent(parsed.pathname).indexOf(ADDON_PREFIX) !== -1); } catch (error) {}\n" +
       "    if (sameOrigin && state.method !== 'GET' && state.method !== 'HEAD') {\n" +
       "      if (isAddonRoute) { state.url = ''; state.intercepted = true; state.failClosed = 405; return; }\n" +
