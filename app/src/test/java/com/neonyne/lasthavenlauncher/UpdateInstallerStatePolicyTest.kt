@@ -111,6 +111,36 @@ class UpdateInstallerStatePolicyTest {
   }
 
   @Test
+  fun preferenceTypeAndRemovalExceptionsDoNotEscapeActivityResume() {
+    val directory = Files.createTempDirectory("installer-state").toFile()
+    try {
+      val store =
+        object : PendingInstallerStateStore {
+          override fun getString(key: String): String? =
+            throw ClassCastException("wrong persisted preference type")
+
+          override fun remove(key: String): Boolean =
+            throw IllegalStateException("preference store unavailable")
+        }
+      var invalidReported = false
+      var clearFailureReported = false
+      assertNull(
+        UpdateInstallerStatePolicy.loadPendingUri(
+          store,
+          packageName,
+          directory,
+          onInvalid = { invalidReported = true },
+          onClearFailure = { clearFailureReported = true },
+        ),
+      )
+      assertTrue(invalidReported)
+      assertTrue(clearFailureReported)
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  @Test
   fun validPersistedUriIsRetainedForActivityResume() {
     class Store(var value: String?) : PendingInstallerStateStore {
       override fun getString(key: String): String? = value
