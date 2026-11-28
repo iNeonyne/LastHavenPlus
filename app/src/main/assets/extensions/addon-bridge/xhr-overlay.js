@@ -1520,8 +1520,20 @@
       } catch (_error) {
         return NativeFetch.call(global, input, init);
       }
+      const signal = request.signal;
       return new Promise(function (resolve, reject) {
         const xhr = new global.XMLHttpRequest();
+        let settled = false;
+        const finish = (callback, value) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          callback(value);
+        };
+        const onAbort = () => {
+          finish(reject, signal.reason);
+          try { xhr.abort(); } catch (_error) {}
+        };
         xhr.open(request.method, request.url, true);
         xhr.responseType = "arraybuffer";
         request.headers.forEach(function (value, name) {
@@ -1530,7 +1542,7 @@
         xhr.onload = function () {
           const headers = new global.Headers();
           const rawHeaders = xhr.getAllResponseHeaders();
-          for (const line of String(rawHeaders || "").split(/\r?\n/)) {
+          for (const line of String(rawHeaders || "").split(/\\r?\\n/)) {
             const separator = line.indexOf(":");
             if (separator > 0) {
               try {
@@ -1542,23 +1554,21 @@
             headers.set("content-type", "application/octet-stream");
           }
           try {
-            resolve(new global.Response(request.method === "HEAD" ? null : xhr.response, {
+            finish(resolve, new global.Response(request.method === "HEAD" ? null : xhr.response, {
               status: xhr.status || 404,
               statusText: xhr.statusText || (xhr.status === 0 ? "Not Found" : ""),
               headers: headers
             }));
           } catch (error) {
-            reject(error);
+            finish(reject, error);
           }
         };
-        xhr.onerror = function () { reject(new TypeError("Failed to fetch")); };
-        xhr.ontimeout = function () { reject(new TypeError("Fetch timed out")); };
-        xhr.onabort = function () { reject(new TypeError("Fetch aborted")); };
-        try {
-          xhr.send();
-        } catch (error) {
-          reject(error);
-        }
+        xhr.onerror = function () { finish(reject, new TypeError("Failed to fetch")); };
+        xhr.ontimeout = function () { finish(reject, new TypeError("Fetch timed out")); };
+        xhr.onabort = function () { finish(reject, new TypeError("Fetch aborted")); };
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener("abort", onAbort, { once: true });
+        try { xhr.send(); } catch (error) { finish(reject, error); }
       });
     };
   }
