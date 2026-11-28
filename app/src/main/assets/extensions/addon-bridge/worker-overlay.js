@@ -1179,7 +1179,7 @@
         let valid = true;
         for (let i = 0; i < specs.length; i += 1) {
           const spec = specs[i].trim();
-          let match = /^(\\d+)-(\\d+)$/.exec(spec);
+          let match = /^(\d+)-(\d+)$/.exec(spec);
           if (match) {
             const start = Number(match[1]);
             const end = Number(match[2]);
@@ -1187,13 +1187,13 @@
             if (start < byteLength) ranges.push({ start: start, end: Math.min(end, byteLength - 1) });
             continue;
           }
-          match = /^(\\d+)-$/.exec(spec);
+          match = /^(\d+)-$/.exec(spec);
           if (match) {
             const start = Number(match[1]);
             if (start < byteLength) ranges.push({ start: start, end: byteLength - 1 });
             continue;
           }
-          match = /^-(\\d+)$/.exec(spec);
+          match = /^-(\d+)$/.exec(spec);
           if (match) {
             const suffix = Number(match[1]);
             if (suffix > 0 && byteLength > 0) ranges.push({ start: Math.max(0, byteLength - suffix), end: byteLength - 1 });
@@ -1204,14 +1204,14 @@
         }
         if (valid && ranges.length === 0) {
           return workerFileResponse(416, "Range Not Satisfiable",
-            "content-range: bytes */" + byteLength + "\\r\\ncontent-length: 0", null);
+            "content-range: bytes */" + byteLength + "\r\ncontent-length: 0", null);
         }
         if (valid && ranges.length === 1) {
           const range = ranges[0];
           return workerFileResponse(206, "Partial Content",
-            "content-type: " + contentType + "\\r\\ncontent-range: bytes " +
+            "content-type: " + contentType + "\r\ncontent-range: bytes " +
               range.start + "-" + range.end + "/" + byteLength +
-              "\\r\\ncontent-length: " + (range.end - range.start + 1),
+              "\r\ncontent-length: " + (range.end - range.start + 1),
             route.isHead ? null : bytesToBase64(decoded.subarray(range.start, range.end + 1)));
         }
         if (valid && ranges.length > 1) {
@@ -1220,16 +1220,16 @@
           let total = 0;
           for (let i = 0; i < ranges.length; i += 1) {
             const range = ranges[i];
-            const header = "--" + boundary + "\\r\\nContent-Type: " + contentType +
-              "\\r\\nContent-Range: bytes " + range.start + "-" + range.end +
-              "/" + byteLength + "\\r\\n\\r\\n";
+            const header = "--" + boundary + "\r\nContent-Type: " + contentType +
+              "\r\nContent-Range: bytes " + range.start + "-" + range.end +
+              "/" + byteLength + "\r\n\r\n";
             const head = new Uint8Array(header.length);
             for (let j = 0; j < header.length; j += 1) head[j] = header.charCodeAt(j);
             const body = decoded.subarray(range.start, range.end + 1);
             chunks.push(head, body, new Uint8Array([13, 10]));
             total += head.length + body.length + 2;
           }
-          const closingText = "--" + boundary + "--\\r\\n";
+          const closingText = "--" + boundary + "--\r\n";
           const closing = new Uint8Array(closingText.length);
           for (let j = 0; j < closingText.length; j += 1) closing[j] = closingText.charCodeAt(j);
           chunks.push(closing);
@@ -1242,7 +1242,7 @@
           }
           return workerFileResponse(206, "Partial Content",
             "content-type: multipart/byteranges; boundary=" + boundary +
-              "\\r\\ncontent-length: " + total,
+              "\r\ncontent-length: " + total,
             route.isHead ? null : bytesToBase64(multipart));
         }
       }
@@ -1250,7 +1250,7 @@
     return workerFileResponse(
       200,
       "OK",
-      "Content-Type: " + contentType + "\\r\\nContent-Length: " + byteLength,
+      "Content-Type: " + contentType + "\r\nContent-Length: " + byteLength,
       route.isHead ? null : base64
     );
   }
