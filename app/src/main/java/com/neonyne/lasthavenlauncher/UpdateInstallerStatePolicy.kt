@@ -20,6 +20,8 @@ internal data class InstallerHandoffSnapshot(
 )
 
 internal object UpdateInstallerStatePolicy {
+  fun commitSafely(commit: () -> Boolean): Boolean = runCatching(commit).getOrDefault(false)
+
   fun prepareCandidate(
     previousHandoffApkName: String?,
     candidateApkName: String,
