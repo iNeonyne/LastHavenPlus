@@ -1353,3 +1353,33 @@ test("pthread worker fetch keeps unrelated URLs on native fetch", async () => {
   const response = await context.self.fetch("https://lasthavens.com/game/ordinary.txt");
   assert.equal(await response.text(), "native");
 });
+
+
+test("worker file bridge serves single, multiple and unsatisfiable fetch ranges", () => {
+  const { core } = createPageContext();
+  const payload = {
+    revision: "a".repeat(64),
+    addons: [{ folder: "Foo", files: { "main.lua": Buffer.from("0123456789").toString("base64") } }],
+  };
+  const request = (range) => ({
+    method: "GET",
+    path: "game/Interface/AddOns/Foo/main.lua",
+    origin: "https://lasthavens.com",
+    headers: [["range", range]],
+  });
+  const single = core.serveWorkerFileRequest(payload, request("bytes=2-5"), null);
+  assert.equal(single.status, 206);
+  assert.equal(Buffer.from(single.base64, "base64").toString(), "2345");
+  assert.match(single.headers, /content-range: bytes 2-5\/10/i);
+
+  const multiple = core.serveWorkerFileRequest(payload, request("bytes=0-1,8-9"), null);
+  assert.equal(multiple.status, 206);
+  assert.match(multiple.headers, /multipart\/byteranges/i);
+  const multipart = Buffer.from(multiple.base64, "base64").toString("latin1");
+  assert.match(multipart, /01/);
+  assert.match(multipart, /89/);
+
+  const unsatisfiable = core.serveWorkerFileRequest(payload, request("bytes=20-30"), null);
+  assert.equal(unsatisfiable.status, 416);
+  assert.match(unsatisfiable.headers, /bytes \*\/10/i);
+});
