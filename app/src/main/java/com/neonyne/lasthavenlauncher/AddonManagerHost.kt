@@ -21,7 +21,10 @@ import java.util.concurrent.Executors
  * always performed off the main thread. The caller owns navigation into and out of this surface.
  */
 @Composable
-fun AddonManagerHost(onBack: (libraryChanged: Boolean) -> Unit) {
+fun AddonManagerHost(
+  showAddonRuntimeNotice: Boolean = false,
+  onBack: (libraryChanged: Boolean) -> Unit,
+) {
   val context = LocalContext.current
   val importSuccess = stringResource(R.string.addon_manager_import_success)
   val importCancelled = stringResource(R.string.addon_manager_import_cancelled)
@@ -189,6 +192,7 @@ fun AddonManagerHost(onBack: (libraryChanged: Boolean) -> Unit) {
     },
     onBack = { onBack(libraryChanged) },
     reloadRequired = libraryChanged,
+    showAddonRuntimeNotice = showAddonRuntimeNotice,
     operationLabel = operationLabel,
     replacementFolders = replacementFolders,
     onConfirmReplacement = {

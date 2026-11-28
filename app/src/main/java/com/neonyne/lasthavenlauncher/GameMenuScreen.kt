@@ -47,6 +47,7 @@ fun GameMenuScreen(
   onAddonManager: () -> Unit,
   onReturnToGame: () -> Unit,
   addonReloadRequired: Boolean = false,
+  showAddonRuntimeNotice: Boolean = false,
 ) {
   val menuFocus = remember { FocusRequester() }
   LaunchedEffect(menuFocus) { menuFocus.requestFocus() }
@@ -82,6 +83,7 @@ fun GameMenuScreen(
           style = MaterialTheme.typography.labelSmall,
         )
         Spacer(Modifier.height(2.dp))
+        if (showAddonRuntimeNotice) AddonRuntimeNotice()
         if (addonReloadRequired) {
           Text(
             stringResource(R.string.game_menu_addons_reload_required),

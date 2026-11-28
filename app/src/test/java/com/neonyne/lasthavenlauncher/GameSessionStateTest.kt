@@ -150,6 +150,39 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `addon notice follows top-level navigation away from and back to play`() {
+    var current = state(hasSession = true, sessionOpen = true)
+    val navigation =
+      listOf(
+        "https://lasthavens.com/play" to false,
+        "https://lasthavens.com/play/help" to true,
+        "https://auth.lasthavens.com/play" to true,
+        "https://alt.lasthavens.com/play/?server=alt#resume" to false,
+        "https://alt.lasthavens.com/" to true,
+        "https://lasthavens.com/play" to false,
+      )
+    for ((url, showsNotice) in navigation) {
+      current = GameSessionActions.onLocationChange(current, url)
+      assertEquals(url, showsNotice, current.showAddonRuntimeNotice)
+    }
+  }
+
+  @Test
+  fun `addon notice is cleared when there is no permitted game page`() {
+    val restrictedPage =
+      GameSessionActions.onLocationChange(
+        state(hasSession = true, sessionOpen = true),
+        "https://lasthavens.com/help",
+      )
+    assertTrue(restrictedPage.showAddonRuntimeNotice)
+    for (url in listOf(null, "about:blank", "https://example.com/play")) {
+      assertFalse(GameSessionActions.onLocationChange(restrictedPage, url).showAddonRuntimeNotice)
+    }
+    assertFalse(GameSessionActions.onProcessFailure(restrictedPage).showAddonRuntimeNotice)
+    assertFalse(GameSessionActions.onSessionReset(restrictedPage).showAddonRuntimeNotice)
+  }
+
+  @Test
   fun `onPageStart marks loading and supersedes prior failures`() {
     val next =
       GameSessionActions.onPageStart(

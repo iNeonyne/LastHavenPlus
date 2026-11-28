@@ -32,6 +32,7 @@ data class GameSessionUiState(
   val hasLoadedGame: Boolean,
   val hasCompletedLoad: Boolean,
   val reloadInProgress: Boolean = false,
+  val showAddonRuntimeNotice: Boolean = false,
 ) {
   /** The single launcher-owned presentation shown on the game screen. */
   val presentation: GameLoadPresentation
@@ -108,6 +109,13 @@ object GameSessionActions {
       else -> GameSessionUrlChangeDecision.ReopenAndLoad
     }
 
+  /** Reports permitted game pages outside the addon runtime's supported URLs. */
+  fun onLocationChange(state: GameSessionUiState, url: String?): GameSessionUiState =
+    state.copy(
+      showAddonRuntimeNotice =
+        url != null && GameNavigationPolicy.allows(url) && !AddonRuntimeOriginPolicy.allows(url),
+    )
+
   /** A page load started; any prior failure signal is superseded. */
   fun onPageStart(state: GameSessionUiState): GameSessionUiState =
     state.copy(isLoading = true, pageLoadFailed = false, sessionCrashed = false)
@@ -129,7 +137,12 @@ object GameSessionActions {
    * page load so the renderer-failure presentation wins over loading.
    */
   fun onProcessFailure(state: GameSessionUiState): GameSessionUiState =
-    state.copy(isLoading = false, pageLoadFailed = false, sessionCrashed = true)
+    state.copy(
+      isLoading = false,
+      pageLoadFailed = false,
+      sessionCrashed = true,
+      showAddonRuntimeNotice = false,
+    )
 
   fun onLoadRequested(state: GameSessionUiState): GameSessionUiState =
     state.copy(hasLoadedGame = true)
@@ -145,6 +158,7 @@ object GameSessionActions {
       sessionCrashed = false,
       hasLoadedGame = false,
       hasCompletedLoad = false,
+      showAddonRuntimeNotice = false,
     )
 }
 
