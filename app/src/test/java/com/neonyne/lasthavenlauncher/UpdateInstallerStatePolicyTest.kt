@@ -154,9 +154,7 @@ class UpdateInstallerStatePolicyTest {
     assertEquals(
       setOf(previous, candidate),
       UpdateFileCleanup.protectedApkNames(
-        beforeLaunch.pendingUri?.let { UpdateFileCleanup.managedApkName(
-          "content", "$packageName.updates", listOf("update_apks", candidate), packageName
-        ) },
+        beforeLaunch.pendingUri,
         beforeLaunch.handoffApkName,
         beforeLaunch.candidateApkName,
       ),
