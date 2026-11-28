@@ -192,7 +192,8 @@ class MainActivity : ComponentActivity() {
 
     val previousHandoff = runCatching {
       preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null)
-    }.getOrNull()
+    }
+      .getOrNull()
     val candidateState =
       UpdateInstallerStatePolicy.prepareCandidate(previousHandoff, handoffApkName)
 
