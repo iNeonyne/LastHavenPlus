@@ -220,8 +220,14 @@ object AppUpdater {
                     }
                   }
                   val patchSize = patchJson.getLong("size")
-                  check(patchSize in 1..MAX_PATCH_BYTES) {
-                    "Differential patch size is invalid"
+                  if (
+                    !UpdateManifestPolicy.isPatchSizeEligible(
+                      patchSize,
+                      targetSize,
+                      MAX_PATCH_BYTES,
+                    )
+                  ) {
+                    return@optionalPatch null
                   }
                   check(patchAsset.getLong("size") == patchSize) {
                     "GitHub patch asset size does not match the update manifest"
