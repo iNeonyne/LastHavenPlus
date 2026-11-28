@@ -4,12 +4,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class UpdatePackagePolicyTest {
-  private val signer = "a".repeat(64)
-  private val otherSigner = "b".repeat(64)
+  private val signer = "A".repeat(64)
+  private val otherSigner = "B".repeat(64)
 
   private fun validate(
     packageName: String = "com.neonyne.lasthavenlauncher",
-    versionCode: Long = 2_500_001,
+    versionCode: Long = 2_005_001,
     versionName: String? = "2.5.1",
     installedSigners: Set<String> = setOf(signer),
     updateSigners: Set<String> = setOf(signer),
@@ -18,7 +18,7 @@ class UpdatePackagePolicyTest {
       packageName = packageName,
       expectedPackageName = "com.neonyne.lasthavenlauncher",
       versionCode = versionCode,
-      expectedVersionCode = 2_500_001,
+      expectedVersionCode = 2_005_001,
       versionName = versionName,
       expectedVersionName = "2.5.1",
       installedSignerFingerprints = installedSigners,
