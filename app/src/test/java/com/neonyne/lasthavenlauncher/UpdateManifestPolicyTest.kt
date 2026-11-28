@@ -119,6 +119,13 @@ class UpdateManifestPolicyTest {
   }
 
   @Test
+  fun optionalPatchPreservesValidAndAbsentResultsWithoutWarnings() {
+    val onInvalid: (String) -> Unit = { throw AssertionError(it) }
+    assertEquals("delta", UpdateManifestPolicy.optionalPatch(onInvalid) { "delta" })
+    org.junit.Assert.assertNull(UpdateManifestPolicy.optionalPatch<String>(onInvalid) { null })
+  }
+
+  @Test
   fun selectsFullApkWhenPatchIsAtLeastAsLarge() {
     fun selectedDownload(patchSize: Long) =
       UpdateFallback.withFullFallback(
