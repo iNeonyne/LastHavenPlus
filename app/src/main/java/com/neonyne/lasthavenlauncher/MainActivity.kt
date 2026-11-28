@@ -123,7 +123,9 @@ class MainActivity : ComponentActivity() {
         override fun getString(key: String): String? = preferences.getString(key, null)
 
         override fun remove(key: String): Boolean =
-          UpdateInstallerStatePolicy.commitSafely { preferences.edit().remove(key).commit() }
+          UpdateInstallerStatePolicy.commitSafely {
+            preferences.edit().remove(key).commit()
+          }
       }
     val rawUri =
       UpdateInstallerStatePolicy.loadPendingUri(
@@ -148,10 +150,9 @@ class MainActivity : ComponentActivity() {
         packageName,
         File(filesDir, "updates"),
       )
-    val handoffApkName =
-      validatedUri?.let { value ->
-        UpdateFileCleanup.managedApkName(Uri.parse(value), packageName)
-      }
+    val handoffApkName = validatedUri?.let { value ->
+      UpdateFileCleanup.managedApkName(Uri.parse(value), packageName)
+    }
     if (handoffApkName == null) {
       pendingUpdateUri = null
       val cleared =
@@ -252,7 +253,11 @@ class MainActivity : ComponentActivity() {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
       pendingUpdateUri = uri
-      Diagnostics.error(this, "Updater", "Could not open Android package installer; pending update retained")
+      Diagnostics.error(
+        this,
+        "Updater",
+        "Could not open Android package installer; pending update retained",
+      )
       return
     }
 
