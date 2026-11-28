@@ -1335,8 +1335,9 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
   ));
   await Promise.resolve();
   await Promise.resolve();
-  const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
-  assert.ok(request, "addon fetch must use the existing worker bridge");
+  const posted = workerPort.posted.find((entry) => entry.data && entry.data.type === "lhAddonRequest");
+  assert.ok(posted, "addon fetch must use the existing worker bridge");
+  const request = posted.data;
   assert.equal(request.method, "GET");
   assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
   assert.ok(request.headers.some(([name, value]) => name === "range" && value === "bytes=2-5"));
