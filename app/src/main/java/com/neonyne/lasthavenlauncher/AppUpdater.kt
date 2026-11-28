@@ -441,7 +441,8 @@ object AppUpdater {
           if (
             generateSequence(error) { it.cause }
               .any {
-                it is ErrnoException && it.errno == OsConstants.ENOSPC
+                (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
+                  (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
               }
           ) {
             throw IOException(
