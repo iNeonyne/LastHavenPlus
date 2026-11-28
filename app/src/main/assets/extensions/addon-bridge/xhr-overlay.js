@@ -144,7 +144,7 @@
     } else {
       return { kind: "passthrough" };
     }
-    let addonCandidate = raw.startsWith(ADDON_PREFIX);
+    let addonCandidate = raw.startsWith(ADDON_PREFIX) || /^Interface(?:\\/|%2f)AddOns(?:\\/|%2f)/i.test(raw);
     if (!addonCandidate) {
       // Decode only the prefix segments first so unsafe suffixes cannot hide an encoded
       // addon route and fall through to the network.
