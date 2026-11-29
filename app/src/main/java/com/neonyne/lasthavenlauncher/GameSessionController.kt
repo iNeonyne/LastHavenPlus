@@ -119,6 +119,8 @@ class GameSessionController {
   ) {
     // Bridge installation and snapshot work can outlive a timeout, URL change or disposal.
     if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) return
+    reloadTimeout?.let(handler::removeCallbacks)
+    reloadTimeout = null
     try {
       val decision = GameSessionActions.decideReload(uiState)
       val gameSession =
