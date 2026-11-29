@@ -188,27 +188,62 @@ object GameSessionActions {
     )
 }
 
-/** Tracks one explicit reload across bridge preparation and Gecko top-level progress callbacks. */
-internal class GameReloadAttempt(val url: String) {
-  private var sessionGeneration: Int? = null
-  private var started = false
+/** Terminal state for one top-level GeckoView navigation attempt. */
+internal enum class GameNavigationStatus {
+  Pending,
+  Started,
+  Loaded,
+  Failed,
+  Cancelled,
+  TimedOut,
+}
 
-  val navigationRequested: Boolean
-    get() = sessionGeneration != null
+/**
+ * Correlates one requested top-level navigation with GeckoView progress callbacks. GeckoView's
+ * ProgressDelegate does not expose a request ID, so correlation uses the session generation and
+ * requested URL; the UUID is used for local diagnostics and timeout ownership, never for URLs.
+ */
+internal class GameNavigationAttempt(
+  val url: String,
+  private val sessionGeneration: Int,
+  private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
+) {
+  val id: String = java.util.UUID.randomUUID().toString()
+  private val startedAt = now()
+  var status: GameNavigationStatus = GameNavigationStatus.Pending
+    private set
 
-  fun requestNavigation(generation: Int): Boolean {
-    if (navigationRequested) return false
-    sessionGeneration = generation
+  val elapsedMs: Long
+    get() = (now() - startedAt).coerceAtLeast(0L)
+
+  fun onPageStart(generation: Int, url: String): Boolean {
+    if (status != GameNavigationStatus.Pending) return false
+    if (generation != sessionGeneration || this.url != url) return false
+    status = GameNavigationStatus.Started
     return true
   }
 
-  fun onPageStart(generation: Int, url: String) {
-    if (sessionGeneration == generation && this.url == url) started = true
-  }
-
   fun onPageStop(generation: Int, success: Boolean): Boolean? {
-    if (!started || sessionGeneration != generation) return null
-    started = false
+    if (status != GameNavigationStatus.Started || generation != sessionGeneration) return null
+    status = if (success) GameNavigationStatus.Loaded else GameNavigationStatus.Failed
     return success
   }
+
+  fun timeout(): Boolean = finish(GameNavigationStatus.TimedOut)
+
+  fun cancel(): Boolean = finish(GameNavigationStatus.Cancelled)
+
+  fun fail(): Boolean = finish(GameNavigationStatus.Failed)
+
+  private fun finish(next: GameNavigationStatus): Boolean {
+    if (status == GameNavigationStatus.Loaded ||
+      status == GameNavigationStatus.Failed ||
+      status == GameNavigationStatus.Cancelled ||
+      status == GameNavigationStatus.TimedOut
+    ) return false
+    status = next
+    return true
+  }
+
+  fun diagnostic(label: String): String = "Navigation $id +${elapsedMs}ms | $label"
 }
