@@ -118,6 +118,10 @@ fun SettingsScreen(
   onOpenDiagnostics: () -> Unit,
   onOpenUpdates: () -> Unit,
   onCheckUpdates: () -> Unit,
+  onExportSettings: () -> Unit = {},
+  onImportSettings: () -> Unit = {},
+  settingsBackupStatus: String? = null,
+  onBackupStatusConsumed: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -457,6 +461,28 @@ fun SettingsScreen(
                 },
                 enabled = gameUrl != ALTERNATE_GAME_URL,
               )
+            }
+          }
+        }
+        PageSection(title = stringResource(R.string.settings_backup_section)) {
+          Text(
+            stringResource(R.string.settings_backup_hint),
+            color = LocalLauncherPalette.current.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
+            OutlinedButton(onClick = onExportSettings) {
+              Text(stringResource(R.string.settings_backup_export))
+            }
+            OutlinedButton(onClick = onImportSettings) {
+              Text(stringResource(R.string.settings_backup_import))
+            }
+          }
+          settingsBackupStatus?.let { status ->
+            Text(status, color = DesignTokens.textSecondary)
+            LaunchedEffect(status) {
+              delay(5_000L)
+              onBackupStatusConsumed()
             }
           }
         }
@@ -811,6 +837,11 @@ private fun SettingsNavigationFrame(
                       SettingsDestination.ADVANCED,
                       stringResource(R.string.settings_game_server_section),
                       "server url endpoint default alternate",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_backup_section),
+                      "backup export import settings restore transfer",
                     ),
                     SettingsSearchEntry(
                       SettingsDestination.ADVANCED,

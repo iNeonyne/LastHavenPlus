@@ -62,3 +62,5 @@ See [diagnostic logs](docs/DIAGNOSTIC_LOGS.md) for app-log coverage, live refres
 See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only worker snapshot fields, lifecycle semantics, privacy boundaries and known limitations.
 
 See [GeckoView navigation recovery](docs/GECKOVIEW_NAVIGATION_RECOVERY.md) for navigation timeout, content-process recovery, correlation and privacy behavior.
+
+See [launcher settings backup](docs/SETTINGS_BACKUP.md) for the export/import format, its allowlisted preferences and privacy boundaries.

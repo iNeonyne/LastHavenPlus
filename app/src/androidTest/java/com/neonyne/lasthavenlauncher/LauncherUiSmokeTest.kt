@@ -166,6 +166,32 @@ class LauncherUiSmokeTest {
   }
 
   @Test
+  fun settingsBackupSectionShowsExportAndImportActions() {
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        val activityContext = compose.activity
+        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Settings backup").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Export settings").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Import settings").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
   fun settingsAddonPreferencesOpensManagerAndReturnsToSameSection() {
     val selectedCategory = mutableStateOf("appearance")
     val managerVisible = mutableStateOf(false)
