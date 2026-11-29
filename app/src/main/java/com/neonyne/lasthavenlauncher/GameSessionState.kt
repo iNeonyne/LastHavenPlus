@@ -262,3 +262,16 @@ internal class GameReloadAttempt(val url: String) {
     return true
   }
 }
+
+
+/** Bounded automatic retries after GeckoView reports a content-process crash or kill. */
+internal object GameProcessRecoveryPolicy {
+  const val MAX_AUTOMATIC_ATTEMPTS = 2
+
+  fun delayMillis(attempt: Int): Long? =
+    when (attempt) {
+      1 -> 1_000L
+      2 -> 2_500L
+      else -> null
+    }
+}
