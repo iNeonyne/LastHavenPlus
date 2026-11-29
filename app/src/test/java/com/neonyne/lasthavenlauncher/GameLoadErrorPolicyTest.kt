@@ -68,14 +68,14 @@ class GameLoadErrorPolicyTest {
         "ERROR_CATEGORY_URI",
         "ERROR_CATEGORY_PROXY",
         "ERROR_CATEGORY_SAFEBROWSING",
-    )
-    .forEach { name ->
+      )
+      .forEach { name ->
         val field = type.getField(name)
         assertEquals(
-            "WebRequestError.$name must remain an int constant",
-            Int::class.java,
-            field.type,
+          "WebRequestError.$name must remain an int constant",
+          Int::class.java,
+          field.type,
         )
-    }
+      }
   }
 }
