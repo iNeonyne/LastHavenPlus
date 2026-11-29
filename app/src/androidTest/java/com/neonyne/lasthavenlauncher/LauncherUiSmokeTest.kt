@@ -8,12 +8,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,7 +46,7 @@ class LauncherUiSmokeTest {
                 ),
             ),
           busy = false,
-          message = null,
+          message = "Import failed",
           onImport = {},
           onToggle = { _, _ -> },
           onExport = {},
@@ -57,6 +60,13 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Enabled").assertExists()
     compose.onNodeWithText("Disabled").assertExists()
     compose.onNodeWithText("Blocked").assertExists()
+    compose.onNodeWithText("Import failed").assertExists()
+    compose.onNodeWithText("Blocked Addon").performScrollTo()
+    compose.onNodeWithContentDescription("More actions for Blocked Addon").performClick()
+    compose.onNodeWithText("Details").performClick()
+    compose.onNodeWithText("Check required dependencies: MissingDependency").assertIsDisplayed()
+    compose.onNodeWithText("Test addon details").assertExists()
+    compose.onNodeWithText("Close").performClick()
   }
 
   @Test
@@ -64,6 +74,7 @@ class LauncherUiSmokeTest {
     val toggles = mutableListOf<Pair<String, Boolean>>()
     val exports = mutableListOf<String>()
     val removals = mutableListOf<String>()
+    val imports = mutableListOf<Boolean>()
 
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -76,15 +87,16 @@ class LauncherUiSmokeTest {
             ),
           busy = false,
           message = null,
-          onImport = {},
+          onImport = { imports += true },
           onToggle = { folder, enabled -> toggles += folder to enabled },
-          onExport = exports::add,
-          onRemove = removals::add,
+          onExport = { exports += it },
+          onRemove = { removals += it },
           onBack = {},
         )
       }
     }
 
+    compose.onNodeWithText("Import ZIP").performClick()
     compose.onNodeWithContentDescription("Toggle Example Addon").performClick()
     compose.onNodeWithContentDescription("More actions for Example Addon").performClick()
     compose.onNodeWithText("Export ZIP").performClick()
@@ -93,6 +105,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Remove addon?").assertIsDisplayed()
     compose.onNodeWithText("Remove").performClick()
 
+    assertEquals(listOf(true), imports)
     assertEquals(listOf("ExampleAddon" to false), toggles)
     assertEquals(listOf("ExampleAddon"), exports)
     assertEquals(listOf("ExampleAddon"), removals)
@@ -100,6 +113,7 @@ class LauncherUiSmokeTest {
 
   @Test
   fun settingsNavigationShowsSeparateGameNetworkAndApplicationDestinations() {
+    var backCalls = 0
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
         val activityContext = compose.activity
@@ -109,7 +123,7 @@ class LauncherUiSmokeTest {
             isCheckingUpdate = false,
             gameUrl = DEFAULT_GAME_URL,
             onGameUrlChange = {},
-            onBack = {},
+            onBack = { backCalls++ },
             onOpenDiagnostics = {},
             onOpenUpdates = {},
             onCheckUpdates = {},
@@ -119,6 +133,10 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Game server").assertIsDisplayed()
+    val navigationLeft =
+      compose.onNodeWithText("Network & storage").fetchSemanticsNode().boundsInRoot.left
+    val contentLeft = compose.onNodeWithText("Game server").fetchSemanticsNode().boundsInRoot.left
+    assertTrue(contentLeft > navigationLeft)
     compose.onNodeWithText("Network & storage").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
     compose.onNodeWithText("Lifetime total (tracked)").assertExists()
@@ -126,6 +144,8 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Game engine: Mozilla GeckoView 161 Stable").assertIsDisplayed()
     compose.onNodeWithText("Check for updates").assertExists()
     compose.onNodeWithText("App diagnostics").assertExists()
+    compose.onNodeWithText("Back").performClick()
+    assertEquals(1, backCalls)
   }
 
   private fun addon(
