@@ -563,7 +563,6 @@ private fun LastHavenApp(
       Screen.Settings ->
         SettingsScreen(
           usageMeter = usageMeter,
-          preferences = preferences,
           reduceMotion = reduceMotion,
           onReduceMotionChange = { enabled ->
             if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled).commit()) {
