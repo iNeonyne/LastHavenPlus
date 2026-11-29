@@ -33,6 +33,33 @@ permissions:
 jobs:
   # PR validation is intentionally read-only and does not access signing secrets
   # or upload/publish APKs. Both main promotions and beta development use this gate.
+  pr_fast_checks:
+    if: github.event_name == 'pull_request'
+    name: PR fast checks (Python and JavaScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test release workflow helpers
+        run: |
+          python3 -m unittest discover -s .github/scripts/tests -v
+          bash -n .github/scripts/prepare_release_payload.sh
+
+      - name: Validate bundled GeckoView extension JavaScript
+        run: |
+          node --check app/src/main/assets/extensions/addon-bridge/background.js
+          node --check app/src/main/assets/extensions/addon-bridge/payload-validation.js
+          node --check app/src/main/assets/extensions/addon-bridge/bridge.js
+          node --check app/src/main/assets/extensions/addon-bridge/xhr-overlay.js
+          node --check app/src/main/assets/extensions/addon-bridge/worker-overlay.js
+          node --test scripts/test-addon-bridge.mjs
+          node --test scripts/test-addon-xhr-overlay.mjs
+          node --test scripts/test-addon-worker-overlay.mjs
+
   pull_request_validation:
     if: github.event_name == 'pull_request'
     name: PR build and unit tests (unsigned)
@@ -68,22 +95,6 @@ jobs:
         env:
           BASE_BRANCH: ${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}
         run: git fetch --no-tags --depth=1 origin "$BASE_BRANCH"
-
-      - name: Test release workflow helpers
-        run: |
-          python3 -m unittest discover -s .github/scripts/tests -v
-          bash -n .github/scripts/prepare_release_payload.sh
-
-      - name: Validate bundled GeckoView extension JavaScript
-        run: |
-          node --check app/src/main/assets/extensions/addon-bridge/background.js
-          node --check app/src/main/assets/extensions/addon-bridge/payload-validation.js
-          node --check app/src/main/assets/extensions/addon-bridge/bridge.js
-          node --check app/src/main/assets/extensions/addon-bridge/xhr-overlay.js
-          node --check app/src/main/assets/extensions/addon-bridge/worker-overlay.js
-          node --test scripts/test-addon-bridge.mjs
-          node --test scripts/test-addon-xhr-overlay.mjs
-          node --test scripts/test-addon-worker-overlay.mjs
 
       - name: Run lint, formatting, unsigned release build and unit tests
         run: |
@@ -150,7 +161,7 @@ jobs:
   android_ui_smoke:
     if: github.event_name == 'pull_request'
     name: Android UI smoke (Poco X6 Pro landscape profile)
-    needs: pull_request_validation
+    needs: pr_fast_checks
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
