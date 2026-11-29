@@ -36,10 +36,13 @@ jobs:
         run: |
           git diff --name-only -- '*.kt' > "$RUNNER_TEMP/formatted-files.txt"
           test -s "$RUNNER_TEMP/formatted-files.txt"
+          git diff --binary -- '*.kt' > "$RUNNER_TEMP/spotless.patch"
           tar -czf "$RUNNER_TEMP/spotless-formatted.tar.gz" -T "$RUNNER_TEMP/formatted-files.txt"
       - name: Upload formatted source
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: temporary-spotless-formatted-source
-          path: ${{ runner.temp }}/spotless-formatted.tar.gz
+          path: |
+            ${{ runner.temp }}/spotless-formatted.tar.gz
+            ${{ runner.temp }}/spotless.patch
           retention-days: 1
