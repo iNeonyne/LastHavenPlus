@@ -34,8 +34,7 @@ jobs:
         run: ./gradlew spotlessApply --stacktrace
       - name: Package formatted Kotlin files changed by this PR
         run: |
-          git fetch --no-tags --depth=1 origin beta
-          git diff --name-only origin/beta...HEAD -- '*.kt' > "$RUNNER_TEMP/formatted-files.txt"
+          git diff --name-only -- '*.kt' > "$RUNNER_TEMP/formatted-files.txt"
           test -s "$RUNNER_TEMP/formatted-files.txt"
           tar -czf "$RUNNER_TEMP/spotless-formatted.tar.gz" -T "$RUNNER_TEMP/formatted-files.txt"
       - name: Upload formatted source
