@@ -53,7 +53,9 @@ fun GameMenuScreen(
   val menuPaneTitle = stringResource(R.string.game_menu_pane_title)
   Box(
     modifier =
-      Modifier.fillMaxSize().background(LocalLauncherPalette.current.scrim).semantics { paneTitle = menuPaneTitle },
+      Modifier.fillMaxSize().background(LocalLauncherPalette.current.scrim).semantics {
+        paneTitle = menuPaneTitle
+      },
     contentAlignment = Alignment.Center,
   ) {
     Surface(
