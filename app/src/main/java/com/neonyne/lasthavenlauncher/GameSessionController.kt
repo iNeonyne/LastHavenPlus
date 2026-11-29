@@ -123,7 +123,8 @@ class GameSessionController {
     onSessionReady: (GeckoSession) -> Unit,
     onSuccess: () -> Unit,
   ) {
-    // Bridge installation and snapshot work can outlive its preparation deadline, URL change or disposal.
+    // Bridge installation and snapshot work can outlive its preparation deadline, URL change or
+    // disposal.
     if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) {
       return
     }
