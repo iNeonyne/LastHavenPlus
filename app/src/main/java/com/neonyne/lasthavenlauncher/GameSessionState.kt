@@ -195,7 +195,6 @@ internal enum class GameNavigationStatus {
   Loaded,
   Failed,
   Cancelled,
-  TimedOut,
 }
 
 /**
@@ -245,8 +244,6 @@ internal class GameNavigationAttempt(
   fun onUnmatchedPageStop(success: Boolean): Boolean? =
     if (success) null else if (finish(GameNavigationStatus.Failed)) false else null
 
-  fun timeout(): Boolean = finish(GameNavigationStatus.TimedOut)
-
   fun cancel(): Boolean = finish(GameNavigationStatus.Cancelled)
 
   fun fail(): Boolean = finish(GameNavigationStatus.Failed)
@@ -255,8 +252,7 @@ internal class GameNavigationAttempt(
     if (
       status == GameNavigationStatus.Loaded ||
         status == GameNavigationStatus.Failed ||
-        status == GameNavigationStatus.Cancelled ||
-        status == GameNavigationStatus.TimedOut
+        status == GameNavigationStatus.Cancelled
     ) {
       return false
     }
