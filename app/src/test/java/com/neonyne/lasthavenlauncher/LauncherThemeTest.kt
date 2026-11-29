@@ -48,12 +48,14 @@ class LauncherThemeTest {
 
   @Test
   fun lightThemeUsesHighContrastAccentVariants() {
-    LauncherThemes.accents.filter { it.id != LauncherThemes.DEFAULT_ACCENT }.forEach { accent ->
-      val palette = LauncherThemes.palette("silver-frost", accent.id)
-      val foreground = palette.accent.toArgb().toLong() and 0x00FFFFFF
-      val background = palette.panel.toArgb().toLong() and 0x00FFFFFF
-      assertTrue(contrastRatio(foreground, background) >= 4.5)
-    }
+    LauncherThemes.accents
+      .filter { it.id != LauncherThemes.DEFAULT_ACCENT }
+      .forEach { accent ->
+        val palette = LauncherThemes.palette("silver-frost", accent.id)
+        val foreground = palette.accent.toArgb().toLong() and 0x00FFFFFF
+        val background = palette.panel.toArgb().toLong() and 0x00FFFFFF
+        assertTrue(contrastRatio(foreground, background) >= 4.5)
+      }
   }
 
   @Test
