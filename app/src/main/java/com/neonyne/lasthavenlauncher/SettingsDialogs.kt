@@ -959,12 +959,18 @@ internal fun DiagnosticsScreen(
 
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
     PageSection(title = stringResource(R.string.connection_title)) {
-      Text(stringResource(R.string.connection_scope), color = LocalLauncherPalette.current.textSecondary)
+      Text(
+        stringResource(R.string.connection_scope),
+        color = LocalLauncherPalette.current.textSecondary,
+      )
       OutlinedButton(onClick = onCheckConnection, enabled = !connectionBusy) {
         Text(stringResource(R.string.action_check_connection))
       }
       if (connectionBusy) {
-        Text(stringResource(R.string.connection_checking), color = LocalLauncherPalette.current.textSecondary)
+        Text(
+          stringResource(R.string.connection_checking),
+          color = LocalLauncherPalette.current.textSecondary,
+        )
       }
       if (connectionSummary != null) {
         Text(connectionSummary, color = LocalLauncherPalette.current.textPrimary)
@@ -1438,7 +1444,10 @@ internal fun UpdateScreen(
       }
     }
     if (updateFailed && !isChecking && !isDownloading) {
-      Text(stringResource(R.string.connection_update_scope), color = LocalLauncherPalette.current.textSecondary)
+      Text(
+        stringResource(R.string.connection_update_scope),
+        color = LocalLauncherPalette.current.textSecondary,
+      )
       ConnectionFailureActions(onCheckConnection)
     }
     if (message != null && update != null && progress.stage != UpdateStage.FAILED) {
