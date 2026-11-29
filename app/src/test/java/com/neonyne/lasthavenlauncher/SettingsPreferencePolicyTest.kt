@@ -11,6 +11,7 @@ class SettingsPreferencePolicyTest {
     assertTrue(SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE)
     assertTrue(SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE)
     assertFalse(SettingsPreferencePolicy.DEFAULT_REDUCE_MOTION)
+    assertTrue(SettingsPreferencePolicy.DEFAULT_HAPTICS_ENABLED)
   }
 
   @Test
