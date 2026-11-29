@@ -550,255 +550,257 @@ private fun LastHavenApp(
       typography = DesignTokens.typography(),
     ) {
       when (navigation.screen) {
-      Screen.Home ->
-        HomeScreen(
-          updateVersion = availableUpdate?.version,
-          onStartGame = startGame,
-          onOpenSettings = { openSettings(Screen.Home) },
-          onOpenUpdate = { openUpdate(Screen.Home) },
-          onExit = onExit,
-          hapticsEnabled = hapticsEnabled,
-        )
 
-      Screen.Game -> {
-        var animatorDurationScale by remember { mutableFloatStateOf(1f) }
-        DisposableEffect(context) {
-          val resolver = context.contentResolver
-          val readAnimatorScale =
-            Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-          val listener =
-            object : ContentObserver(Handler(Looper.getMainLooper())) {
-              override fun onChange(selfChange: Boolean) {
-                animatorDurationScale =
-                  Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Screen.Home ->
+          HomeScreen(
+            updateVersion = availableUpdate?.version,
+            onStartGame = startGame,
+            onOpenSettings = { openSettings(Screen.Home) },
+            onOpenUpdate = { openUpdate(Screen.Home) },
+            onExit = onExit,
+            hapticsEnabled = hapticsEnabled,
+          )
+
+        Screen.Game -> {
+          var animatorDurationScale by remember { mutableFloatStateOf(1f) }
+          DisposableEffect(context) {
+            val resolver = context.contentResolver
+            val readAnimatorScale =
+              Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            val listener =
+              object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                  animatorDurationScale =
+                    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                }
               }
-            }
-          animatorDurationScale = readAnimatorScale
-          resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            listener,
-          )
-          onDispose { resolver.unregisterContentObserver(listener) }
-        }
-        val gameUiState = gameSessionController.uiState
-        Box(modifier = Modifier.fillMaxSize()) {
-          GameScreen(
-            session = gameSessionController.session,
-            presentation = gameUiState.presentation,
-            loadErrorCategory = gameUiState.loadErrorCategory,
-            loadErrorCode = gameUiState.loadErrorCode,
-            onRetry = reloadGame,
-            onRestore = reloadGame,
-            onCheckConnection = openAndCheckConnection,
-          )
-          AnimatedVisibility(
-            visible = navigation.menuVisible,
-            enter =
-              fadeIn(
-                animationSpec =
-                  tween(
-                    durationMillis =
-                      OverlayMotionPolicy.fadeInMillis(
-                        SettingsPreferencePolicy.effectiveAnimatorDurationScale(
-                          animatorDurationScale,
-                          reduceMotion,
-                        ),
-                      ),
-                  ),
-              ),
-            exit =
-              fadeOut(
-                animationSpec =
-                  tween(
-                    durationMillis =
-                      OverlayMotionPolicy.fadeOutMillis(
-                        SettingsPreferencePolicy.effectiveAnimatorDurationScale(
-                          animatorDurationScale,
-                          reduceMotion,
-                        ),
-                      ),
-                  ),
-              ),
-          ) {
-            GameMenuScreen(
-              onReload = {
-                reloadGame()
-                navigate(LauncherNavigationPolicy.afterReload(navigation))
-              },
-              onSettings = { openSettings(Screen.Game) },
-              addonReloadRequired = addonReloadRequired,
-              showAddonRuntimeNotice = gameUiState.showAddonRuntimeNotice,
-              onReturnToGame = {
-                navigate(LauncherNavigationPolicy.returnToGame(navigation))
-              },
+            animatorDurationScale = readAnimatorScale
+            resolver.registerContentObserver(
+              Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+              false,
+              listener,
             )
+            onDispose { resolver.unregisterContentObserver(listener) }
+          }
+          val gameUiState = gameSessionController.uiState
+          Box(modifier = Modifier.fillMaxSize()) {
+            GameScreen(
+              session = gameSessionController.session,
+              presentation = gameUiState.presentation,
+              loadErrorCategory = gameUiState.loadErrorCategory,
+              loadErrorCode = gameUiState.loadErrorCode,
+              onRetry = reloadGame,
+              onRestore = reloadGame,
+              onCheckConnection = openAndCheckConnection,
+            )
+            AnimatedVisibility(
+              visible = navigation.menuVisible,
+              enter =
+                fadeIn(
+                  animationSpec =
+                    tween(
+                      durationMillis =
+                        OverlayMotionPolicy.fadeInMillis(
+                          SettingsPreferencePolicy.effectiveAnimatorDurationScale(
+                            animatorDurationScale,
+                            reduceMotion,
+                          ),
+                        ),
+                    ),
+                ),
+              exit =
+                fadeOut(
+                  animationSpec =
+                    tween(
+                      durationMillis =
+                        OverlayMotionPolicy.fadeOutMillis(
+                          SettingsPreferencePolicy.effectiveAnimatorDurationScale(
+                            animatorDurationScale,
+                            reduceMotion,
+                          ),
+                        ),
+                    ),
+                ),
+            ) {
+              GameMenuScreen(
+                onReload = {
+                  reloadGame()
+                  navigate(LauncherNavigationPolicy.afterReload(navigation))
+                },
+                onSettings = { openSettings(Screen.Game) },
+                addonReloadRequired = addonReloadRequired,
+                showAddonRuntimeNotice = gameUiState.showAddonRuntimeNotice,
+                onReturnToGame = {
+                  navigate(LauncherNavigationPolicy.returnToGame(navigation))
+                },
+              )
+            }
           }
         }
-      }
 
-      Screen.Settings ->
-        SettingsScreen(
-          usageMeter = usageMeter,
-          themeId = themeId,
-          accentId = accentId,
-          onThemeChange = { selected ->
-            if (
-              preferences.edit().putString(SettingsPreferencePolicy.KEY_THEME, selected).commit()
-            ) {
-              themeId = selected
-            }
-          },
-          onAccentChange = { selected ->
-            if (
-              preferences.edit().putString(SettingsPreferencePolicy.KEY_ACCENT, selected).commit()
-            ) {
-              accentId = selected
-            }
-          },
-          selectedCategory = selectedSettingsCategory,
-          onSelectedCategoryChange = { selected ->
-            if (preferences.edit().putString(KEY_SETTINGS_CATEGORY, selected).commit()) {
-              selectedSettingsCategory = selected
-            }
-          },
-          onOpenAddonManager = {
-            navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
-          },
-          hapticsEnabled = hapticsEnabled,
-          onHapticsEnabledChange = { enabled ->
-            if (
-              preferences.edit()
-                .putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled)
-                .commit()
-            ) {
-              hapticsEnabled = enabled
-            }
-          },
-          reduceMotion = reduceMotion,
-          onReduceMotionChange = { enabled ->
-            val saved =
-              preferences.edit()
-                .putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled)
-                .commit()
-            if (saved) {
-              reduceMotion = enabled
-            }
-          },
-          confirmAddonEnable = confirmAddonEnable,
-          onConfirmAddonEnableChange = { enabled ->
-            val saved =
-              preferences.edit()
-                .putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled)
-                .commit()
-            if (saved) {
-              confirmAddonEnable = enabled
-            }
-          },
-          keepScreenAwake = keepScreenAwake,
-          onKeepScreenAwakeChange = { enabled ->
-            val saved =
-              preferences.edit()
-                .putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled)
-                .commit()
-            if (saved) {
-              keepScreenAwake = enabled
-            }
-          },
-          gameUrl = gameUrl,
-          onGameUrlChange = { selectedUrl ->
-            if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
-              if (preferences.edit().putString(KEY_GAME_URL, selectedUrl).commit()) {
-                gameUrl = selectedUrl
-                loadGameUrl(selectedUrl)
+        Screen.Settings ->
+          SettingsScreen(
+            usageMeter = usageMeter,
+            themeId = themeId,
+            accentId = accentId,
+            onThemeChange = { selected ->
+              if (
+                preferences.edit().putString(SettingsPreferencePolicy.KEY_THEME, selected).commit()
+              ) {
+                themeId = selected
               }
-            }
-          },
-          isCheckingUpdate = isCheckingUpdate,
-          onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
-          onOpenDiagnostics = {
-            navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
-          },
-          onOpenUpdates = { openUpdate(Screen.Settings) },
-          onCheckUpdates = {
-            openUpdate(Screen.Settings)
-            checkForUpdates(true)
-          },
-        )
-
-      Screen.AddonManager ->
-        AddonManagerHost(
-          showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
-          confirmBeforeEnable = confirmAddonEnable,
-          onBack = { libraryChanged ->
-            if (libraryChanged) {
-              addonRevision += 1
-              addonReloadRequired = true
-              addonBridgeController.refreshSnapshot()
-            }
-            navigate(LauncherNavigationPolicy.popAddonManager(navigation))
-          },
-        )
-
-      Screen.Diagnostics ->
-        DiagnosticsScreen(
-          context = context,
-          connectionBusy = connectionBusy,
-          connectionResult = connectionResult,
-          onCheckConnection = checkConnection,
-          onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
-          workerDiagnosticsController = addonBridgeController,
-        )
-
-      Screen.Update ->
-        UpdateScreen(
-          update = availableUpdate,
-          message = updateMessage,
-          updateFailed = updateFailed,
-          onCheckConnection = openAndCheckConnection,
-          isChecking = isCheckingUpdate,
-          isDownloading = isDownloadingUpdate,
-          downloadingDelta = downloadingDelta,
-          progress = updateProgress,
-          onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
-          onDownload = { preferDelta ->
-            val update = availableUpdate
-            if (update != null) {
-              updateFailed = false
-              isDownloadingUpdate = true
-              downloadingDelta = preferDelta
-              updateProgress =
-                UpdateProgressState(
-                  stage =
-                    if (preferDelta && update.patch != null) UpdateStage.DIFFERENTIAL_DOWNLOAD
-                    else UpdateStage.FULL_DOWNLOAD,
-                )
-              updateMessage = null
-              onDownloadUpdate(
-                update,
-                preferDelta,
-                { progress ->
-                  updateProgress = progress
-                  if (progress.stage == UpdateStage.FULL_DOWNLOAD && !progress.fallbackToFull) {
-                    downloadingDelta = false
-                  }
-                },
-              ) { result ->
-                isDownloadingUpdate = false
-                result
-                  .onSuccess { uri ->
-                    availableUpdate = null
-                    onInstallUpdate(uri)
-                  }
-                  .onFailure { error ->
-                    updateFailed = true
-                    updateMessage = error.message ?: "Update download failed"
-                  }
+            },
+            onAccentChange = { selected ->
+              if (
+                preferences.edit().putString(SettingsPreferencePolicy.KEY_ACCENT, selected).commit()
+              ) {
+                accentId = selected
               }
-            }
-          },
-        )
-      }
+            },
+            selectedCategory = selectedSettingsCategory,
+            onSelectedCategoryChange = { selected ->
+              if (preferences.edit().putString(KEY_SETTINGS_CATEGORY, selected).commit()) {
+                selectedSettingsCategory = selected
+              }
+            },
+            onOpenAddonManager = {
+              navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
+            },
+            hapticsEnabled = hapticsEnabled,
+            onHapticsEnabledChange = { enabled ->
+              if (
+                preferences.edit()
+                  .putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled)
+                  .commit()
+              ) {
+                hapticsEnabled = enabled
+              }
+            },
+            reduceMotion = reduceMotion,
+            onReduceMotionChange = { enabled ->
+              val saved =
+                preferences.edit()
+                  .putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled)
+                  .commit()
+              if (saved) {
+                reduceMotion = enabled
+              }
+            },
+            confirmAddonEnable = confirmAddonEnable,
+            onConfirmAddonEnableChange = { enabled ->
+              val saved =
+                preferences.edit()
+                  .putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled)
+                  .commit()
+              if (saved) {
+                confirmAddonEnable = enabled
+              }
+            },
+            keepScreenAwake = keepScreenAwake,
+            onKeepScreenAwakeChange = { enabled ->
+              val saved =
+                preferences.edit()
+                  .putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled)
+                  .commit()
+              if (saved) {
+                keepScreenAwake = enabled
+              }
+            },
+            gameUrl = gameUrl,
+            onGameUrlChange = { selectedUrl ->
+              if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
+                if (preferences.edit().putString(KEY_GAME_URL, selectedUrl).commit()) {
+                  gameUrl = selectedUrl
+                  loadGameUrl(selectedUrl)
+                }
+              }
+            },
+            isCheckingUpdate = isCheckingUpdate,
+            onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+            onOpenDiagnostics = {
+              navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+            },
+            onOpenUpdates = { openUpdate(Screen.Settings) },
+            onCheckUpdates = {
+              openUpdate(Screen.Settings)
+              checkForUpdates(true)
+            },
+          )
+
+        Screen.AddonManager ->
+          AddonManagerHost(
+            showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
+            confirmBeforeEnable = confirmAddonEnable,
+            onBack = { libraryChanged ->
+              if (libraryChanged) {
+                addonRevision += 1
+                addonReloadRequired = true
+                addonBridgeController.refreshSnapshot()
+              }
+              navigate(LauncherNavigationPolicy.popAddonManager(navigation))
+            },
+          )
+
+        Screen.Diagnostics ->
+          DiagnosticsScreen(
+            context = context,
+            connectionBusy = connectionBusy,
+            connectionResult = connectionResult,
+            onCheckConnection = checkConnection,
+            onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+            workerDiagnosticsController = addonBridgeController,
+          )
+
+        Screen.Update ->
+          UpdateScreen(
+            update = availableUpdate,
+            message = updateMessage,
+            updateFailed = updateFailed,
+            onCheckConnection = openAndCheckConnection,
+            isChecking = isCheckingUpdate,
+            isDownloading = isDownloadingUpdate,
+            downloadingDelta = downloadingDelta,
+            progress = updateProgress,
+            onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+            onDownload = { preferDelta ->
+              val update = availableUpdate
+              if (update != null) {
+                updateFailed = false
+                isDownloadingUpdate = true
+                downloadingDelta = preferDelta
+                updateProgress =
+                  UpdateProgressState(
+                    stage =
+                      if (preferDelta && update.patch != null) UpdateStage.DIFFERENTIAL_DOWNLOAD
+                      else UpdateStage.FULL_DOWNLOAD,
+                  )
+                updateMessage = null
+                onDownloadUpdate(
+                  update,
+                  preferDelta,
+                  { progress ->
+                    updateProgress = progress
+                    if (progress.stage == UpdateStage.FULL_DOWNLOAD && !progress.fallbackToFull) {
+                      downloadingDelta = false
+                    }
+                  },
+                ) { result ->
+                  isDownloadingUpdate = false
+                  result
+                    .onSuccess { uri ->
+                      availableUpdate = null
+                      onInstallUpdate(uri)
+                    }
+                    .onFailure { error ->
+                      updateFailed = true
+                      updateMessage = error.message ?: "Update download failed"
+                    }
+                }
+              }
+            },
+          )
+
+     }
     }
   }
 }
