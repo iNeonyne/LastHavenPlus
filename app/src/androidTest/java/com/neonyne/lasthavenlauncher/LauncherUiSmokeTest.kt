@@ -515,8 +515,6 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Reduce motion").assertIsDisplayed()
   }
 
-
-
   @Test
   fun translatedAddonRemovalDialogRemainsReadableAtLargeFontScale() {
     val configuration =
@@ -543,7 +541,10 @@ class LauncherUiSmokeTest {
             snapshot =
               AddonLibrarySnapshot(
                 revision = "test",
-                addons = listOf(addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)),
+                addons =
+                  listOf(
+                    addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)
+                  ),
               ),
             busy = false,
             message = null,
