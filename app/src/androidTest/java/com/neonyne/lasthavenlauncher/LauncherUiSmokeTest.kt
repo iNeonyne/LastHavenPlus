@@ -131,7 +131,7 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
-    compose.onNodeWithText("Appearance").assertIsDisplayed()
+    compose.onNodeWithText("Launcher theme").assertIsDisplayed()
     val contentX =
       compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
     val navigationX =
