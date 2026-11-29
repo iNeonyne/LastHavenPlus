@@ -37,6 +37,7 @@ fun GameScreen(
   loadErrorCategory: GameLoadErrorCategory?,
   loadErrorCode: Int?,
   onRetry: () -> Unit,
+  onCancelNavigation: () -> Unit,
   onRestore: () -> Unit,
   onCheckConnection: () -> Unit,
 ) {
@@ -77,6 +78,15 @@ fun GameScreen(
             stringResource(R.string.game_loading),
             color = LocalLauncherPalette.current.textSecondary,
           )
+          Spacer(modifier = Modifier.height(20.dp))
+          Button(
+            onClick = onCancelNavigation,
+            modifier = Modifier.heightIn(min = DesignTokens.minTouchTarget),
+            shape = RoundedCornerShape(DesignTokens.cornerButton),
+            colors = DesignTokens.secondaryButtonColors(),
+          ) {
+            Text(stringResource(R.string.action_cancel), fontWeight = FontWeight.Bold)
+          }
         }
 
       GameLoadPresentation.RecoverableFailure ->
