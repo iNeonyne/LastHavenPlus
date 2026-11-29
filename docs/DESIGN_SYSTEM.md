@@ -86,5 +86,5 @@ Repeatable, tooling-based checks shipped in this change:
 ## Verification and limits
 
 - `DesignTokensTest`, `SettingsPreferencePolicyTest`, `LauncherStringsResourceTest`, and `LauncherUiSmokeTest` cover palette contrast, persisted preference defaults/policies, settings copy, and the six-section navigation/addon confirmation. They run in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
-- Compose previews are tooling artifacts; they do not prove physical ARM64 rendering, haptic behavior, or real-mask icon legibility, and no physical-device testing has been performed. Light-scheme rendering of the real screens is not implemented (screens consume fixed dark token constants); the light variant is token+preview only, with persistence/control deferred to #6.
+- Compose previews are tooling artifacts; they do not prove physical ARM64 rendering, haptic behavior, or real-mask icon legibility, and no physical-device testing has been performed. Light-scheme rendering of the real screens is not implemented (screens consume fixed dark token constants); the light variant is token+preview only, and a user-selectable theme preference remains future work.
 - Launcher icon artwork is owned by #133 (merged via PR #135; issue open with `agent:owner` for mask/physical signoff) and is out of scope here.
