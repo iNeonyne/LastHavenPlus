@@ -97,9 +97,9 @@ internal object SettingsBackupPolicy {
   }
 
   /**
-   * Parses and validates a complete backup document. Malformed content, a missing or foreign
-   * format id, missing or unsupported (including newer) schema versions, unknown fields and
-   * out-of-schema values are all rejected without partial results.
+   * Parses and validates a complete backup document. Malformed content, a missing or foreign format
+   * id, missing or unsupported (including newer) schema versions, unknown fields and out-of-schema
+   * values are all rejected without partial results.
    */
   fun decode(text: String): ImportResult {
     if (text.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) {
@@ -124,8 +124,7 @@ internal object SettingsBackupPolicy {
     for (key in properties.stringPropertyNames()) {
       if (key == KEY_FORMAT || key == KEY_VERSION) continue
       val type = schema[key] ?: return ImportResult.Invalid("unsupported field: $key")
-      val value =
-        properties.getProperty(key) ?: return ImportResult.Invalid("missing value: $key")
+      val value = properties.getProperty(key) ?: return ImportResult.Invalid("missing value: $key")
       when (type) {
         SettingType.BOOLEAN ->
           if (value != "true" && value != "false") {
