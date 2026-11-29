@@ -74,10 +74,11 @@ class MainActivity : ComponentActivity() {
     Diagnostics.info(this, "Lifecycle", "Activity created")
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
       AppWindowPolicy.onInsetsChanged(
-        appliedUiState,
-        insets.isVisible(WindowInsetsCompat.Type.systemBars()),
-        window.hasFocus(),
-      )?.let(::applyAppWindowUi)
+          appliedUiState,
+          insets.isVisible(WindowInsetsCompat.Type.systemBars()),
+          window.decorView.hasWindowFocus(),
+        )
+        ?.let(::applyAppWindowUi)
       insets
     }
     setContent {

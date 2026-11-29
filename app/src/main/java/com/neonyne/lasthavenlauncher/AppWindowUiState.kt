@@ -53,9 +53,9 @@ object AppWindowPolicy {
   fun onResume(state: AppWindowUiState?): AppWindowUiState? = state
 
   /**
-   * Returns the state to re-apply when the reported system-bar visibility changes while the
-   * window is focused, restoring the hidden state as soon as the platform permits; reveals on
-   * unfocused windows are restored by the focus-regain path instead.
+   * Returns the state to re-apply when the reported system-bar visibility changes while the window
+   * is focused, restoring the hidden state as soon as the platform permits; reveals on unfocused
+   * windows are restored by the focus-regain path instead.
    */
   fun onInsetsChanged(
     state: AppWindowUiState?,
