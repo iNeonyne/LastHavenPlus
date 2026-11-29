@@ -11,6 +11,7 @@ import java.util.Locale
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebRequestError
 
 private const val TAG = "LastHavenLauncher"
 private const val RELOAD_TIMEOUT_MS = 30_000L
@@ -44,6 +45,8 @@ class GameSessionController {
   private var hasLoadedGame by mutableStateOf(false)
   private var hasCompletedLoad by mutableStateOf(false)
   private var showAddonRuntimeNotice by mutableStateOf(false)
+  private var loadErrorCategory by mutableStateOf<GameLoadErrorCategory?>(null)
+  private var loadErrorCode by mutableStateOf<Int?>(null)
 
   val uiState: GameSessionUiState
     get() = currentState()
@@ -198,6 +201,8 @@ class GameSessionController {
       hasCompletedLoad = hasCompletedLoad,
       reloadInProgress = reloadAttempt != null,
       showAddonRuntimeNotice = showAddonRuntimeNotice,
+      loadErrorCategory = loadErrorCategory,
+      loadErrorCode = loadErrorCode,
     )
 
   private fun transition(transform: (GameSessionUiState) -> GameSessionUiState) {
@@ -208,6 +213,8 @@ class GameSessionController {
     hasLoadedGame = next.hasLoadedGame
     hasCompletedLoad = next.hasCompletedLoad
     showAddonRuntimeNotice = next.showAddonRuntimeNotice
+    loadErrorCategory = next.loadErrorCategory
+    loadErrorCode = next.loadErrorCode
   }
 
   private fun handleProcessFailure(context: Context, message: String) {
@@ -293,6 +300,18 @@ class GameSessionController {
         ) {
           if (isStaleSessionCallback() || sessionCrashed) return
           transition { GameSessionActions.onLocationChange(it, url) }
+        }
+
+        override fun onLoadError(
+          session: GeckoSession,
+          uri: String?,
+          error: WebRequestError,
+        ): GeckoResult<String>? {
+          if (isStaleSessionCallback() || sessionCrashed) return null
+          val category = GameLoadErrorPolicy.categorize(error.category)
+          transition { GameSessionActions.onLoadError(it, category, error.code) }
+          Diagnostics.warn(context, TAG, "GeckoView load error: $category (code ${error.code})")
+          return null
         }
 
         override fun onLoadRequest(
