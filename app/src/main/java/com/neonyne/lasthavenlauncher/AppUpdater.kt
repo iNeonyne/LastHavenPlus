@@ -174,10 +174,9 @@ object AppUpdater {
 
               val target = manifest.getJSONObject("apk")
               val apkName =
-                UpdateManifestPolicy.resolveApkAssetName(
-                  legacyName = target.getString("name"),
-                  versionedName = target.optString("versionedName").takeIf { it.isNotBlank() },
-                  version = latestVersion,
+                UpdateManifestPolicy.validatedApkAssetName(
+                  target.getString("name"),
+                  latestVersion,
                 )
               val fullAsset = assetByName[apkName] ?: error("Release is missing $apkName")
               val fullUrl = requireGithubUrl(fullAsset.getString("browser_download_url"))
