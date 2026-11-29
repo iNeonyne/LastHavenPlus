@@ -1,6 +1,7 @@
 package com.neonyne.lasthavenlauncher
 
 import android.content.SharedPreferences
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,16 +20,23 @@ class SettingsBackupPolicyTest {
   }
 
   @Test
-  fun exportOmitsNonAllowlistedStoredValues() {
+  fun exportNormalizesUnsupportedStoredValues() {
     val preferences =
       FakePreferences(
-        strings = mapOf(SettingsPreferencePolicy.KEY_THEME to "midnight"),
+        strings =
+          mapOf(
+            SettingsPreferencePolicy.KEY_THEME to "midnight",
+            SettingsPreferencePolicy.KEY_ACCENT to "neon",
+            SettingsPreferencePolicy.KEY_GAME_URL to "https://evil.example/play",
+          ),
         booleans = mapOf(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED to false),
       )
 
     val entries = SettingsBackupPolicy.exportEntries(preferences)
 
-    assertEquals("midnight", entries[SettingsPreferencePolicy.KEY_THEME])
+    assertEquals(LauncherThemes.DEFAULT_THEME, entries[SettingsPreferencePolicy.KEY_THEME])
+    assertEquals(LauncherThemes.DEFAULT_ACCENT, entries[SettingsPreferencePolicy.KEY_ACCENT])
+    assertEquals(DEFAULT_GAME_URL, entries[SettingsPreferencePolicy.KEY_GAME_URL])
     assertEquals("false", entries[SettingsPreferencePolicy.KEY_HAPTICS_ENABLED])
     assertEquals(SettingsBackupPolicy.allowedKeys, entries.keys)
   }
@@ -43,6 +51,21 @@ class SettingsBackupPolicyTest {
     assertTrue(result is SettingsBackupPolicy.ImportResult.Valid)
     assertEquals(values, (result as SettingsBackupPolicy.ImportResult.Valid).values)
     assertTrue(encoded.contains(SettingsBackupPolicy.FORMAT_ID))
+  }
+
+  @Test
+  fun boundedReaderAndDecoderRejectOversizedBackups() {
+    val encoded = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(FakePreferences()))
+    assertEquals(
+      encoded,
+      SettingsBackupPolicy.readBounded(ByteArrayInputStream(encoded.toByteArray(Charsets.UTF_8))),
+    )
+    val oversized = ByteArray(SettingsBackupPolicy.MAX_BACKUP_BYTES + 1)
+    assertEquals(null, SettingsBackupPolicy.readBounded(ByteArrayInputStream(oversized)))
+    assertTrue(
+      SettingsBackupPolicy.decode("x".repeat(SettingsBackupPolicy.MAX_BACKUP_BYTES + 1)) is
+        SettingsBackupPolicy.ImportResult.Invalid,
+    )
   }
 
   @Test
