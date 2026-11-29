@@ -1,0 +1,56 @@
+package com.neonyne.lasthavenlauncher
+
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StartupDiagnosticsTest {
+  @Test
+  fun attemptsShareTimingAndBoundPageEvents() {
+    var clock = 100L
+    val startup = StartupDiagnostics { clock }
+    startup.begin()
+    val id = startup.event("start").substringBefore(" +")
+    clock += 23
+    val detail = "uncaught typeerror main.js 12:2"
+    assertEquals("$id +23ms | $detail", startup.pageDetail(detail))
+    assertNull(startup.pageDetail(detail))
+    repeat(15) { startup.pageDetail("uncaught error unknown $it:0") }
+    assertNull(startup.pageDetail("unhandled rejection"))
+    startup.begin()
+    assertNotEquals(id, startup.event("start").substringBefore(" +"))
+    assertTrue(startup.pageDetail(detail)!!.endsWith("+0ms | $detail"))
+  }
+
+  @Test
+  fun onlyAllowlistedDetailsReachDiskAndExport() {
+    val directory = Files.createTempDirectory("startup-test").toFile()
+    try {
+      val startup = StartupDiagnostics { 0 }
+      val privateValues =
+        listOf(
+          "https://user:pass@host/game.js?q=x",
+          "Cookie: private",
+          "token=secret",
+          "addon body",
+          "x".repeat(10000),
+        )
+      for (detail in privateValues + "unhandled rejection") {
+        startup.pageDetail(detail)?.let { Diagnostics.writeEntry(directory, "E", "Game", it) }
+      }
+      val disk = directory.listFiles()!!.single().readText()
+      assertTrue(disk.contains("unhandled rejection"))
+      val display = formatStartupEntries(disk)
+      assertTrue(display.contains("Startup "))
+      assertTrue(display.contains("+0ms  Error  unhandled rejection"))
+      assertEquals(disk, Diagnostics.readEntries(directory))
+      privateValues.forEach { assertFalse(disk.contains(it)) }
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+}

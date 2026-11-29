@@ -39,6 +39,40 @@
     return;
   }
 
+  // Only fixed labels cross the extension boundary. Never stringify a rejection reason.
+  const seenDiagnostics = new Set();
+  function reportDiagnostic(detail) {
+    if (seenDiagnostics.size >= 16 || seenDiagnostics.has(detail)) return;
+    seenDiagnostics.add(detail);
+    try {
+      browser.runtime.sendMessage({ type: "startupDiagnostic", detail }).catch(() => {});
+    } catch (_error) {
+      // Diagnostics must never interrupt the game or addon bootstrap.
+    }
+  }
+
+  function coordinate(value) {
+    return Number.isInteger(value) && value > 0 && value <= 999999 ? value : 0;
+  }
+
+  window.addEventListener?.("error", (event) => {
+    if (!event.isTrusted || typeof event.message !== "string") return;
+    const prefix = event.message.slice(0, 80);
+    const kind = /^uncaught exception: \[object ErrorEvent\]/i.test(prefix) ? "errorevent" : /^(?:uncaught(?: exception)?:? )?(TypeError|ReferenceError|SyntaxError|RangeError|ErrorEvent)(?:[: ]|$)/i
+      .exec(prefix)?.[1]?.toLowerCase() || "error";
+    let source = "unknown";
+    try {
+      const name = new URL(event.filename).pathname.split("/").pop();
+      if (["main.js", "game.js", "index.js"].includes(name)) source = name;
+    } catch (_error) {
+      // Opaque and inline script sources have no safe filename.
+    }
+    reportDiagnostic(`uncaught ${kind} ${source} ${coordinate(event.lineno)}:${coordinate(event.colno)}`);
+  });
+  window.addEventListener?.("unhandledrejection", (event) => {
+    if (event.isTrusted) reportDiagnostic("unhandled rejection");
+  });
+
   let currentBundle = null;
   let pageBundleClone = null;
   let ready = false;
@@ -313,6 +347,7 @@
       });
     } catch (error) {
       const code = typeof error?.message === "string" ? error.message : "unavailable";
+      reportDiagnostic("bridge plan_failed");
       planError = code.slice(0, 32);
     }
   }
@@ -389,6 +424,7 @@
       } catch (error) {
         const code = typeof error?.message === "string" ? error.message : "unavailable";
         if (code !== "unavailable" && code !== "native_unavailable" && code !== "native_disconnected") {
+          reportDiagnostic("bridge bundle_failed");
           errorCode = code.slice(0, 32);
           ready = true;
           return;
@@ -398,11 +434,13 @@
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
+    reportDiagnostic("bridge startup_timeout");
     errorCode = "unavailable";
     ready = true;
   }
 
   if (!publishToPage()) {
+    reportDiagnostic("bridge publish_failed");
     return;
   }
   fetchBundle().then(() => {

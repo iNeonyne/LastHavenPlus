@@ -29,6 +29,7 @@ internal class AddonBridgeController(
   private val snapshotProvider: () -> AddonLibrarySnapshot,
   private val payloadProvider: AddonRuntimePayloadProvider,
   private val worker: Executor,
+  private val reportDiagnostic: (String) -> Unit,
 ) {
   private data class PendingPortRequest(
     val port: WebExtension.Port,
@@ -142,11 +143,11 @@ internal class AddonBridgeController(
     val currentRuntime =
       try {
         runtime ?: GeckoRuntimeProvider.get(context).also { runtime = it }
-      } catch (error: Exception) {
+      } catch (_: Exception) {
         Diagnostics.error(
           context,
           TAG,
-          "Addon bridge runtime initialization failed: ${error.message}",
+          "bridge runtime_failed",
         )
         completeInstallation(false)
         return
@@ -157,8 +158,8 @@ internal class AddonBridgeController(
           AddonBridgePolicy.BUILTIN_LOCATION_URI,
           AddonBridgePolicy.BRIDGE_EXTENSION_ID,
         )
-      } catch (error: Exception) {
-        Diagnostics.error(context, TAG, "Addon bridge extension install failed: ${error.message}")
+      } catch (_: Exception) {
+        Diagnostics.error(context, TAG, "bridge install_failed")
         completeInstallation(false)
         return
       }
@@ -172,18 +173,18 @@ internal class AddonBridgeController(
               extension.setMessageDelegate(messageDelegate, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
               bridgeExtension = extension
               installed = true
-            } catch (error: Exception) {
+            } catch (_: Exception) {
               Diagnostics.error(
                 context,
                 TAG,
-                "Addon bridge message delegate registration failed: ${error.message}",
+                "bridge delegate_failed",
               )
             }
           } else if (extension == null) {
             Diagnostics.error(
               context,
               TAG,
-              "Addon bridge extension install returned no extension",
+              "bridge missing_extension",
             )
           }
           if (installed) {
@@ -193,13 +194,13 @@ internal class AddonBridgeController(
           }
         }
       },
-      { error ->
+      { _ ->
         mainHandler.post {
           if (generation != installationGeneration) return@post
           Diagnostics.error(
             context,
             TAG,
-            "Addon bridge extension install failed: ${error?.message ?: "unknown"}",
+            "bridge install_failed",
           )
           completeInstallation(false)
         }
@@ -605,6 +606,13 @@ internal class AddonBridgeController(
           port.disconnect()
           return
         }
+        if (message is JSONObject && message.opt("type") == "startupDiagnostic") {
+          val detail = message.opt("detail") as? String
+          if (message.length() == 2 && detail != null && port in connectedPorts) {
+            reportDiagnostic(detail)
+          }
+          return
+        }
         val fields = toFlatFields(message) ?: return
         val request = AddonBridgeProtocol.parse(fields) ?: return
         if (request.type == "getFileChunk") {
@@ -624,7 +632,7 @@ internal class AddonBridgeController(
       }
 
       override fun onDisconnect(port: WebExtension.Port) {
-        connectedPorts.remove(port)
+        if (connectedPorts.remove(port)) reportDiagnostic("bridge port_disconnected")
         val abandoned = pendingRequests.filterValues { it.port === port }.toMap()
         for ((requestId, pending) in abandoned) {
           completePendingRequest(requestId, pending)
