@@ -230,7 +230,9 @@ private fun HomeActions(
         Button(
           onClick = {
             // Haptic confirmation for the explicit Play action only.
-            if (hapticsEnabled) restrainedActionFeedback(hapticView)
+            LauncherHapticsPolicy.performPlayFeedback(hapticsEnabled) {
+              restrainedActionFeedback(hapticView)
+            }
             onStartGame()
           },
           modifier = Modifier.fillMaxWidth().height(58.dp),
