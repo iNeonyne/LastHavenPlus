@@ -668,7 +668,8 @@ private fun LastHavenApp(
             hapticsEnabled = hapticsEnabled,
             onHapticsEnabledChange = { enabled ->
               if (
-                preferences.edit()
+                preferences
+                  .edit()
                   .putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled)
                   .commit()
               ) {
@@ -678,7 +679,8 @@ private fun LastHavenApp(
             reduceMotion = reduceMotion,
             onReduceMotionChange = { enabled ->
               val saved =
-                preferences.edit()
+                preferences
+                  .edit()
                   .putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled)
                   .commit()
               if (saved) {
@@ -688,7 +690,8 @@ private fun LastHavenApp(
             confirmAddonEnable = confirmAddonEnable,
             onConfirmAddonEnableChange = { enabled ->
               val saved =
-                preferences.edit()
+                preferences
+                  .edit()
                   .putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled)
                   .commit()
               if (saved) {
@@ -698,7 +701,8 @@ private fun LastHavenApp(
             keepScreenAwake = keepScreenAwake,
             onKeepScreenAwakeChange = { enabled ->
               val saved =
-                preferences.edit()
+                preferences
+                  .edit()
                   .putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled)
                   .commit()
               if (saved) {
