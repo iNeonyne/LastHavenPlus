@@ -1594,6 +1594,17 @@ test("page fetch masks built-in blocks for installed addons and leaves cross-ori
   assert.equal(await crossOrigin.text(), "native");
 });
 
+test("page fetch serves upstream WebVFS block-segment URLs from addon payloads", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "a".repeat(8192) });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/blocks/Interface/AddOns/Foo/bar.lua/140000-1-4k.bin",
+  );
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 4096-8191/8192");
+  assert.equal(await response.text(), "a".repeat(4096));
+});
+
 test("page fetch supports HEAD without exposing a response body", async () => {
   const payload = makePayloadWithFiles({ "bar.lua": "head-content" });
   const { context } = loadWrapper({ payload });
