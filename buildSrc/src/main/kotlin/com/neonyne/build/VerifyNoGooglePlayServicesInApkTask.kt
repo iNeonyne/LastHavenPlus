@@ -74,7 +74,7 @@ internal object ReleaseVerificationChecks {
       var cursor = start
       var shift = 0
       while (true) {
-        check(cursor < dex.size) { "Invalid DEX string data." }
+        check(cursor >= 0 && cursor < dex.size) { "Invalid DEX string data." }
         val value = dex[cursor++].toInt() and 0xff
         if ((value and 0x80) == 0) return cursor
         shift += 7
@@ -101,8 +101,8 @@ internal object ReleaseVerificationChecks {
       check(descriptorIndex in 0 until stringIdsSize) { "Invalid DEX descriptor index." }
 
       val stringOffset = readUInt(stringIdsOffset + descriptorIndex * 4)
+      check(stringOffset >= 0) { "Invalid DEX string offset." }
       val cursor = skipUleb128(stringOffset)
-      check(cursor <= dex.size) { "Invalid DEX string offset." }
       val end = dex.indexOf(0, cursor)
       check(end >= cursor) { "Unterminated DEX string." }
 
