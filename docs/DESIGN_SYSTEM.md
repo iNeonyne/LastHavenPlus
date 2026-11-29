@@ -4,7 +4,7 @@ Launcher-owned Compose surfaces only. Gameplay is fullscreen and unobstructed; t
 
 ## Palette
 
-Dark-fantasy base retained from the v2.3.0 unification; the accent family moved from gold to the icy blue that matches the #133 launcher-icon direction (deep navy + icy-blue moon/glow, no gold portal).
+The launcher UI keeps its icy-blue accent family (deep navy + frost highlights). The launcher icon is a separate brand mark: a metallic-gold L+ over a detailed blue-black dragon with electric icy-blue highlights. The owner selected this dragon-and-gold direction on 2026-11-29, superseding the earlier pixel-art castle icon concept.
 
 ### Dark scheme (shipped render target)
 
@@ -86,4 +86,4 @@ Repeatable, tooling-based checks shipped in this change:
 
 - `DesignTokensTest` runs in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
 - Compose previews are tooling artifacts; they do not prove physical ARM64 rendering, haptic behavior, or real-mask icon legibility, and no physical-device testing has been performed. Light-scheme rendering of the real screens is not implemented (screens consume fixed dark token constants); the light variant is token+preview only, with persistence/control deferred to #6.
-- Launcher icon artwork is owned by #133 (merged via PR #135; issue open with `agent:owner` for mask/physical signoff) and is out of scope here.
+- The launcher icon artwork is the gold L+ over a dark dragon emblem in `app/src/main/res/drawable-nodpi/lasthavenplus_icon.webp`. Adaptive square and round resources share the same safely inset transparent foreground and navy background. Keep the gold icon treatment distinct from the frost-blue Compose UI palette.
