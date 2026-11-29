@@ -31,12 +31,12 @@ The application ID and established release-signing identity are preserved so exi
 - Opens the Lasthavens game website inside an Android app.
 - Allows unrestricted navigation through GeckoView without application-level scheme, host, port or destination filtering; GeckoView and Android handle the schemes they support.
 - Enables HTTP cleartext traffic. HTTP is unencrypted; JavaScript, file, data and custom schemes may execute code, expose local content or invoke platform behavior depending on platform support.
-- Provides a native Android launcher shell with searchable six-section Settings, six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
+- Provides a native Android launcher shell with four-section Settings (Appearance, Addon preferences, Storage & data, and Advanced), six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
 - Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
 - Uses an app-private GeckoView browser profile; navigation waits for GeckoView's success or failure callbacks without a fixed deadline, while addon-bridge preparation and automatic content-process recovery remain bounded.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
-- Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
+- Provides a local diagnostic event log for app lifecycle, game navigation, GeckoView, addon-bridge and updater events, with a fixed-height live viewer, severity summary and explicit sharing. Debug builds also include read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 
 The game still runs as a website. An internet connection and a Lasthavens account are required for the game. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
 
@@ -59,6 +59,10 @@ The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents w
 
 The [addon mask buffer sharing](docs/MASK_SHARING.md) notes document how the compact block-index mask is shared with pthread workers and its measured versus theoretical sizes.
 
-See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only diagnostics fields, lifecycle semantics, privacy boundaries and known limitations.
+See [diagnostic logs](docs/DIAGNOSTIC_LOGS.md) for app-log coverage, live refresh, retention and privacy behavior.
+
+See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only worker snapshot fields, lifecycle semantics, privacy boundaries and known limitations.
 
 See [GeckoView navigation recovery](docs/GECKOVIEW_NAVIGATION_RECOVERY.md) for navigation timeout, content-process recovery, correlation and privacy behavior.
+
+See [localization and RTL guidance](docs/LOCALIZATION.md) for translated resource coverage, fallback behavior and layout validation.
