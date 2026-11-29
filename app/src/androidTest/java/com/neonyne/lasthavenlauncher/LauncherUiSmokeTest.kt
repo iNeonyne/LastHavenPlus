@@ -1,8 +1,11 @@
 package com.neonyne.lasthavenlauncher
 
+import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -99,16 +102,19 @@ class LauncherUiSmokeTest {
   fun settingsNavigationShowsSeparateGameNetworkAndApplicationDestinations() {
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
-        SettingsScreen(
-          usageMeter = remember { AppUsageMeter(compose.activity) },
-          isCheckingUpdate = false,
-          gameUrl = DEFAULT_GAME_URL,
-          onGameUrlChange = {},
-          onBack = {},
-          onOpenDiagnostics = {},
-          onOpenUpdates = {},
-          onCheckUpdates = {},
-        )
+        val activityContext = compose.activity
+        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
       }
     }
 
