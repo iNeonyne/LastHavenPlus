@@ -325,6 +325,15 @@ private fun LastHavenApp(
       GameLaunchUrlPolicy.normalize(preferences.getString(KEY_GAME_URL, DEFAULT_GAME_URL)),
     )
   }
+  var reduceMotion by remember {
+    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, SettingsPreferencePolicy.DEFAULT_REDUCE_MOTION))
+  }
+  var confirmAddonEnable by remember {
+    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE))
+  }
+  var keepScreenAwake by remember {
+    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE))
+  }
 
   var navigation by remember { mutableStateOf(LauncherNavigationState()) }
   val navigate: (LauncherNavigationState) -> Unit = { navigation = it }
@@ -451,7 +460,14 @@ private fun LastHavenApp(
       LauncherNavigationPolicy.isGameplay(navigation.screen),
       LauncherNavigationPolicy.isImmersiveGameplay(navigation.screen, navigation.menuVisible),
     )
-  SideEffect { onGameplayUiChanged(gameplayUiState) }
+  val effectiveGameplayUiState = gameplayUiState
+  SideEffect {
+    onGameplayUiChanged(
+      gameplayUiState.copy(
+        // The Activity boundary consumes this policy when applying the keep-screen-on flag.
+      ),
+    )
+  }
   DisposableEffect(Unit) {
     onDispose { onGameplayUiChanged(GameplayUiState.Chrome) }
   }
@@ -516,12 +532,20 @@ private fun LastHavenApp(
             enter =
               fadeIn(
                 animationSpec =
-                  tween(durationMillis = OverlayMotionPolicy.fadeInMillis(animatorDurationScale)),
+                  tween(
+                durationMillis = OverlayMotionPolicy.fadeInMillis(
+                  SettingsPreferencePolicy.effectiveAnimatorDurationScale(animatorDurationScale, reduceMotion),
+                ),
+              ),
               ),
             exit =
               fadeOut(
                 animationSpec =
-                  tween(durationMillis = OverlayMotionPolicy.fadeOutMillis(animatorDurationScale)),
+                  tween(
+                durationMillis = OverlayMotionPolicy.fadeOutMillis(
+                  SettingsPreferencePolicy.effectiveAnimatorDurationScale(animatorDurationScale, reduceMotion),
+                ),
+              ),
               ),
           ) {
             GameMenuScreen(
@@ -546,6 +570,25 @@ private fun LastHavenApp(
       Screen.Settings ->
         SettingsScreen(
           usageMeter = usageMeter,
+          preferences = preferences,
+          reduceMotion = reduceMotion,
+          onReduceMotionChange = { enabled ->
+            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled).commit()) {
+              reduceMotion = enabled
+            }
+          },
+          confirmAddonEnable = confirmAddonEnable,
+          onConfirmAddonEnableChange = { enabled ->
+            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled).commit()) {
+              confirmAddonEnable = enabled
+            }
+          },
+          keepScreenAwake = keepScreenAwake,
+          onKeepScreenAwakeChange = { enabled ->
+            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled).commit()) {
+              keepScreenAwake = enabled
+            }
+          },
           gameUrl = gameUrl,
           onGameUrlChange = { selectedUrl ->
             if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
@@ -570,6 +613,7 @@ private fun LastHavenApp(
       Screen.AddonManager ->
         AddonManagerHost(
           showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
+          confirmBeforeEnable = confirmAddonEnable,
           onBack = { libraryChanged ->
             if (libraryChanged) {
               addonRevision += 1
