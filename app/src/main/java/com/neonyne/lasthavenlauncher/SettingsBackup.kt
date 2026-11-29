@@ -1,6 +1,8 @@
 package com.neonyne.lasthavenlauncher
 
 import android.content.SharedPreferences
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.StringReader
 import java.io.StringWriter
 import java.util.Properties
@@ -16,6 +18,7 @@ internal object SettingsBackupPolicy {
   const val FORMAT_ID = "lasthaven-launcher-settings"
   const val VERSION = 1
   const val EXPORT_FILE_NAME = "lasthaven-launcher-settings.properties"
+  const val MAX_BACKUP_BYTES = 64 * 1024
 
   internal enum class SettingType {
     STRING,
@@ -42,9 +45,16 @@ internal object SettingsBackupPolicy {
   fun exportEntries(preferences: SharedPreferences): Map<String, String> =
     schema.mapValues { (key, type) ->
       when (type) {
-        SettingType.STRING -> preferences.getString(key, defaultFor(key)).orEmpty()
-        SettingType.BOOLEAN ->
-          preferences.getBoolean(key, defaultFor(key).toBoolean()).toString()
+        SettingType.STRING -> {
+          val stored =
+            runCatching { preferences.getString(key, defaultFor(key)) }.getOrNull()
+              ?: defaultFor(key)
+          normalizeString(key, stored)
+        }
+        SettingType.BOOLEAN -> {
+          val default = defaultFor(key).toBoolean()
+          runCatching { preferences.getBoolean(key, default) }.getOrDefault(default).toString()
+        }
       }
     }
 
@@ -71,12 +81,30 @@ internal object SettingsBackupPolicy {
     data class Invalid(val reason: String) : ImportResult
   }
 
+  /** Reads a backup without allowing an unbounded document to be allocated in memory. */
+  fun readBounded(input: InputStream): String? {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(4 * 1024)
+    var total = 0
+    while (true) {
+      val count = input.read(buffer)
+      if (count < 0) break
+      total += count
+      if (total > MAX_BACKUP_BYTES) return null
+      output.write(buffer, 0, count)
+    }
+    return String(output.toByteArray(), Charsets.UTF_8)
+  }
+
   /**
    * Parses and validates a complete backup document. Malformed content, a missing or foreign
    * format id, missing or unsupported (including newer) schema versions, unknown fields and
    * out-of-schema values are all rejected without partial results.
    */
   fun decode(text: String): ImportResult {
+    if (text.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) {
+      return ImportResult.Invalid("backup is too large")
+    }
     val properties = Properties()
     try {
       properties.load(StringReader(text))
@@ -96,7 +124,8 @@ internal object SettingsBackupPolicy {
     for (key in properties.stringPropertyNames()) {
       if (key == KEY_FORMAT || key == KEY_VERSION) continue
       val type = schema[key] ?: return ImportResult.Invalid("unsupported field: $key")
-      val value = properties.getProperty(key) ?: return ImportResult.Invalid("missing value: $key")
+      val value =
+        properties.getProperty(key) ?: return ImportResult.Invalid("missing value: $key")
       when (type) {
         SettingType.BOOLEAN ->
           if (value != "true" && value != "false") {
@@ -131,6 +160,8 @@ internal object SettingsBackupPolicy {
     when (key) {
       SettingsPreferencePolicy.KEY_THEME -> SettingsPreferencePolicy.normalizeThemeId(value)
       SettingsPreferencePolicy.KEY_ACCENT -> SettingsPreferencePolicy.normalizeAccentId(value)
+      SettingsPreferencePolicy.KEY_GAME_URL ->
+        if (value == DEFAULT_GAME_URL || value == ALTERNATE_GAME_URL) value else DEFAULT_GAME_URL
       else -> value
     }
 
