@@ -716,75 +716,75 @@ private fun SettingsNavigationFrame(
             val query = searchQuery.trim().lowercase()
             val results =
               listOf(
-                    SettingsSearchEntry(
-                  SettingsDestination.APPEARANCE,
-                  stringResource(R.string.settings_theme_section),
-                  "theme appearance look",
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_theme_section),
+                    "theme appearance look",
                   ),
                   SettingsSearchEntry(
-                  SettingsDestination.APPEARANCE,
-                  stringResource(R.string.settings_accent_section),
-                  "accent custom colour color",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.APPEARANCE,
-                  stringResource(R.string.settings_reduce_motion),
-                  "motion animation transition",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.APPEARANCE,
-                  stringResource(R.string.settings_haptics),
-                  "haptic vibration feedback",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.PERFORMANCE,
-                  stringResource(R.string.settings_performance_memory),
-                  "memory heap runtime performance",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.ADDON_PREFERENCES,
-                  stringResource(R.string.settings_addon_confirm_enable),
-                  "addon enable confirm security",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.ADDON_PREFERENCES,
-                  stringResource(R.string.settings_manage_addons),
-                  "addon manager import export remove",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.STORAGE_DATA,
-                  stringResource(R.string.settings_cache_size),
-                  "cache temporary storage clear",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.STORAGE_DATA,
-                  stringResource(R.string.settings_addon_storage_size),
-                  "addon library files size",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.STORAGE_DATA,
-                  stringResource(R.string.settings_network_section),
-                  "network traffic data usage upload download",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.GAMING_MODE,
-                  stringResource(R.string.settings_keep_screen_awake),
-                  "screen awake sleep gaming",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.ADVANCED,
-                  stringResource(R.string.settings_game_server_section),
-                  "server url endpoint default alternate",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.ADVANCED,
-                  stringResource(R.string.settings_check_updates),
-                  "update version",
-                ),
-                SettingsSearchEntry(
-                  SettingsDestination.ADVANCED,
-                  stringResource(R.string.settings_open_diagnostics),
-                  "diagnostics logs troubleshooting",
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_accent_section),
+                    "accent custom colour color",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_reduce_motion),
+                    "motion animation transition",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_haptics),
+                    "haptic vibration feedback",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.PERFORMANCE,
+                    stringResource(R.string.settings_performance_memory),
+                    "memory heap runtime performance",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADDON_PREFERENCES,
+                    stringResource(R.string.settings_addon_confirm_enable),
+                    "addon enable confirm security",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADDON_PREFERENCES,
+                    stringResource(R.string.settings_manage_addons),
+                    "addon manager import export remove",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_cache_size),
+                    "cache temporary storage clear",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_addon_storage_size),
+                    "addon library files size",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_network_section),
+                    "network traffic data usage upload download",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.GAMING_MODE,
+                    stringResource(R.string.settings_keep_screen_awake),
+                    "screen awake sleep gaming",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_game_server_section),
+                    "server url endpoint default alternate",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_check_updates),
+                    "update version",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_open_diagnostics),
+                    "diagnostics logs troubleshooting",
                   ),
                 )
                 .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
