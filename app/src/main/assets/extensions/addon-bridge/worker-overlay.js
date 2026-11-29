@@ -833,14 +833,14 @@
       "    entry.state.readyState = 4;\n" +
       "    var bytes = null;\n" +
       "    if (response.bytes instanceof ArrayBuffer) {\n" +
-      "      if (response.bytes.byteLength > MAX_WORKER_FILE_BYTES ||\n" +
-      "          (typeof response.byteLength === 'number' && response.byteLength !== response.bytes.byteLength)) {\n" +
+      "      if (typeof response.byteLength !== 'number' || response.byteLength !== response.bytes.byteLength ||\n" +
+      "          response.bytes.byteLength > MAX_WORKER_FILE_BYTES) {\n" +
       "        entry.state.status = 404;\n" +
       "        entry.state.statusText = 'Not Found';\n" +
       "      } else {\n" +
       "        bytes = new Uint8Array(response.bytes);\n" +
       "      }\n" +
-      "    } else if (response.bytes !== null && response.bytes !== undefined) {\n" +
+      "    } else if (response.bytes !== null || response.byteLength !== 0) {\n" +
       "      entry.state.status = 404;\n" +
       "      entry.state.statusText = 'Not Found';\n" +
       "    }\n" +
