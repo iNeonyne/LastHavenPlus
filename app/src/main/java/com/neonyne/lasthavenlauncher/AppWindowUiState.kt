@@ -27,6 +27,9 @@ data class AppWindowUiState(
  * without touching a Window so the policy stays unit-testable.
  */
 object AppWindowPolicy {
+  /** Initial window policy applied synchronously before Compose content is installed. */
+  fun initialState(): AppWindowUiState = AppWindowUiState.Launcher
+
   /** Bar color applied to transient system-bar reveals so they match the app theme. */
   val systemBarColorArgb: Int = 0xFF080D18.toInt()
 
