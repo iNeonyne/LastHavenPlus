@@ -19,7 +19,7 @@ object Diagnostics {
   private const val MAX_READ_BYTES = MAX_READ_CHARS * 3 + 4
   private const val LOG_FILE = "lasthavenplus.log"
 
-  private val urlUserInfoPattern = Regex("""(?i)(\b[a-z][a-z0-9+.-]*://)[^\s/?#@<>"\\]+@""")
+  private val urlPattern = Regex("""(?i)\b[a-z][a-z0-9+.-]*://[^\s<>"']+""")
   private val secretHeaderPattern =
     Regex("""(?im)(\b(?:authorization|cookie|set-cookie)\s*:\s*)[^\r\n]+""")
   private val bearerPattern = Regex("""(?i)(\bbearer[ \t]+)[a-z0-9._~+/-]+=*""")
@@ -56,8 +56,58 @@ object Diagnostics {
 
   @Synchronized
   fun clear(context: Context) {
+    removeExports(context)
     clearEntries(File(context.applicationContext.filesDir, "diagnostics"))
   }
+
+  private fun removeExports(context: Context) {
+    File(context.cacheDir, "diagnostic-exports").listFiles()?.forEach {
+      Files.deleteIfExists(it.toPath())
+    }
+  }
+
+  @Synchronized
+  internal fun shareIntent(context: Context): android.content.Intent {
+    val directory = File(context.filesDir, "diagnostics")
+    val text = exportEntries(directory)
+    removeExports(context)
+    return android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(
+        android.content.Intent.EXTRA_SUBJECT,
+        context.getString(R.string.diagnostics_share_subject),
+      )
+      if (text.length <= MAX_READ_CHARS) {
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+      } else {
+        val exports = File(context.cacheDir, "diagnostic-exports")
+        Files.createDirectories(exports.toPath())
+        val file = File.createTempFile("startup-", ".txt", exports)
+        file.writeText(text)
+        val uri =
+          androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.updates",
+            file,
+          )
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+    }
+  }
+
+  @Synchronized
+  internal fun exportEntries(directory: File): String =
+    listOf("$LOG_FILE.1", LOG_FILE)
+      .joinToString("") { name ->
+        val file = File(directory, name)
+        if (file.exists())
+          file.bufferedReader().useLines { lines ->
+            lines.joinToString("") { sanitize(it) + "\n" }
+          }
+        else ""
+      }
+      .ifBlank { "No diagnostic entries yet." }
 
   @Synchronized
   internal fun writeEntry(directory: File, level: String, tag: String, message: String) {
@@ -77,7 +127,9 @@ object Diagnostics {
   internal fun readEntries(directory: File): String {
     val previous = readTail(File(directory, "$LOG_FILE.1"))
     val current = readTail(File(directory, LOG_FILE))
-    return (previous + current).takeLast(MAX_READ_CHARS).ifBlank { "No diagnostic entries yet." }
+    return sanitize(previous + current).takeLast(MAX_READ_CHARS).ifBlank {
+      "No diagnostic entries yet."
+    }
   }
 
   private fun readTail(file: File): String {
@@ -111,7 +163,7 @@ object Diagnostics {
 
   internal fun sanitize(value: String): String =
     value
-      .replace(urlUserInfoPattern) { match -> "${match.groupValues[1]}[REDACTED]@" }
+      .replace(urlPattern, "[URL]")
       .replace(secretHeaderPattern) { match -> "${match.groupValues[1]}[REDACTED]" }
       .replace(bearerPattern) { match -> "${match.groupValues[1]}[REDACTED]" }
       .replace(secretPattern) { match -> "${match.groupValues[1]}[REDACTED]" }
