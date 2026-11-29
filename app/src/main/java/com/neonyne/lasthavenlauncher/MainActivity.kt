@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -45,6 +46,7 @@ internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
 internal const val ALTERNATE_GAME_URL = "https://alt.lasthavens.com/play"
 private const val PREFERENCES_NAME = UpdateFileCleanup.PREFERENCES_NAME
 private const val KEY_GAME_URL = "game_url"
+private const val KEY_SETTINGS_CATEGORY = "settings_selected_category"
 private const val KEY_PENDING_UPDATE_URI = UpdateFileCleanup.KEY_PENDING_UPDATE_URI
 private const val KEY_INSTALLER_HANDOFF_APK_NAME = UpdateFileCleanup.KEY_INSTALLER_HANDOFF_APK_NAME
 private const val KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME =
@@ -349,6 +351,21 @@ private fun LastHavenApp(
       ),
     )
   }
+  var themeId by remember {
+    mutableStateOf(
+      preferences.getString(SettingsPreferencePolicy.KEY_THEME, LauncherThemes.DEFAULT_THEME)
+        ?: LauncherThemes.DEFAULT_THEME,
+    )
+  }
+  var accentId by remember {
+    mutableStateOf(
+      preferences.getString(SettingsPreferencePolicy.KEY_ACCENT, LauncherThemes.DEFAULT_ACCENT)
+        ?: LauncherThemes.DEFAULT_ACCENT,
+    )
+  }
+  var selectedSettingsCategory by remember {
+    mutableStateOf(preferences.getString(KEY_SETTINGS_CATEGORY, "appearance") ?: "appearance")
+  }
 
   var navigation by remember { mutableStateOf(LauncherNavigationState()) }
   val navigate: (LauncherNavigationState) -> Unit = { navigation = it }
@@ -489,12 +506,14 @@ private fun LastHavenApp(
     navigate(LauncherNavigationPolicy.onBack(navigation))
   }
 
-  MaterialTheme(
-    colorScheme = DesignTokens.colorScheme(),
-    shapes = DesignTokens.shapes,
-    typography = DesignTokens.typography(),
-  ) {
-    when (navigation.screen) {
+  val launcherPalette = LauncherThemes.palette(themeId, accentId)
+  CompositionLocalProvider(LocalLauncherPalette provides launcherPalette) {
+    MaterialTheme(
+      colorScheme = launcherPalette.colorScheme(),
+      shapes = DesignTokens.shapes,
+      typography = DesignTokens.typography(),
+    ) {
+      when (navigation.screen) {
       Screen.Home ->
         HomeScreen(
           updateVersion = availableUpdate?.version,
@@ -570,9 +589,6 @@ private fun LastHavenApp(
                 navigate(LauncherNavigationPolicy.afterReload(navigation))
               },
               onSettings = { openSettings(Screen.Game) },
-              onAddonManager = {
-                navigate(LauncherNavigationPolicy.openAddonManager(navigation))
-              },
               addonReloadRequired = addonReloadRequired,
               showAddonRuntimeNotice = gameUiState.showAddonRuntimeNotice,
               onReturnToGame = {
@@ -586,6 +602,27 @@ private fun LastHavenApp(
       Screen.Settings ->
         SettingsScreen(
           usageMeter = usageMeter,
+          themeId = themeId,
+          accentId = accentId,
+          onThemeChange = { selected ->
+            if (preferences.edit().putString(SettingsPreferencePolicy.KEY_THEME, selected).commit()) {
+              themeId = selected
+            }
+          },
+          onAccentChange = { selected ->
+            if (preferences.edit().putString(SettingsPreferencePolicy.KEY_ACCENT, selected).commit()) {
+              accentId = selected
+            }
+          },
+          selectedCategory = selectedSettingsCategory,
+          onSelectedCategoryChange = { selected ->
+            if (preferences.edit().putString(KEY_SETTINGS_CATEGORY, selected).commit()) {
+              selectedSettingsCategory = selected
+            }
+          },
+          onOpenAddonManager = {
+            navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
+          },
           reduceMotion = reduceMotion,
           onReduceMotionChange = { enabled ->
             val saved =
@@ -647,7 +684,7 @@ private fun LastHavenApp(
               addonReloadRequired = true
               addonBridgeController.refreshSnapshot()
             }
-            navigate(LauncherNavigationPolicy.returnToGame(navigation))
+            navigate(LauncherNavigationPolicy.popAddonManager(navigation))
           },
         )
 
@@ -701,6 +738,7 @@ private fun LastHavenApp(
             }
           },
         )
+      }
     }
   }
 }
