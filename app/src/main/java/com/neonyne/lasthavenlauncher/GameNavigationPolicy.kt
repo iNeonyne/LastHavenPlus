@@ -12,6 +12,13 @@ internal object GameNavigationPolicy {
   private const val GAME_DOMAIN = "lasthavens.com"
   private const val MAX_URL_CHARS = 4096
 
+  /**
+   * A requested navigation may redirect between official game/auth subdomains or change its path.
+   * Treat those first-party redirects as the same app-owned navigation attempt.
+   */
+  fun matchesRequestedNavigation(requestedUrl: String, actualUrl: String): Boolean =
+    allows(requestedUrl) && allows(actualUrl)
+
   fun allows(url: String): Boolean {
     if (url.isBlank() || url.length > MAX_URL_CHARS) return false
     val uri = runCatching { URI(url) }.getOrNull() ?: return false

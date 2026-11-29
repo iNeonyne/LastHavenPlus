@@ -431,7 +431,7 @@ private fun LastHavenApp(
   // The bridge reuses the process-scoped runtime and never creates a second GeckoSession.
   DisposableEffect(addonBridgeController, addonBridgeExecutor) {
     onDispose {
-      gameSessionController.cancelReload()
+      gameSessionController.dispose()
       addonBridgeController.teardown()
       addonBridgeExecutor.shutdown()
     }
@@ -470,6 +470,8 @@ private fun LastHavenApp(
       if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false
     }
   }
+
+  gameSessionController.setProcessRecoveryAction(reloadGame)
 
   val loadGameUrl: (String) -> Unit = { selectedUrl ->
     gameSessionController.cancelReload()

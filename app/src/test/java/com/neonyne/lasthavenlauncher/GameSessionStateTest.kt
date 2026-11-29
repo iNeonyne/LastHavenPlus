@@ -55,6 +55,20 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `starting after process termination creates a fresh session`() {
+    val crashed =
+      state(hasSession = true, sessionOpen = false, hasLoadedGame = true)
+        .copy(
+          sessionCrashed = true,
+        )
+
+    assertEquals(
+      GameSessionStartDecision.CreateNewSession,
+      GameSessionActions.decideStart(crashed),
+    )
+  }
+
+  @Test
   fun `reload navigates in the open session from idle loading and failed states`() {
     val idle = state(hasSession = true, sessionOpen = true, hasCompletedLoad = true)
     val firstLoad = idle.copy(isLoading = true, hasCompletedLoad = false)
@@ -83,37 +97,67 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `reload must start the selected URL before successful completion`() {
-    val attempt = GameReloadAttempt(ALTERNATE_GAME_URL)
-    attempt.onPageStart(2, ALTERNATE_GAME_URL) // A previous load during bridge preparation.
-    assertTrue(attempt.requestNavigation(2))
+  fun `navigation accepts approved first-party redirects only in current session generation`() {
+    val attempt = GameNavigationAttempt(ALTERNATE_GAME_URL, sessionGeneration = 2)
+    assertFalse(attempt.onPageStart(2, "https://example.com/"))
+    assertFalse(attempt.onPageStart(1, ALTERNATE_GAME_URL))
     assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, ALTERNATE_GAME_URL)
+    assertTrue(attempt.onPageStart(2, DEFAULT_GAME_URL))
     assertEquals(true, attempt.onPageStop(2, success = true))
+    assertEquals(GameNavigationStatus.Loaded, attempt.status)
   }
 
   @Test
-  fun `duplicate preparation completion cannot submit a second reload`() {
-    val attempt = GameReloadAttempt(DEFAULT_GAME_URL)
-    assertTrue(attempt.requestNavigation(2))
-    assertFalse(attempt.requestNavigation(2))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertEquals(false, attempt.onPageStop(2, success = false))
-    assertNull(attempt.onPageStop(2, success = true))
+  fun `duplicate reload preparation completion cannot submit a second navigation`() {
+    val bridgeAttempt = GameReloadAttempt(DEFAULT_GAME_URL)
+    assertTrue(bridgeAttempt.requestNavigation(2))
+    assertFalse(bridgeAttempt.requestNavigation(2))
+    val navigation = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 2)
+    assertTrue(navigation.onPageStart(2, DEFAULT_GAME_URL))
+    assertEquals(false, navigation.onPageStop(2, success = false))
+    assertEquals(GameNavigationStatus.Failed, navigation.status)
+    assertNull(navigation.onPageStop(2, success = true))
   }
 
   @Test
-  fun `replaced session callbacks cannot start finish or fail the current reload`() {
-    val attempt = GameReloadAttempt(DEFAULT_GAME_URL)
-    assertTrue(attempt.requestNavigation(2))
-    attempt.onPageStart(1, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(1, success = false))
+  fun `callbacks from a replaced session cannot complete the navigation`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 2)
+    assertFalse(attempt.onPageStart(1, DEFAULT_GAME_URL))
     assertNull(attempt.onPageStop(1, success = true))
+    assertTrue(attempt.onPageStart(2, DEFAULT_GAME_URL))
+    assertNull(attempt.onPageStop(1, success = false))
     assertEquals(true, attempt.onPageStop(2, success = true))
+  }
+
+  @Test
+  fun `navigation timeout is terminal and ignores late progress callbacks`() {
+    var now = 100L
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    now += 30_000L
+    assertTrue(attempt.timeout())
+    assertEquals(GameNavigationStatus.TimedOut, attempt.status)
+    assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertNull(attempt.onPageStop(4, success = true))
+    assertFalse(attempt.timeout())
+
+    val retry = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertTrue(retry.id != attempt.id)
+    assertTrue(retry.onPageStart(4, DEFAULT_GAME_URL))
+    assertEquals(true, retry.onPageStop(4, success = true))
+    assertEquals(GameNavigationStatus.Loaded, retry.status)
+  }
+
+  @Test
+  fun `cancelled navigation ignores late callbacks and a replacement gets a new identity`() {
+    val cancelled = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 5)
+    assertTrue(cancelled.onPageStart(5, DEFAULT_GAME_URL))
+    assertTrue(cancelled.cancel())
+    assertFalse(cancelled.onPageStart(5, DEFAULT_GAME_URL))
+    val replacement = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 5)
+    assertTrue(replacement.id != cancelled.id)
+    assertTrue(replacement.onPageStart(5, DEFAULT_GAME_URL))
+    assertEquals(true, replacement.onPageStop(5, success = true))
   }
 
   @Test
@@ -223,6 +267,18 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `process termination replaces loading and loaded presentations`() {
+    val loading = state(hasSession = true, sessionOpen = true, isLoading = true)
+    val loaded = state(hasSession = true, sessionOpen = true, hasCompletedLoad = true)
+    for (before in listOf(loading, loaded)) {
+      val crashed = GameSessionActions.onProcessFailure(before)
+      assertTrue(crashed.sessionCrashed)
+      assertFalse(crashed.isLoading)
+      assertEquals(GameLoadPresentation.RendererFailure, crashed.presentation)
+    }
+  }
+
+  @Test
   fun `onLoadRequested records the first game load`() {
     assertTrue(GameSessionActions.onLoadRequested(state()).hasLoadedGame)
   }
@@ -252,6 +308,15 @@ class GameSessionStateTest {
     assertFalse(next.sessionCrashed)
     assertFalse(next.hasLoadedGame)
     assertFalse(next.hasCompletedLoad)
+  }
+
+  @Test
+  fun `automatic process recovery uses bounded increasing backoff`() {
+    assertEquals(1_000L, GameProcessRecoveryPolicy.delayMillis(1))
+    assertEquals(2_500L, GameProcessRecoveryPolicy.delayMillis(2))
+    assertNull(GameProcessRecoveryPolicy.delayMillis(3))
+    assertNull(GameProcessRecoveryPolicy.delayMillis(0))
+    assertEquals(2, GameProcessRecoveryPolicy.MAX_AUTOMATIC_ATTEMPTS)
   }
 
   @Test
