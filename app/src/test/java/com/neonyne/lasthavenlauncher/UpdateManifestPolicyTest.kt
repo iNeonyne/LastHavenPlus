@@ -92,7 +92,10 @@ class UpdateManifestPolicyTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun rejectsInvalidApkAssetVersion() {
-    UpdateManifestPolicy.validatedApkAssetName("LastHavenPlus-2.5.1-stable-arm64-v8a.apk", "../latest")
+    UpdateManifestPolicy.validatedApkAssetName(
+      "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+      "../latest",
+    )
   }
 
   @Test
