@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -935,7 +934,6 @@ internal fun UpdateScreen(
               )
             }
           } else if (progress.stage == UpdateStage.FAILED) {
-            val retryHapticView = LocalView.current
             Text(
               progress.failureMessage
                 ?: message
@@ -944,7 +942,6 @@ internal fun UpdateScreen(
             )
             OutlinedButton(
               onClick = {
-                restrainedActionFeedback(retryHapticView)
                 onDownload(downloadingDelta)
               },
               modifier = Modifier.fillMaxWidth(),
@@ -962,11 +959,8 @@ internal fun UpdateScreen(
               }
             }
           } else {
-            val hapticView = LocalView.current
             Button(
               onClick = {
-                // Haptic confirmation for explicit download actions only.
-                restrainedActionFeedback(hapticView)
                 onDownload(update.patch != null)
               },
               modifier = Modifier.fillMaxWidth(),
@@ -979,7 +973,6 @@ internal fun UpdateScreen(
             if (update.patch != null) {
               OutlinedButton(
                 onClick = {
-                  restrainedActionFeedback(hapticView)
                   onDownload(false)
                 },
                 modifier = Modifier.fillMaxWidth(),
