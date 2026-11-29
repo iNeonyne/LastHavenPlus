@@ -2,28 +2,36 @@ package com.neonyne.lasthavenlauncher
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,7 +131,7 @@ class LauncherUiSmokeTest {
   }
 
   @Test
-  fun settingsNavigationShowsSixCategoriesAndKeepsExistingAdvancedActions() {
+  fun settingsNavigationGroupsSingleOptionPagesUnderAdvancedAndPinsControls() {
     var backCalls = 0
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -144,26 +152,29 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Back").assertIsDisplayed()
     compose.onNodeWithText("Launcher theme").assertIsDisplayed()
     val contentX =
       compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
     val navigationX =
       compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
     assertTrue("Settings navigation rail must be on the right", navigationX > contentX)
-    compose.onNodeWithText("Performance").performClick()
-    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+
     compose.onNodeWithText("Addon preferences").performClick()
     compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
     compose.onNodeWithText("Storage & data").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
-    compose.onNodeWithText("Gaming mode").performClick()
-    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
     compose.onNodeWithText("Advanced settings").performClick()
-    compose.onNodeWithText("Game server").assertIsDisplayed()
-    compose.onNodeWithText("Check for updates").assertIsDisplayed()
-    compose.onNodeWithText("App diagnostics").performScrollTo()
-    compose.onNodeWithText("App diagnostics").assertIsDisplayed()
-    compose.onNodeWithText("Back").performScrollTo().performClick()
+    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
+    compose.onNodeWithText("Game server").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Check for updates").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("App diagnostics").performScrollTo().assertIsDisplayed()
+
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Back").assertIsDisplayed()
+    compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
   }
 
@@ -242,7 +253,7 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
-    compose.onNodeWithText("Default — lasthavens.com").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performScrollTo().performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)
@@ -482,6 +493,133 @@ class LauncherUiSmokeTest {
     val callbacksWhenHidden = callbacks.size
     Thread.sleep(180)
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
+  }
+
+  @Test
+  fun settingsNavigationRailMirrorsToTheStartInRtlLayout() {
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SettingsScreen(
+              usageMeter = remember { AppUsageMeter(activityContext) },
+              isCheckingUpdate = false,
+              gameUrl = DEFAULT_GAME_URL,
+              onGameUrlChange = {},
+              onBack = {},
+              onOpenDiagnostics = {},
+              onOpenUpdates = {},
+              onCheckUpdates = {},
+            )
+          }
+        }
+      }
+    }
+
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    val contentX =
+      compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
+    val navigationX =
+      compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
+    assertTrue("RTL settings navigation rail must mirror to the right", navigationX > contentX)
+  }
+
+  @Test
+  fun settingsNavigationKeepsCoreControlsVisibleAtLargeFontScale() {
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+        LocalDensity provides
+          Density(
+            density = compose.activity.resources.displayMetrics.density,
+            fontScale = 1.5f,
+          ),
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Reduce motion").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun translatedAddonRemovalDialogRemainsReadableAtLargeFontScale() {
+    val configuration =
+      Configuration(compose.activity.resources.configuration).apply {
+        setLocale(Locale("es"))
+      }
+    val localizedContext = compose.activity.createConfigurationContext(configuration)
+    compose.setContent {
+      CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides configuration,
+        LocalResources provides localizedContext.resources,
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+        LocalDensity provides
+          Density(
+            density = compose.activity.resources.displayMetrics.density,
+            fontScale = 1.5f,
+          ),
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          AddonManagerScreen(
+            snapshot =
+              AddonLibrarySnapshot(
+                revision = "test",
+                addons =
+                  listOf(
+                    addon(title = "Example Addon", folder = "ExampleAddon", enabled = true),
+                  ),
+              ),
+            busy = false,
+            message = null,
+            onImport = {},
+            onToggle = { _, _ -> },
+            onExport = {},
+            onRemove = {},
+            onBack = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithContentDescription("Más acciones de Example Addon").performClick()
+    // The popup and confirmation dialog both use the Spanish resources supplied to Compose.
+    compose.onNodeWithText("Eliminar").performClick()
+    compose
+      .onNodeWithText(
+        "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer.",
+      )
+      .assertIsDisplayed()
   }
 
   private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
