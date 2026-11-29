@@ -38,13 +38,24 @@ class AddonManagerIntegrationTest {
     val controller = source("GameSessionController.kt")
     val pageStop =
       controller.substringAfter("override fun onPageStop").substringBefore("override fun onCrash")
-    assertTrue(pageStop.contains("attempt.onPageStop(callbackGeneration, success) ?: return"))
+    assertTrue(pageStop.contains("attempt.onPageStop(callbackGeneration, success)"))
+    assertTrue(pageStop.contains("attempt.onUnmatchedPageStop(success)"))
+    val completion =
+      controller
+        .substringAfter("private fun completeNavigation")
+        .substringBefore("private fun failReload")
     assertTrue(
-      pageStop
-        .substringAfter("if (reloadSucceeded)")
+      completion
+        .substringAfter("if (succeeded)")
         .substringBefore("else")
         .contains("completed?.invoke()"),
     )
+    val cancellation =
+      controller
+        .substringAfter("internal fun cancelNavigation")
+        .substringBefore("internal fun setProcessRecoveryAction")
+    assertTrue(cancellation.contains("cancelReload()"))
+    assertTrue(cancellation.contains("session?.stop()"))
   }
 
   @Test

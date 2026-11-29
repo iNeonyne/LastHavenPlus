@@ -36,3 +36,12 @@ Spec: [2026-11-29-settings-redesign-design.md](../specs/2026-11-29-settings-rede
 - Open a separate PR targeting beta with the issue/PR relationship, changed files, exact head SHA, test results and limitations.
 - Close PR #320 as superseded only after the replacement PR is open and its useful changes are preserved.
 - Do not merge; Chaty owns final review and integration after exact-head CI passes.
+
+
+## Follow-up pass — live diagnostics and settings polish
+- Group Performance and Gaming mode under Advanced; keep older saved category keys mapped to Advanced.
+- Pin Settings title, Search and Back so only destinations/search results scroll.
+- Add subtle theme-accent hatch texture, panel outlines and restrained card elevation.
+- Add an independently scrollable 240dp diagnostics log window with severity counts and three-second refresh while visible and foregrounded.
+- Record app version/Android API and Activity lifecycle transitions without logging page URLs, credentials or user content.
+- Update README and docs; extend category, log-summary and Compose UI tests.

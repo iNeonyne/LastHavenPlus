@@ -97,12 +97,10 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `navigation accepts approved first-party redirects only in current session generation`() {
+  fun `navigation accepts unrestricted destinations only in the current session generation`() {
     val attempt = GameNavigationAttempt(ALTERNATE_GAME_URL, sessionGeneration = 2)
-    assertFalse(attempt.onPageStart(2, "https://example.com/"))
-    assertFalse(attempt.onPageStart(1, ALTERNATE_GAME_URL))
-    assertNull(attempt.onPageStop(2, success = true))
-    assertTrue(attempt.onPageStart(2, DEFAULT_GAME_URL))
+    assertFalse(attempt.onPageStart(1, "https://example.com/"))
+    assertTrue(attempt.onPageStart(2, "https://example.com/"))
     assertEquals(true, attempt.onPageStop(2, success = true))
     assertEquals(GameNavigationStatus.Loaded, attempt.status)
   }
@@ -130,22 +128,44 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `navigation timeout is terminal and ignores late progress callbacks`() {
+  fun `navigation remains pending beyond thirty seconds until GeckoView reports a result`() {
     var now = 100L
     val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
     assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
-    now += 30_000L
-    assertTrue(attempt.timeout())
-    assertEquals(GameNavigationStatus.TimedOut, attempt.status)
+    now += 5 * 60_000L
+    assertEquals(GameNavigationStatus.Started, attempt.status)
+    assertEquals(5 * 60_000L, attempt.elapsedMs)
+    assertEquals(true, attempt.onPageStop(4, success = true))
+    assertEquals(GameNavigationStatus.Loaded, attempt.status)
+  }
+
+  @Test
+  fun `unmatched failed page stop fails a pending navigation immediately`() {
+    var now = 100L
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertEquals(false, attempt.onUnmatchedPageStop(success = false))
+    assertEquals(GameNavigationStatus.Failed, attempt.status)
+    now += 5 * 60_000L
     assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
     assertNull(attempt.onPageStop(4, success = true))
-    assertFalse(attempt.timeout())
+  }
 
-    val retry = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
-    assertTrue(retry.id != attempt.id)
-    assertTrue(retry.onPageStart(4, DEFAULT_GAME_URL))
-    assertEquals(true, retry.onPageStop(4, success = true))
-    assertEquals(GameNavigationStatus.Loaded, retry.status)
+  @Test
+  fun `unmatched successful page stop keeps the navigation pending`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4)
+    assertNull(attempt.onUnmatchedPageStop(success = true))
+    assertEquals(GameNavigationStatus.Pending, attempt.status)
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertEquals(true, attempt.onPageStop(4, success = true))
+  }
+
+  @Test
+  fun `unmatched page stop cannot resurrect a terminal attempt`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4)
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertTrue(attempt.cancel())
+    assertNull(attempt.onUnmatchedPageStop(success = false))
+    assertEquals(GameNavigationStatus.Cancelled, attempt.status)
   }
 
   @Test

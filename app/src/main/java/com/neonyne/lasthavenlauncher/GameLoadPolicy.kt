@@ -49,4 +49,15 @@ object GameLoadPolicy {
       pageLoadFailed -> GameLoadFailureKind.Navigation
       else -> GameLoadFailureKind.None
     }
+
+  /**
+   * Whether the game screen currently shows live gameplay worth keeping the screen awake for.
+   * Failure surfaces replace the game view, so keep-awake is dropped while they are shown.
+   */
+  fun keepsScreenAwake(presentation: GameLoadPresentation): Boolean =
+    when (presentation) {
+      GameLoadPresentation.RecoverableFailure,
+      GameLoadPresentation.RendererFailure -> false
+      else -> true
+    }
 }

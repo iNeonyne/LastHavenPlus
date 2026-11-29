@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,6 +21,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -47,7 +54,6 @@ import kotlinx.coroutines.withContext
 internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
 internal const val ALTERNATE_GAME_URL = "https://alt.lasthavens.com/play"
 private const val PREFERENCES_NAME = UpdateFileCleanup.PREFERENCES_NAME
-private const val KEY_GAME_URL = "game_url"
 private const val KEY_PENDING_UPDATE_URI = UpdateFileCleanup.KEY_PENDING_UPDATE_URI
 private const val KEY_INSTALLER_HANDOFF_APK_NAME = UpdateFileCleanup.KEY_INSTALLER_HANDOFF_APK_NAME
 private const val KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME =
@@ -64,60 +70,99 @@ enum class Screen {
 
 class MainActivity : ComponentActivity() {
   private var pendingUpdateUri: Uri? = null
-  private var appliedUiState: GameplayUiState? = null
+  private var appliedUiState: AppWindowUiState? = null
+  private var pendingExportSettingsUri by mutableStateOf<Uri?>(null)
+  private var pendingImportSettingsUri by mutableStateOf<Uri?>(null)
+  private var settingsBackupStatus by mutableStateOf<String?>(null)
+
+  private val exportSettingsLauncher =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+      pendingExportSettingsUri = uri
+    }
+
+  private val importSettingsLauncher =
+    registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      pendingImportSettingsUri = uri
+    }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
-    WindowCompat.setDecorFitsSystemWindows(window, true)
+    val versionName =
+      runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        ?: "unknown"
+    Diagnostics.info(
+      this,
+      "Environment",
+      "LastHavenPlus $versionName · Android API ${Build.VERSION.SDK_INT}",
+    )
+    // Establish the app-wide immersive invariant before the first Compose frame can be drawn.
+    applyAppWindowUi(AppWindowPolicy.initialState())
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+      AppWindowPolicy.onInsetsChanged(
+          appliedUiState,
+          insets.isVisible(WindowInsetsCompat.Type.systemBars()),
+          window.decorView.hasWindowFocus(),
+        )
+        ?.let(::applyAppWindowUi)
+      insets
+    }
     setContent {
       LastHavenApp(
         preferences = preferences,
         onExit = { finish() },
-        onGameplayUiChanged = ::applyGameplayUi,
+        onAppWindowUiChanged = ::applyAppWindowUi,
         onCheckUpdates = { callback -> AppUpdater.checkForUpdate(this, callback) },
         onDownloadUpdate = { update, preferDelta, onProgress, callback ->
           AppUpdater.downloadUpdate(this, update, preferDelta, callback, onProgress)
         },
         onInstallUpdate = ::installUpdate,
+        pendingExportSettingsUri = pendingExportSettingsUri,
+        pendingImportSettingsUri = pendingImportSettingsUri,
+        settingsBackupStatus = settingsBackupStatus,
+        onExportSettings = {
+          exportSettingsLauncher.launch(SettingsBackupPolicy.EXPORT_FILE_NAME)
+        },
+        onImportSettings = {
+          importSettingsLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+        },
+        onExportSettingsConsumed = { pendingExportSettingsUri = null },
+        onImportSettingsConsumed = { pendingImportSettingsUri = null },
+        onBackupStatus = { settingsBackupStatus = it },
+        onBackupStatusConsumed = { settingsBackupStatus = null },
       )
     }
   }
 
   /**
    * Single Activity/window boundary for app-window presentation (issue #148): every orientation,
-   * keep-awake and system-bar effect is derived from one immutable [GameplayUiState].
+   * keep-awake and system-bar effect is derived from one immutable [AppWindowUiState]. Immersive
+   * mode is an app-wide invariant, reapplied on resume, focus regain and insets changes.
    */
-  private fun applyGameplayUi(state: GameplayUiState) {
+  private fun applyAppWindowUi(state: AppWindowUiState) {
     appliedUiState = state
-    WindowCompat.setDecorFitsSystemWindows(window, GameplayUiPolicy.decorFitsSystemWindows(state))
-    requestedOrientation = GameplayUiPolicy.orientation(state)
-    if (GameplayUiPolicy.keepScreenOn(state)) {
+    WindowCompat.setDecorFitsSystemWindows(window, AppWindowPolicy.decorFitsSystemWindows(state))
+    requestedOrientation = AppWindowPolicy.orientation(state)
+    if (AppWindowPolicy.keepScreenOn(state)) {
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     } else {
       window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
-    if (GameplayUiPolicy.systemBarsVisible(state)) {
-      window.statusBarColor = GameplayUiPolicy.systemBarColorArgb
-      window.navigationBarColor = GameplayUiPolicy.systemBarColorArgb
-      WindowInsetsControllerCompat(window, window.decorView).apply {
-        isAppearanceLightStatusBars = GameplayUiPolicy.lightSystemBars(state)
-        isAppearanceLightNavigationBars = GameplayUiPolicy.lightSystemBars(state)
-        show(WindowInsetsCompat.Type.systemBars())
-      }
-    } else {
-      WindowInsetsControllerCompat(window, window.decorView).apply {
-        hide(WindowInsetsCompat.Type.systemBars())
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      }
+    window.statusBarColor = AppWindowPolicy.systemBarColorArgb
+    window.navigationBarColor = AppWindowPolicy.systemBarColorArgb
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+      isAppearanceLightStatusBars = AppWindowPolicy.lightSystemBars(state)
+      isAppearanceLightNavigationBars = AppWindowPolicy.lightSystemBars(state)
+      hide(WindowInsetsCompat.Type.systemBars())
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    GameplayUiPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyGameplayUi)
+    AppWindowPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyAppWindowUi)
   }
 
   private fun loadPendingUpdateUri(preferences: SharedPreferences): Uri? {
@@ -279,9 +324,15 @@ class MainActivity : ComponentActivity() {
     pendingUpdateUri = null
   }
 
+  override fun onStart() {
+    super.onStart()
+    Diagnostics.info(this, "Lifecycle", "Activity started")
+  }
+
   override fun onResume() {
     super.onResume()
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
+    AppWindowPolicy.onResume(appliedUiState)?.let(::applyAppWindowUi)
     if (pendingUpdateUri == null) {
       pendingUpdateUri = loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
@@ -295,19 +346,44 @@ class MainActivity : ComponentActivity() {
       uri?.let(::installUpdate)
     }
   }
+
+  override fun onPause() {
+    super.onPause()
+    Diagnostics.info(this, "Lifecycle", "Activity paused")
+  }
+
+  override fun onStop() {
+    super.onStop()
+    Diagnostics.info(this, "Lifecycle", "Activity stopped")
+  }
+
+  override fun onDestroy() {
+    Diagnostics.info(this, "Lifecycle", "Activity destroyed")
+    super.onDestroy()
+  }
 }
 
 @Composable
 private fun LastHavenApp(
   preferences: SharedPreferences,
   onExit: () -> Unit,
-  onGameplayUiChanged: (GameplayUiState) -> Unit,
+  onAppWindowUiChanged: (AppWindowUiState) -> Unit,
   onCheckUpdates: ((UpdateCheckResult) -> Unit) -> Unit,
   onDownloadUpdate:
     (AppUpdateInfo, Boolean, (UpdateProgressState) -> Unit, (Result<Uri>) -> Unit) -> Unit,
   onInstallUpdate: (Uri) -> Unit,
+  pendingExportSettingsUri: Uri?,
+  pendingImportSettingsUri: Uri?,
+  settingsBackupStatus: String?,
+  onExportSettings: () -> Unit,
+  onImportSettings: () -> Unit,
+  onExportSettingsConsumed: () -> Unit,
+  onImportSettingsConsumed: () -> Unit,
+  onBackupStatus: (String) -> Unit,
+  onBackupStatusConsumed: () -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = LocalResources.current
   val usageMeter = remember { AppUsageMeter(context) }
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
 
@@ -325,7 +401,9 @@ private fun LastHavenApp(
   }
   var gameUrl by remember {
     mutableStateOf(
-      GameLaunchUrlPolicy.normalize(preferences.getString(KEY_GAME_URL, DEFAULT_GAME_URL)),
+      GameLaunchUrlPolicy.normalize(
+        preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL),
+      ),
     )
   }
   var reduceMotion by remember {
@@ -405,7 +483,7 @@ private fun LastHavenApp(
     }
   }
   val openAndCheckConnection: () -> Unit = {
-    navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+    navigate(LauncherNavigationPolicy.openDiagnostics(navigation, navigation.screen))
     checkConnection()
   }
 
@@ -485,6 +563,114 @@ private fun LastHavenApp(
     }
   }
 
+  var pendingSettingsImport by remember {
+    mutableStateOf<SettingsBackupPolicy.ImportResult.Valid?>(null)
+  }
+
+  LaunchedEffect(pendingExportSettingsUri) {
+    val uri = pendingExportSettingsUri ?: return@LaunchedEffect
+    val content = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(preferences))
+    val saved =
+      withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+              stream.write(content.toByteArray(Charsets.UTF_8))
+            } != null
+          }
+          .getOrDefault(false)
+      }
+    onBackupStatus(
+      resources.getString(
+        if (saved) R.string.settings_backup_export_done else R.string.settings_backup_export_failed,
+      ),
+    )
+    onExportSettingsConsumed()
+  }
+
+  LaunchedEffect(pendingImportSettingsUri) {
+    val uri = pendingImportSettingsUri ?: return@LaunchedEffect
+    val text =
+      withContext(Dispatchers.IO) {
+        runCatching {
+          context.contentResolver.openInputStream(uri)?.use { stream ->
+            SettingsBackupPolicy.readBounded(stream)
+          }
+        }
+          .getOrNull()
+      }
+    when (val result = text?.let(SettingsBackupPolicy::decode)) {
+      null -> {
+        onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
+        onImportSettingsConsumed()
+      }
+      is SettingsBackupPolicy.ImportResult.Valid -> pendingSettingsImport = result
+      is SettingsBackupPolicy.ImportResult.Invalid -> {
+        onBackupStatus(resources.getString(R.string.settings_backup_invalid))
+        onImportSettingsConsumed()
+      }
+    }
+  }
+
+  val applyImportedSettings: (SettingsBackupPolicy.ImportResult.Valid) -> Unit = { import ->
+    val values = import.values
+    val edit = preferences.edit()
+    for ((key, value) in values) {
+      when (SettingsBackupPolicy.typeOf(key)) {
+        SettingsBackupPolicy.SettingType.BOOLEAN -> edit.putBoolean(key, value.toBoolean())
+        SettingsBackupPolicy.SettingType.STRING -> edit.putString(key, value)
+        null -> Unit
+      }
+    }
+    val saved = edit.commit()
+    pendingSettingsImport = null
+    onImportSettingsConsumed()
+    if (saved) {
+      themeId =
+        SettingsPreferencePolicy.normalizeThemeId(values[SettingsPreferencePolicy.KEY_THEME])
+      accentId =
+        SettingsPreferencePolicy.normalizeAccentId(values[SettingsPreferencePolicy.KEY_ACCENT])
+      hapticsEnabled = values[SettingsPreferencePolicy.KEY_HAPTICS_ENABLED].orEmpty().toBoolean()
+      reduceMotion = values[SettingsPreferencePolicy.KEY_REDUCE_MOTION].orEmpty().toBoolean()
+      confirmAddonEnable =
+        values[SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE].orEmpty().toBoolean()
+      keepScreenAwake = values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
+      val importedUrl = GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
+      if (importedUrl != gameUrl) {
+        gameUrl = importedUrl
+        loadGameUrl(importedUrl)
+      }
+      onBackupStatus(resources.getString(R.string.settings_backup_imported))
+    } else {
+      onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
+    }
+  }
+
+  pendingSettingsImport?.let { import ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = {
+        pendingSettingsImport = null
+        onImportSettingsConsumed()
+      },
+      title = { Text(stringResource(R.string.settings_backup_import_confirm_title)) },
+      text = { Text(stringResource(R.string.settings_backup_import_confirm_message)) },
+      confirmButton = {
+        TextButton(onClick = { applyImportedSettings(import) }) {
+          Text(stringResource(R.string.settings_backup_import_confirm_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = {
+            pendingSettingsImport = null
+            onImportSettingsConsumed()
+          },
+        ) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
+  }
+
   val startGame: () -> Unit = {
     addonBridgeController.ensureInstalled(context) {
       gameSessionController.startGame(context, gameUrl) { session ->
@@ -525,14 +711,14 @@ private fun LastHavenApp(
     navigate(LauncherNavigationPolicy.openSettings(navigation, returnTo))
   }
 
-  val gameplayUiState =
-    GameplayUiPolicy.fromNavigation(
-      LauncherNavigationPolicy.isGameplay(navigation.screen),
-      LauncherNavigationPolicy.isImmersiveGameplay(navigation.screen, navigation.menuVisible),
+  val appWindowUiState =
+    AppWindowPolicy.fromNavigation(
+      LauncherNavigationPolicy.isGameplay(navigation.screen) &&
+        GameLoadPolicy.keepsScreenAwake(gameSessionController.uiState.presentation),
     )
-  SideEffect { onGameplayUiChanged(gameplayUiState.copy(keepScreenAwake = keepScreenAwake)) }
+  SideEffect { onAppWindowUiChanged(appWindowUiState.copy(keepScreenAwake = keepScreenAwake)) }
   DisposableEffect(Unit) {
-    onDispose { onGameplayUiChanged(GameplayUiState.Chrome) }
+    onDispose { onAppWindowUiChanged(AppWindowUiState.Launcher) }
   }
 
   LaunchedEffect(Unit) {
@@ -591,6 +777,7 @@ private fun LastHavenApp(
               loadErrorCategory = gameUiState.loadErrorCategory,
               loadErrorCode = gameUiState.loadErrorCode,
               onRetry = reloadGame,
+              onCancelNavigation = { gameSessionController.cancelNavigation() },
               onRestore = reloadGame,
               onCheckConnection = openAndCheckConnection,
             )
@@ -716,7 +903,12 @@ private fun LastHavenApp(
             gameUrl = gameUrl,
             onGameUrlChange = { selectedUrl ->
               if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
-                if (preferences.edit().putString(KEY_GAME_URL, selectedUrl).commit()) {
+                if (
+                  preferences
+                    .edit()
+                    .putString(SettingsPreferencePolicy.KEY_GAME_URL, selectedUrl)
+                    .commit()
+                ) {
                   gameUrl = selectedUrl
                   loadGameUrl(selectedUrl)
                 }
@@ -725,13 +917,17 @@ private fun LastHavenApp(
             isCheckingUpdate = isCheckingUpdate,
             onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
             onOpenDiagnostics = {
-              navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+              navigate(LauncherNavigationPolicy.openDiagnostics(navigation, Screen.Settings))
             },
             onOpenUpdates = { openUpdate(Screen.Settings) },
             onCheckUpdates = {
               openUpdate(Screen.Settings)
               checkForUpdates(true)
             },
+            onExportSettings = onExportSettings,
+            onImportSettings = onImportSettings,
+            settingsBackupStatus = settingsBackupStatus,
+            onBackupStatusConsumed = onBackupStatusConsumed,
           )
 
         Screen.AddonManager ->
