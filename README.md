@@ -2,7 +2,7 @@
 
 LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthavens.com/play), the browser-based Wrath of the Lich King game.
 
-**This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
+**This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens websites in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
 - **Latest stable release:** [v2.5.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.5.0)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
@@ -29,6 +29,8 @@ The application ID and established release-signing identity are preserved so exi
 ## What it does
 
 - Opens the Lasthavens game website inside an Android app.
+- Allows unrestricted navigation through GeckoView without application-level scheme, host, port or destination filtering; GeckoView and Android handle the schemes they support.
+- Enables HTTP cleartext traffic. HTTP is unencrypted; JavaScript, file, data and custom schemes may execute code, expose local content or invoke platform behavior depending on platform support.
 - Provides a native Android launcher shell with searchable six-section Settings, six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
 - Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
 - Uses an app-private GeckoView browser profile with bounded navigation timeouts and limited automatic recovery after content-process termination.
@@ -36,7 +38,7 @@ The application ID and established release-signing identity are preserved so exi
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
 - Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 
-The game still runs as a website. An internet connection and a Lasthavens account are required. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
+The game still runs as a website. An internet connection and a Lasthavens account are required for the game. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
 
 ## Installation and updates
 
