@@ -72,6 +72,7 @@ data class LauncherAccentChoice(
   val name: String,
   val color: Color,
   val onColor: Color,
+  val lightColor: Color,
 )
 
 object LauncherThemes {
@@ -80,12 +81,12 @@ object LauncherThemes {
 
   val accents =
     listOf(
-      LauncherAccentChoice("theme", "Theme default", Color.Unspecified, Color.Unspecified),
-      LauncherAccentChoice("frost", "Frost", Color(0xFF9BDCF5), Color(0xFF0A1621)),
-      LauncherAccentChoice("gold", "Gold", Color(0xFFF3C56B), Color(0xFF211405)),
-      LauncherAccentChoice("violet", "Violet", Color(0xFFC5A5FF), Color(0xFF211432)),
-      LauncherAccentChoice("emerald", "Emerald", Color(0xFF82DDB2), Color(0xFF092016)),
-      LauncherAccentChoice("ember", "Ember", Color(0xFFFF9B79), Color(0xFF2A1009)),
+      LauncherAccentChoice("theme", "Theme default", Color.Unspecified, Color.Unspecified, Color.Unspecified),
+      LauncherAccentChoice("frost", "Frost", Color(0xFF9BDCF5), Color(0xFF0A1621), Color(0xFF0A5E84)),
+      LauncherAccentChoice("gold", "Gold", Color(0xFFF3C56B), Color(0xFF211405), Color(0xFF805500)),
+      LauncherAccentChoice("violet", "Violet", Color(0xFFC5A5FF), Color(0xFF211432), Color(0xFF6941A5)),
+      LauncherAccentChoice("emerald", "Emerald", Color(0xFF82DDB2), Color(0xFF092016), Color(0xFF176B45)),
+      LauncherAccentChoice("ember", "Ember", Color(0xFFFF9B79), Color(0xFF2A1009), Color(0xFFA33B1D)),
     )
 
   val themes =
@@ -212,7 +213,10 @@ object LauncherThemes {
     val base = themes.firstOrNull { it.id == themeId } ?: defaultPalette
     val accent = accents.firstOrNull { it.id == accentId && it.id != DEFAULT_ACCENT }
       ?: return base
-    return base.copy(accent = accent.color, onAccent = accent.onColor)
+    return base.copy(
+      accent = if (base.isLight) accent.lightColor else accent.color,
+      onAccent = if (base.isLight) Color.White else accent.onColor,
+    )
   }
 
   fun themeName(themeId: String): String = themes.firstOrNull { it.id == themeId }?.name ?: defaultPalette.name
