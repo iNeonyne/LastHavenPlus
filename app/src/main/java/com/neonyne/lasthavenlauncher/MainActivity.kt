@@ -643,12 +643,16 @@ private fun LastHavenApp(
           themeId = themeId,
           accentId = accentId,
           onThemeChange = { selected ->
-            if (preferences.edit().putString(SettingsPreferencePolicy.KEY_THEME, selected).commit()) {
+            if (
+              preferences.edit().putString(SettingsPreferencePolicy.KEY_THEME, selected).commit()
+            ) {
               themeId = selected
             }
           },
           onAccentChange = { selected ->
-            if (preferences.edit().putString(SettingsPreferencePolicy.KEY_ACCENT, selected).commit()) {
+            if (
+              preferences.edit().putString(SettingsPreferencePolicy.KEY_ACCENT, selected).commit()
+            ) {
               accentId = selected
             }
           },
@@ -663,7 +667,11 @@ private fun LastHavenApp(
           },
           hapticsEnabled = hapticsEnabled,
           onHapticsEnabledChange = { enabled ->
-            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled).commit()) {
+            if (
+              preferences.edit()
+                .putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled)
+                .commit()
+            ) {
               hapticsEnabled = enabled
             }
           },
