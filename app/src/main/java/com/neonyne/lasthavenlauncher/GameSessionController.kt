@@ -155,15 +155,19 @@ class GameSessionController {
   }
 
   internal fun cancelReload() {
+    val cancelledNavigation = navigationAttempt
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
     navigationTimeout?.let(handler::removeCallbacks)
     navigationTimeout = null
-    if (navigationAttempt != null) ignoreLateNavigationCallbacks = true
-    navigationAttempt?.cancel()
+    if (cancelledNavigation != null) ignoreLateNavigationCallbacks = true
+    cancelledNavigation?.cancel()
     navigationAttempt = null
     onReloadSuccess = null
     reloadAttempt = null
+    if (cancelledNavigation != null) {
+      transition { GameSessionActions.onPageStop(it, success = false) }
+    }
   }
 
   internal fun setProcessRecoveryAction(action: () -> Unit) {
