@@ -1,6 +1,8 @@
 package com.neonyne.lasthavenlauncher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameLoadPolicyTest {
@@ -262,6 +264,15 @@ class GameLoadPolicyTest {
         failure = GameLoadPolicy.failure(sessionCrashed = false, pageLoadFailed = false),
       )
     assertEquals(GameLoadPresentation.LoadingGame, preSignalWindow)
+  }
+
+  @Test
+  fun keepAwakeDropsOnlyOnFailureSurfaces() {
+    assertTrue(GameLoadPolicy.keepsScreenAwake(GameLoadPresentation.Preparing))
+    assertTrue(GameLoadPolicy.keepsScreenAwake(GameLoadPresentation.LoadingGame))
+    assertTrue(GameLoadPolicy.keepsScreenAwake(GameLoadPresentation.Game))
+    assertFalse(GameLoadPolicy.keepsScreenAwake(GameLoadPresentation.RecoverableFailure))
+    assertFalse(GameLoadPolicy.keepsScreenAwake(GameLoadPresentation.RendererFailure))
   }
 
   @Test

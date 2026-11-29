@@ -94,7 +94,10 @@ class LauncherNavigationPolicyTest {
     val openedUpdate =
       LauncherNavigationPolicy.openUpdate(defaultState.copy(menuVisible = true), Screen.Game)
     val openedDiagnostics =
-      LauncherNavigationPolicy.openDiagnostics(openedSettings.copy(menuVisible = true))
+      LauncherNavigationPolicy.openDiagnostics(
+        openedSettings.copy(menuVisible = true),
+        Screen.Settings,
+      )
 
     assertEquals(Screen.Settings, openedSettings.screen)
     assertEquals(false, openedSettings.menuVisible)
@@ -108,13 +111,31 @@ class LauncherNavigationPolicyTest {
   }
 
   @Test
-  fun diagnosticsFromAFailureReturnsToTheSourceScreen() {
-    for (source in listOf(Screen.Game, Screen.Update)) {
+  fun diagnosticsFromASupportedCallerReturnsToTheSourceScreen() {
+    for (source in listOf(Screen.Game, Screen.Update, Screen.Settings, Screen.Home)) {
       val sourceState = defaultState.copy(screen = source)
-      val diagnostics = LauncherNavigationPolicy.openDiagnostics(sourceState)
+      val diagnostics = LauncherNavigationPolicy.openDiagnostics(sourceState, source)
+      assertEquals(Screen.Diagnostics, diagnostics.screen)
       assertEquals(source, LauncherNavigationPolicy.onBack(diagnostics).screen)
       assertEquals(source, LauncherNavigationPolicy.popToReturn(diagnostics).screen)
     }
+  }
+
+  @Test
+  fun reopeningDiagnosticsFromAnotherCallerOverwritesStaleReturnState() {
+    val fromGame = LauncherNavigationPolicy.openDiagnostics(defaultState, Screen.Game)
+    val backToGame = LauncherNavigationPolicy.popToReturn(fromGame)
+    val fromSettings =
+      LauncherNavigationPolicy.openDiagnostics(
+        backToGame.copy(screen = Screen.Settings),
+        Screen.Settings,
+      )
+
+    assertEquals(Screen.Settings, fromSettings.diagnosticsReturnScreen)
+    assertEquals(
+      fromSettings,
+      LauncherNavigationPolicy.openDiagnostics(fromSettings, Screen.Game),
+    )
   }
 
   @Test
@@ -149,7 +170,10 @@ class LauncherNavigationPolicyTest {
 
     assertEquals(onSettings, LauncherNavigationPolicy.openSettings(onSettings, Screen.Game))
     assertEquals(onUpdate, LauncherNavigationPolicy.openUpdate(onUpdate, Screen.Game))
-    assertEquals(onDiagnostics, LauncherNavigationPolicy.openDiagnostics(onDiagnostics))
+    assertEquals(
+      onDiagnostics,
+      LauncherNavigationPolicy.openDiagnostics(onDiagnostics, Screen.Game),
+    )
   }
 
   @Test
@@ -161,6 +185,10 @@ class LauncherNavigationPolicyTest {
     assertEquals(
       defaultState,
       LauncherNavigationPolicy.openUpdate(defaultState, Screen.AddonManager),
+    )
+    assertEquals(
+      defaultState,
+      LauncherNavigationPolicy.openDiagnostics(defaultState, Screen.AddonManager),
     )
   }
 
@@ -205,14 +233,13 @@ class LauncherNavigationPolicyTest {
   @Test
   fun addonManagerIsLauncherChromeAndNotGameplay() {
     assertFalse(LauncherNavigationPolicy.isGameplay(Screen.AddonManager))
-    assertFalse(LauncherNavigationPolicy.isImmersiveGameplay(Screen.AddonManager, false))
   }
 
   @Test
-  fun settingsOpensOutsideImmersiveGameplay() {
+  fun settingsOpensOutsideGameplay() {
     val opened = LauncherNavigationPolicy.openSettings(defaultState, Screen.Game)
 
-    assertTrue(LauncherNavigationPolicy.isImmersiveGameplay(Screen.Game, false))
-    assertFalse(LauncherNavigationPolicy.isImmersiveGameplay(opened.screen, opened.menuVisible))
+    assertTrue(LauncherNavigationPolicy.isGameplay(Screen.Game))
+    assertFalse(LauncherNavigationPolicy.isGameplay(opened.screen))
   }
 }

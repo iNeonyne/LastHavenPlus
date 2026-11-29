@@ -1,3 +1,28 @@
+## v2.9.0 — 2026-11-30
+
+### Launcher experience
+- Apply an app-wide immersive landscape window policy consistently, including before the first Compose frame.
+- Polish Settings navigation and live diagnostics surfaces.
+- Add versioned export and import of allowlisted launcher preferences, with validation and confirmation; backups exclude credentials, cookies, game data and addon contents.
+
+### Navigation and session reliability
+- Allow GeckoView to handle supported navigation destinations without application-level scheme, host, port or destination filtering.
+- Fail wedged navigation attempts on load errors and pass explicit validated return destinations when opening Diagnostics.
+- Preserve correlation and session-state protections so stale navigation callbacks cannot overwrite the active game session.
+
+### Localization and verification
+- Audit locale resource coverage and right-to-left layouts, documenting partial translations and English fallback behavior.
+- Expand cold-launch immersive-window regression coverage and maintain the test-only landscape emulator profile.
+
+### Compatibility and known limitations
+- Android 10/API 29+, ARM64-only (`arm64-v8a`) and Mozilla GeckoView 161.
+- Preserve application ID `com.neonyne.lasthavenlauncher` and the established release-signing identity.
+- HTTP cleartext traffic is enabled; HTTP connections are unencrypted. GeckoView and Android determine which navigation destinations and schemes they support.
+- Emulator UI smoke is a logical landscape viewport, not physical-device or ARM64 hardware testing.
+- CI does not establish physical-device gameplay, actual in-game Lua initialization, addon compatibility or real update installation.
+- GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
+- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [ADDON_SECURITY.md](docs/ADDON_SECURITY.md).
+
 ## v2.8.0 — 2026-11-29
 
 ### Settings and launcher experience

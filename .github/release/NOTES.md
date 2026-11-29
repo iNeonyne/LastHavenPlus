@@ -1,39 +1,34 @@
-# LastHavenPlus v2.8.0 — Settings, session reliability and diagnostics
+# LastHavenPlus v2.9.0 — Immersive launcher, navigation and settings backup
 
-This release delivers the redesigned launcher Settings experience and strengthens GeckoView session recovery, while adding connectivity and worker diagnostics.
+This release makes the launcher window policy consistent, improves navigation failure handling, polishes Settings and diagnostics, and adds portable backups for allowlisted launcher preferences.
 
-## Settings and launcher experience
+## Launcher experience
+- Apply immersive landscape mode as an app-wide invariant, including before the first Compose frame.
+- Polish Settings navigation and live diagnostics surfaces.
+- Add versioned export and import of allowlisted launcher preferences, with validation and confirmation before applying a backup.
+- Exclude credentials, cookies, game data and addon contents from settings backups.
 
-- Introduce a searchable six-section Settings centre with responsive right-side navigation.
-- Add selectable launcher themes and accent options, plus persisted appearance, performance, storage and gaming preferences.
-- Apply selected themes and haptic preferences across launcher-owned screens.
-- Confirm game-server changes and imported-addon enablement.
-- Move Addon Manager under Settings and preserve the active game session when returning from it.
+## Navigation and session reliability
+- Allow GeckoView and Android to handle supported navigation destinations without application-level scheme, host, port or destination filtering.
+- Fail wedged navigation attempts when page loads report errors.
+- Pass explicit validated return destinations when opening Diagnostics.
+- Preserve session correlation so stale callbacks cannot overwrite the current game-session state.
 
-## GeckoView session reliability
-
-- Correlate navigation attempts and callbacks to prevent stale events from changing current session state.
-- Bound navigation and bridge-preparation waits and handle safe first-party redirects.
-- Recover from GeckoView content-process termination with bounded session recreation and ignore late callbacks from previous session generations.
-- Keep requested navigation URLs out of crash diagnostics.
-
-## Diagnostics
-
-- Add a user-triggered connection check.
-- Add debug-build-only, read-only worker lifecycle and resource-pressure diagnostics.
+## Localization and verification
+- Audit locale resource coverage and right-to-left layouts. Existing translated overlays remain partial and fall back to English for untranslated strings.
+- Expand cold-launch immersive-window regression coverage and retain the test-only landscape emulator profile.
 
 ## Release and compatibility
-
 - Android 10 (API 29) or newer.
 - ARM64 devices only (`arm64-v8a`).
 - Mozilla GeckoView 161.
 - Existing application ID and established release-signing identity are preserved.
-- Production APKs remain ARM64-only; the x86_64 emulator variant is test-only.
+- Production APKs remain ARM64-only; x86_64 is test-only.
+- HTTP cleartext traffic is enabled; HTTP connections are unencrypted. GeckoView and Android determine which navigation destinations and schemes they support.
 
 ## Validation and limitations
-
-- The release candidate is subject to the full stable-branch pull-request validation and signed ARM64 release pipeline.
+- The release is subject to the full stable-branch PR validation and signed ARM64 release pipeline.
 - Emulator UI smoke is a logical landscape viewport, not physical-device testing or ARM64 rendering/performance validation.
-- CI does not establish physical-device gameplay, GeckoView session behavior under real game conditions, actual in-game Lua initialization, addon compatibility or real update installation.
+- CI does not establish physical-device gameplay, actual in-game Lua initialization, addon compatibility or real update installation.
 - GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
 - Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [the addon security trust model](https://github.com/iNeonyne/LastHavenPlus/blob/main/docs/ADDON_SECURITY.md).

@@ -1,6 +1,6 @@
 # Launcher design system — issue #107 (v2.4.0)
 
-Launcher-owned Compose surfaces only. Gameplay is fullscreen and unobstructed; this system does not touch the game, GeckoView, or any app behavior.
+Launcher-owned Compose surfaces and app-window presentation. LastHavenPlus is landscape-only and permanently immersive across every app surface: Home, Game, the game menu, Settings, Diagnostics, Update and Addon Manager. Status and navigation bars are hidden app-wide; transient system-bar reveals use the shared ink color and are hidden again on focus regain, Activity resume or focused inset visibility changes. Gameplay alone may enable the keep-screen-awake flag through its persisted preference. This system does not alter the hosted game, GeckoView page content or game behavior.
 
 ## Palette
 
@@ -74,9 +74,9 @@ The utility pairs are unit-tested in `DesignTokensTest`; the light-scheme rows t
 - **Back overlay** (`GameMenuScreen`): `panelOverlay` panel over `scrim`, `labelSmall` frost eyebrow, primary button on Reload.
 - **Game states** (`GameScreen`): frost progress and Retry/Restore primary buttons.
 - **Home** (`HomeScreen`): gradient, brand block (`PLUS` in frost), card and badge shapes unified to `shapes.medium`, haptic on Play only.
-- **Settings** (`SettingsDialogs`): six destinations — Appearance, Performance, Addon preferences, Storage & data, Gaming mode, and Advanced settings. Content stays on the left; the scrollable category rail and settings search are on the right. The title is “Settings”. Theme and accent selections, reduce motion, haptics, addon activation confirmation, keep-screen-awake, and selected category are persisted in Activity SharedPreferences. The server is a two-option dropdown limited to the approved game endpoints and requires confirmation before reloading the session. Storage reports app cache and addon directory sizes separately; cache clearing is confirmed and restricted to `cacheDir`. Performance reports launcher JVM heap only, not GeckoView native memory or FPS.
+- **Settings** (`SettingsDialogs`): four destinations — Appearance, Addon preferences, Storage & data, and Advanced settings. Content stays on the left; the right rail keeps its title, Search field and Back action pinned while only the category/results list scrolls. Performance and Gaming mode are grouped as sections inside Advanced so they no longer occupy one-option navigation destinations. Theme and accent selections, reduce motion, haptics, addon activation confirmation, keep-screen-awake, and selected category are persisted in Activity SharedPreferences. The server is a two-option dropdown limited to the approved game endpoints and requires confirmation before reloading the session. Storage reports app cache and addon directory sizes separately; cache clearing is confirmed and restricted to `cacheDir`. Performance reports launcher JVM heap only, not GeckoView native memory or FPS. Navigation/page backgrounds add a restrained accent hatch texture; panels and section cards use thin accent outlines and subtle elevation.
 - **Addon Manager** (`AddonManagerHost`): opened from Settings → Addon preferences as a separate page. Back returns to Addon preferences; the current GeckoSession remains alive. The Game Menu no longer exposes Addon Manager.
-- **Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` and `PageSection`; surfaces consume the active launcher palette.
+- **Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` and outlined `PageSection`; surfaces consume the active launcher palette. The app log is displayed in a fixed-height 240dp independently scrollable panel and refreshes every three seconds while Diagnostics is visible and the Activity is started. A compact summary reports entry, warning and error counts.
 
 ## Verification checklist
 

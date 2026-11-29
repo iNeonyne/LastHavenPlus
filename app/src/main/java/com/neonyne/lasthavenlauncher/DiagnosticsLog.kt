@@ -6,6 +6,32 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal const val DIAGNOSTICS_REFRESH_INTERVAL_SECONDS = 3
+internal const val DIAGNOSTICS_REFRESH_INTERVAL_MS = DIAGNOSTICS_REFRESH_INTERVAL_SECONDS * 1_000L
+
+internal data class DiagnosticsSummary(
+  val entries: Int,
+  val warnings: Int,
+  val errors: Int,
+)
+
+private val diagnosticLevelPattern = Regex("""^[0-9 .:-]+ ([IWE])/""")
+
+internal fun summarizeDiagnosticEntries(content: String): DiagnosticsSummary {
+  var entries = 0
+  var warnings = 0
+  var errors = 0
+  content.lineSequence().forEach { line ->
+    val level = diagnosticLevelPattern.find(line)?.groupValues?.getOrNull(1) ?: return@forEach
+    entries++
+    when (level) {
+      "W" -> warnings++
+      "E" -> errors++
+    }
+  }
+  return DiagnosticsSummary(entries, warnings, errors)
+}
+
 internal enum class DiagnosticsAction {
   READ,
   CLEAR,
