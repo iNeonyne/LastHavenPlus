@@ -51,6 +51,30 @@ class UpdateManifestPolicyTest {
   }
 
   @Test
+  fun prefersVersionedAssetWhileRetainingLegacyManifestName() {
+    val versioned = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk"
+    val legacy = "lasthavenplus-arm64.apk"
+
+    assertEquals(versioned, UpdateManifestPolicy.resolveApkAssetName(legacy, versioned, "2.5.1"))
+    assertEquals(legacy, UpdateManifestPolicy.resolveApkAssetName(legacy, null, "2.5.1"))
+    assertEquals(versioned, UpdateManifestPolicy.resolveApkAssetName(versioned, null, "2.5.1"))
+  }
+
+  @Test
+  fun rejectsInconsistentDualNameManifest() {
+    try {
+      UpdateManifestPolicy.resolveApkAssetName(
+        legacyName = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        versionedName = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        version = "2.5.1",
+      )
+      throw AssertionError("Expected inconsistent legacy manifest name to be rejected")
+    } catch (_: IllegalStateException) {
+      // Expected.
+    }
+  }
+
+  @Test
   fun rejectsUnsafeOrUnexpectedManifestNames() {
     val names =
       listOf(
