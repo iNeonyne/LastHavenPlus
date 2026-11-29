@@ -161,6 +161,19 @@
     <string tools:ignore="MissingTranslation" name="settings_nav_storage_data">Storage &amp; data</string>
     <string tools:ignore="MissingTranslation" name="settings_nav_gaming_mode">Gaming mode</string>
     <string tools:ignore="MissingTranslation" name="settings_nav_advanced">Advanced settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_section">Launcher theme</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_hint">Choose a visual style for LastHavenPlus. This never changes the game website.</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_section">Accent colour</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_hint">Choose the highlight colour used by launcher controls.</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_selected">Selected</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics">Haptic feedback</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics_hint">Use subtle vibration feedback for the Play action.</string>
+    <string tools:ignore="MissingTranslation" name="settings_manage_addons">Manage addons</string>
+    <string tools:ignore="MissingTranslation" name="settings_search">Search settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_search_no_results">No matching settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_title">Change game server?</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_message">Changing the server reloads the game session. Your current session will be interrupted.</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_confirm">Switch server</string>
     <string tools:ignore="MissingTranslation" name="settings_reduce_motion">Reduce motion</string>
     <string tools:ignore="MissingTranslation" name="settings_reduce_motion_hint">Disable menu transition animations.</string>
     <string tools:ignore="MissingTranslation" name="settings_performance_memory">App runtime heap</string>
