@@ -149,6 +149,36 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `unmatched failed page stop fails a pending navigation without waiting for the timeout`() {
+    var now = 100L
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertEquals(false, attempt.onUnmatchedPageStop(success = false))
+    assertEquals(GameNavigationStatus.Failed, attempt.status)
+    now += 30_000L
+    assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertNull(attempt.onPageStop(4, success = true))
+    assertFalse(attempt.timeout())
+  }
+
+  @Test
+  fun `unmatched successful page stop keeps the navigation pending`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4)
+    assertNull(attempt.onUnmatchedPageStop(success = true))
+    assertEquals(GameNavigationStatus.Pending, attempt.status)
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertEquals(true, attempt.onPageStop(4, success = true))
+  }
+
+  @Test
+  fun `unmatched page stop cannot resurrect a terminal attempt`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4)
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertTrue(attempt.cancel())
+    assertNull(attempt.onUnmatchedPageStop(success = false))
+    assertEquals(GameNavigationStatus.Cancelled, attempt.status)
+  }
+
+  @Test
   fun `cancelled navigation ignores late callbacks and a replacement gets a new identity`() {
     val cancelled = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 5)
     assertTrue(cancelled.onPageStart(5, DEFAULT_GAME_URL))

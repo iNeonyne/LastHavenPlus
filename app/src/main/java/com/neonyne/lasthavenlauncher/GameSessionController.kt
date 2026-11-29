@@ -236,6 +236,32 @@ class GameSessionController {
     }
   }
 
+  /** Terminates the active navigation attempt and clears every reload bookkeeping field. */
+  private fun completeNavigation(
+    context: Context,
+    attempt: GameNavigationAttempt,
+    succeeded: Boolean,
+  ) {
+    navigationTimeout?.let(handler::removeCallbacks)
+    navigationTimeout = null
+    navigationAttempt = null
+    if (!succeeded) ignoreLateNavigationCallbacks = true
+    val completed = onReloadSuccess
+    reloadTimeout?.let(handler::removeCallbacks)
+    reloadTimeout = null
+    reloadAttempt = null
+    onReloadSuccess = null
+    transition { GameSessionActions.onPageStop(it, succeeded) }
+    if (succeeded) {
+      processRecoveryAttempts = 0
+      ignoreLateNavigationCallbacks = false
+      Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
+      completed?.invoke()
+    } else {
+      Diagnostics.warn(context, TAG, attempt.diagnostic("navigation failed"))
+    }
+  }
+
   private fun failReload(context: Context, reason: String) {
     val attempt = navigationAttempt
     attempt?.fail()
@@ -383,25 +409,16 @@ class GameSessionController {
           val attempt = navigationAttempt
           if (attempt == null && ignoreLateNavigationCallbacks) return
           if (attempt != null) {
-            val navigationSucceeded = attempt.onPageStop(callbackGeneration, success) ?: return
-            navigationTimeout?.let(handler::removeCallbacks)
-            navigationTimeout = null
-            navigationAttempt = null
-            if (!navigationSucceeded) ignoreLateNavigationCallbacks = true
-            val completed = onReloadSuccess
-            reloadTimeout?.let(handler::removeCallbacks)
-            reloadTimeout = null
-            reloadAttempt = null
-            onReloadSuccess = null
-            transition { GameSessionActions.onPageStop(it, navigationSucceeded) }
-            if (navigationSucceeded) {
-              processRecoveryAttempts = 0
-              ignoreLateNavigationCallbacks = false
-              Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
-              completed?.invoke()
-            } else {
-              Diagnostics.warn(context, TAG, attempt.diagnostic("navigation failed"))
+            val navigationSucceeded = attempt.onPageStop(callbackGeneration, success)
+            if (navigationSucceeded == null) {
+              // A stop without a matched page start cannot complete the requested load; a
+              // failed stop fails the attempt instead of wedging it until the timeout.
+              if (attempt.onUnmatchedPageStop(success) == false) {
+                completeNavigation(context, attempt, succeeded = false)
+              }
+              return
             }
+            completeNavigation(context, attempt, navigationSucceeded)
             return
           }
           if (!isLoading) return
@@ -458,6 +475,10 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed) return null
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
+          val attempt = navigationAttempt
+          if (attempt != null && attempt.fail()) {
+            completeNavigation(context, attempt, succeeded = false)
+          }
           Diagnostics.warn(
             context,
             TAG,
