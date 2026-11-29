@@ -205,14 +205,13 @@ class LauncherNavigationPolicyTest {
   @Test
   fun addonManagerIsLauncherChromeAndNotGameplay() {
     assertFalse(LauncherNavigationPolicy.isGameplay(Screen.AddonManager))
-    assertFalse(LauncherNavigationPolicy.isImmersiveGameplay(Screen.AddonManager, false))
   }
 
   @Test
-  fun settingsOpensOutsideImmersiveGameplay() {
+  fun settingsOpensOutsideGameplay() {
     val opened = LauncherNavigationPolicy.openSettings(defaultState, Screen.Game)
 
-    assertTrue(LauncherNavigationPolicy.isImmersiveGameplay(Screen.Game, false))
-    assertFalse(LauncherNavigationPolicy.isImmersiveGameplay(opened.screen, opened.menuVisible))
+    assertTrue(LauncherNavigationPolicy.isGameplay(Screen.Game))
+    assertFalse(LauncherNavigationPolicy.isGameplay(opened.screen))
   }
 }
