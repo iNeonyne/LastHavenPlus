@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import org.junit.Assert.assertEquals
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,7 +176,7 @@ class LauncherUiSmokeTest {
 
   @Test
   fun workerDiagnosticsRendersSnapshotRowsAndManualRefresh() {
-    val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
     val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
 
     compose.setContent {
@@ -232,9 +233,8 @@ class LauncherUiSmokeTest {
     val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
     val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
     val visible = mutableStateOf(true)
-    val lifecycleContext = TestLifecycleContext(compose.activity).apply {
-      registry.currentState = Lifecycle.State.STARTED
-    }
+    val lifecycleContext = TestLifecycleContext(compose.activity)
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
 
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -255,7 +255,7 @@ class LauncherUiSmokeTest {
     Thread.sleep(180)
     compose.runOnIdle { assertEquals(callbacksWhenBackgrounded, callbacks.size) }
 
-    lifecycleContext.registry.currentState = Lifecycle.State.STARTED
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
     compose.waitUntil(2_000) { callbacks.size > callbacksWhenBackgrounded }
     compose.runOnIdle {
       callbacks.last()(workerSnapshot())
