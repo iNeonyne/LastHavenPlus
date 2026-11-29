@@ -224,7 +224,9 @@ internal class GameNavigationAttempt(
   }
 
   fun onPageStop(generation: Int, success: Boolean): Boolean? {
-    if (status != GameNavigationStatus.Started || generation != sessionGeneration) return null
+    if (status != GameNavigationStatus.Started || generation != sessionGeneration) {
+      return null
+    }
     status = if (success) GameNavigationStatus.Loaded else GameNavigationStatus.Failed
     return success
   }
@@ -236,18 +238,20 @@ internal class GameNavigationAttempt(
   fun fail(): Boolean = finish(GameNavigationStatus.Failed)
 
   private fun finish(next: GameNavigationStatus): Boolean {
-    if (status == GameNavigationStatus.Loaded ||
-      status == GameNavigationStatus.Failed ||
-      status == GameNavigationStatus.Cancelled ||
-      status == GameNavigationStatus.TimedOut
-    ) return false
+    if (
+      status == GameNavigationStatus.Loaded ||
+        status == GameNavigationStatus.Failed ||
+        status == GameNavigationStatus.Cancelled ||
+        status == GameNavigationStatus.TimedOut
+    ) {
+      return false
+    }
     status = next
     return true
   }
 
   fun diagnostic(label: String): String = "Navigation $id +${elapsedMs}ms | $label"
 }
-
 
 /** Coalesces duplicate reload taps while addon bridge preparation is in flight. */
 internal class GameReloadAttempt(val url: String) {
@@ -262,7 +266,6 @@ internal class GameReloadAttempt(val url: String) {
     return true
   }
 }
-
 
 /** Bounded automatic retries after GeckoView reports a content-process crash or kill. */
 internal object GameProcessRecoveryPolicy {
