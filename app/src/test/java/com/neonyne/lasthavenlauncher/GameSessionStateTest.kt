@@ -279,6 +279,15 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `automatic process recovery uses bounded increasing backoff`() {
+    assertEquals(1_000L, GameProcessRecoveryPolicy.delayMillis(1))
+    assertEquals(2_500L, GameProcessRecoveryPolicy.delayMillis(2))
+    assertNull(GameProcessRecoveryPolicy.delayMillis(3))
+    assertNull(GameProcessRecoveryPolicy.delayMillis(0))
+    assertEquals(2, GameProcessRecoveryPolicy.MAX_AUTOMATIC_ATTEMPTS)
+  }
+
+  @Test
   fun `presentation follows the GameLoadPolicy classification`() {
     assertEquals(GameLoadPresentation.Preparing, state().presentation)
     assertEquals(
