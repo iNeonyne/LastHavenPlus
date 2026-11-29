@@ -288,10 +288,11 @@ class LauncherUiSmokeTest {
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
         AddonManagerScreen(
-          snapshot = AddonLibrarySnapshot(
-            revision = "test",
-            addons = listOf(addon(title = "Safe Addon", folder = "SafeAddon", enabled = false)),
-          ),
+          snapshot =
+            AddonLibrarySnapshot(
+              revision = "test",
+              addons = listOf(addon(title = "Safe Addon", folder = "SafeAddon", enabled = false)),
+            ),
           busy = false,
           message = null,
           onImport = {},
