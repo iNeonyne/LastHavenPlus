@@ -130,34 +130,26 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `navigation timeout is terminal and ignores late progress callbacks`() {
+  fun `navigation remains pending beyond thirty seconds until GeckoView reports a result`() {
     var now = 100L
     val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
     assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
-    now += 30_000L
-    assertTrue(attempt.timeout())
-    assertEquals(GameNavigationStatus.TimedOut, attempt.status)
-    assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
-    assertNull(attempt.onPageStop(4, success = true))
-    assertFalse(attempt.timeout())
-
-    val retry = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
-    assertTrue(retry.id != attempt.id)
-    assertTrue(retry.onPageStart(4, DEFAULT_GAME_URL))
-    assertEquals(true, retry.onPageStop(4, success = true))
-    assertEquals(GameNavigationStatus.Loaded, retry.status)
+    now += 5 * 60_000L
+    assertEquals(GameNavigationStatus.Started, attempt.status)
+    assertEquals(5 * 60_000L, attempt.elapsedMs)
+    assertEquals(true, attempt.onPageStop(4, success = true))
+    assertEquals(GameNavigationStatus.Loaded, attempt.status)
   }
 
   @Test
-  fun `unmatched failed page stop fails a pending navigation without waiting for the timeout`() {
+  fun `unmatched failed page stop fails a pending navigation immediately`() {
     var now = 100L
     val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
     assertEquals(false, attempt.onUnmatchedPageStop(success = false))
     assertEquals(GameNavigationStatus.Failed, attempt.status)
-    now += 30_000L
+    now += 5 * 60_000L
     assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
     assertNull(attempt.onPageStop(4, success = true))
-    assertFalse(attempt.timeout())
   }
 
   @Test
