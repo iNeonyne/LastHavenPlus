@@ -59,6 +59,10 @@ class FakePort {
 
 class FakeMessageChannel {
   constructor() {
+    if (FakeMessageChannel.failConstruction) {
+      FakeMessageChannel.failConstruction = false;
+      throw new Error("message channel construction failed");
+    }
     this.port1 = new FakePort("port1");
     this.port2 = new FakePort("port2");
     FakeMessageChannel.instances.push(this);
@@ -75,6 +79,10 @@ class FakeBlob {
 
 class FakeNativeWorker {
   constructor(url, options) {
+    if (FakeNativeWorker.failConstruction) {
+      FakeNativeWorker.failConstruction = false;
+      throw new Error("native construction failed");
+    }
     FakeNativeWorker.constructed.push(this);
     this.url = url;
     this.options = options;
@@ -83,6 +91,10 @@ class FakeNativeWorker {
     this.terminated = false;
   }
   addEventListener(type, callback) {
+    if (FakeNativeWorker.failListeners) {
+      FakeNativeWorker.failListeners = false;
+      throw new Error("listener registration failed");
+    }
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(callback);
   }
@@ -93,6 +105,10 @@ class FakeNativeWorker {
     if (index !== -1) list.splice(index, 1);
   }
   postMessage(data, transfer) {
+    if (FakeNativeWorker.failPostMessage) {
+      FakeNativeWorker.failPostMessage = false;
+      throw new Error("worker boot transfer failed");
+    }
     this.posted.push({ data: data, transfer: transfer });
   }
   terminate() {
@@ -107,6 +123,9 @@ class FakeNativeWorker {
   }
 }
 FakeNativeWorker.constructed = [];
+FakeNativeWorker.failConstruction = false;
+FakeNativeWorker.failListeners = false;
+FakeNativeWorker.failPostMessage = false;
 
 function base64Of(text) {
   return Buffer.from(text, "utf8").toString("base64");
@@ -602,6 +621,96 @@ test("intercepted worker bootstraps through a Blob with the exact original url",
   assert.equal(bootMessage.transfer.length, 2);
   assert.ok(bootMessage.transfer[0] instanceof FakePort);
   assert.ok(bootMessage.transfer[1] instanceof ArrayBuffer);
+});
+
+test("native Worker constructor failure cleans up the blob url, both ports and leaves no slot", () => {
+  const page = createPageContext();
+  FakeNativeWorker.failConstruction = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original constructor exception must propagate");
+  assert.equal(thrown.message, "native construction failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 0, "no native worker must remain");
+  assert.equal(page.channels.length, 1);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "no boot timer may remain");
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+  const next = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed.length, 1, "a later worker must still construct and keep its slot");
+  assert.ok(next);
+});
+
+test("listener registration failure tears down, closes both ports and terminates the worker", () => {
+  const page = createPageContext();
+  FakeNativeWorker.failListeners = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original listener-registration exception must propagate");
+  assert.equal(thrown.message, "listener registration failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 1);
+  assert.equal(page.constructed[0].terminated, true);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "no boot timer may remain");
+  const next = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed.length, 2, "a later worker must still construct and keep its slot");
+  assert.ok(next);
+});
+
+test("MessageChannel construction failure revokes the blob url and propagates the exception", () => {
+  const page = createPageContext();
+  FakeMessageChannel.failConstruction = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original MessageChannel exception must propagate");
+  assert.equal(thrown.message, "message channel construction failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 0);
+  assert.equal(page.channels.length, 0);
+});
+
+test("boot timeout closes the undelivered far port alongside the near port", () => {
+  const page = createPageContext();
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed[0].posted.length, 0, "no boot message must have been transferred yet");
+  page.state.timers.find((timer) => timer.ms === 20000).fn();
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true, "the undelivered far port must be closed");
+  assert.equal(page.state.objectUrlsRevoked.length, 1);
+});
+
+test("boot postMessage failure closes both ports because the far port was never transferred", async () => {
+  const page = createPageContext();
+  FakeNativeWorker.failPostMessage = true;
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(page.constructed.length, 1);
+  assert.equal(page.constructed[0].posted.length, 0);
+  assert.equal(page.constructed[0].terminated, true);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.equal(page.state.objectUrlsRevoked.length, 1);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "boot timer must be cleared");
+  assert.equal(page.core.workerRequestPressure().granted, 0);
 });
 
 test("boot timeout terminates the worker, revokes the url and frees the registry slot", () => {

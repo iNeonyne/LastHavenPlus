@@ -1443,6 +1443,14 @@
     } catch (error) {
       
     }
+    if (!entry.bootSent && entry.farPort) {
+      try {
+        entry.farPort.close();
+      } catch (error) {
+        
+      }
+    }
+    entry.farPort = null;
     try {
       entry.instance.removeEventListener("message", entry.onMessage);
       entry.instance.removeEventListener("error", entry.onError);
@@ -1610,11 +1618,18 @@
     const bootstrapSource = core.buildBootstrapSource(decision.href);
     const blob = new global.Blob([bootstrapSource], { type: "text/javascript" });
     const blobUrl = global.URL.createObjectURL(blob);
-    const channel = new global.MessageChannel();
+    let channel = null;
+    try {
+      channel = new global.MessageChannel();
+    } catch (error) {
+      try { global.URL.revokeObjectURL(blobUrl); } catch (revokeError) {}
+      throw error;
+    }
     const entry = {
       instance: null,
       blobUrl: blobUrl,
       port: channel.port1,
+      farPort: channel.port2,
       timer: null,
       onMessage: null,
       onError: null,
@@ -1719,7 +1734,13 @@
       teardownEntry(entry, "worker-error");
     };
     entry.port.onmessage = entry.onMessage;
-    const instance = new NativeWorker(blobUrl, options);
+    let instance = null;
+    try {
+      instance = new NativeWorker(blobUrl, options);
+    } catch (error) {
+      teardownEntry(entry, "worker-error");
+      throw error;
+    }
     entry.instance = instance;
     try {
       instance.addEventListener("message", entry.onMessage);
@@ -1734,7 +1755,6 @@
     }, BOOT_TIMEOUT_MS);
     const sendBoot = function (maskData) {
       if (entry.tornDown || entry.bootSent) return;
-      entry.bootSent = true;
       const shared = isSharedMaskBuffer(maskData.maskBuffer);
       const bootData = Object.assign({}, {
         maskBuffer: shared ? maskData.maskBuffer : maskData.maskBuffer.slice(0),
@@ -1753,6 +1773,7 @@
       try {
         instance.postMessage(bootData,
           shared ? [channel.port2] : [channel.port2, bootData.maskBuffer]);
+        entry.bootSent = true;
       }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
