@@ -185,7 +185,7 @@ jobs:
           # during packaging. Reuse that tag only when it is on this commit's
           # main-history ancestry and no published release exists for it.
           EXPLICIT_VERSION=""
-          if [[ "$COMMIT_MESSAGE" =~ \\[release:([0-9]+\\.[0-9]+\\.[0-9]+)\\] ]]; then
+          if [[ "$COMMIT_MESSAGE" =~ \[release:([0-9]+\.[0-9]+\.[0-9]+)\] ]]; then
             EXPLICIT_VERSION="${BASH_REMATCH[1]}"
           fi
           if [[ -n "$EXPLICIT_VERSION" ]] &&
