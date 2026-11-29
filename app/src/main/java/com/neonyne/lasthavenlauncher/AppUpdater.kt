@@ -340,12 +340,16 @@ object AppUpdater {
               installedInfo.versionName == patch.baseVersion &&
               installedInfo.longVersionCode == patch.baseVersionCode
 
-          val verifyCandidate: () -> Unit = {
+          val verifyCandidate: (verifyDigest: Boolean) -> Unit = { verifyDigest ->
             check(temporaryApk.length() == update.size) {
               "Reconstructed APK size does not match the release manifest"
             }
-            check(sha256(temporaryApk).equals(update.sha256, true)) {
-              "APK checksum verification failed"
+            // Full downloads were already hashed while streaming in copyAndVerify.
+            // Reconstructed deltas still need an explicit digest check here.
+            if (verifyDigest) {
+              check(sha256(temporaryApk).equals(update.sha256, true)) {
+                "APK checksum verification failed"
+              }
             }
             verifySignedUpdate(appContext, temporaryApk, update)
           }
@@ -385,7 +389,7 @@ object AppUpdater {
                   ::publishDownloadProgress,
                 )
                 BsdiffPatch.apply(baseApk, patchFile, temporaryApk, update.size)
-                verifyCandidate()
+                verifyCandidate(verifyDigest = true)
                 temporaryApk
               } finally {
                 patchFile.delete()
@@ -407,7 +411,7 @@ object AppUpdater {
                 progressTracker,
                 ::publishDownloadProgress,
               )
-              verifyCandidate()
+              verifyCandidate(verifyDigest = false)
               temporaryApk
             },
             onDeltaFailure = { error ->
