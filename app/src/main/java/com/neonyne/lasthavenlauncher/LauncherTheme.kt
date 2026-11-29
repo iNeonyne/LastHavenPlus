@@ -242,8 +242,7 @@ object LauncherThemes {
 
   fun palette(themeId: String, accentId: String = DEFAULT_ACCENT): LauncherPalette {
     val base = themes.firstOrNull { it.id == themeId } ?: defaultPalette
-    val accent = accents.firstOrNull { it.id == accentId && it.id != DEFAULT_ACCENT }
-      ?: return base
+    val accent = accents.firstOrNull { it.id == accentId && it.id != DEFAULT_ACCENT } ?: return base
     return base.copy(
       accent = if (base.isLight) accent.lightColor else accent.color,
       onAccent = if (base.isLight) Color.White else accent.onColor,
