@@ -5,6 +5,11 @@ plugins {
   alias(libs.plugins.kotlin.compose)
 }
 
+// The emulator UI-test APK targets x86_64 and intentionally filters the ARM64-only
+// GeckoView native library. Production builds remain ARM64-only.
+val uiSmokeNoNativeLibs =
+  providers.gradleProperty("uiSmokeNoNativeLibs").map { it.toBoolean() }.getOrElse(false)
+
 val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
@@ -26,8 +31,10 @@ android {
     versionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
     versionName = providers.gradleProperty("appVersionName").orElse("0.1.0").get()
 
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
     ndk {
-      abiFilters += "arm64-v8a"
+      abiFilters.clear()
     }
   }
 
@@ -43,7 +50,16 @@ android {
   }
 
   buildTypes {
+    debug {
+      ndk {
+        abiFilters += if (uiSmokeNoNativeLibs) "x86_64" else "arm64-v8a"
+      }
+    }
+
     release {
+      ndk {
+        abiFilters += "arm64-v8a"
+      }
       isMinifyEnabled = true
       isShrinkResources = true
       if (releaseSigningConfigured) {
@@ -82,6 +98,11 @@ dependencies {
   testImplementation(libs.junit)
 
   val composeBom = platform(libs.androidx.compose.bom)
+  androidTestImplementation(composeBom)
+  androidTestImplementation("androidx.test:runner:1.7.0")
+  androidTestImplementation("androidx.test.ext:junit:1.3.0")
+  androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+  debugImplementation("androidx.compose.ui:ui-test-manifest")
   implementation(composeBom)
   implementation(libs.androidx.compose.animation)
   implementation(libs.androidx.compose.ui)
