@@ -39,6 +39,7 @@ LauncherLayoutPolicyTest already covers compact and wide widths and dynamic chan
 
 - Settings navigation rail mirrors to the left in RTL while the content remains visible.
 - Core Settings controls remain displayed at a 1.5x font scale.
+- The Spanish addon-removal confirmation message remains visible at a 1.5x font scale.
 
 The Addon Manager intentionally limits addon title and folder/version metadata to one line with ellipsis so action controls remain usable in compact cards. The full addon title remains present in the accessible descriptions for its toggle and more-actions controls. This truncation is metadata presentation, not a translation-completeness signal.
 
