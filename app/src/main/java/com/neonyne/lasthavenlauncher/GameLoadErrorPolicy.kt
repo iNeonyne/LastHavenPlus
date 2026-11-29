@@ -12,9 +12,9 @@ enum class GameLoadErrorCategory {
 
 /**
  * Maps GeckoView [WebRequestError] categories onto the coarse categories shown on the game screen.
- * The mapping fails safe: unrecognized categories collapse to [GameLoadErrorCategory.Unknown].
- * Only the category and numeric code are surfaced; load-error URIs and certificates are never
- * recorded or logged.
+ * The mapping fails safe: unrecognized categories collapse to [GameLoadErrorCategory.Unknown]. Only
+ * the category and numeric code are surfaced; load-error URIs and certificates are never recorded
+ * or logged.
  */
 object GameLoadErrorPolicy {
   fun categorize(category: Int): GameLoadErrorCategory =

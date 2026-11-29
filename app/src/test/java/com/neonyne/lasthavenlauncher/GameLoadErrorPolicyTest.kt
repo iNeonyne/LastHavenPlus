@@ -61,16 +61,21 @@ class GameLoadErrorPolicyTest {
   fun `pinned artifact exposes the WebRequestError category constants used by the policy`() {
     val type = Class.forName("org.mozilla.geckoview.WebRequestError")
     listOf(
-      "ERROR_CATEGORY_UNKNOWN",
-      "ERROR_CATEGORY_SECURITY",
-      "ERROR_CATEGORY_NETWORK",
-      "ERROR_CATEGORY_CONTENT",
-      "ERROR_CATEGORY_URI",
-      "ERROR_CATEGORY_PROXY",
-      "ERROR_CATEGORY_SAFEBROWSING",
-    ).forEach { name ->
-      val field = type.getField(name)
-      assertEquals("WebRequestError.$name must remain an int constant", Int::class.java, field.type)
+        "ERROR_CATEGORY_UNKNOWN",
+        "ERROR_CATEGORY_SECURITY",
+        "ERROR_CATEGORY_NETWORK",
+        "ERROR_CATEGORY_CONTENT",
+        "ERROR_CATEGORY_URI",
+        "ERROR_CATEGORY_PROXY",
+        "ERROR_CATEGORY_SAFEBROWSING",
+    )
+    .forEach { name ->
+        val field = type.getField(name)
+        assertEquals(
+            "WebRequestError.$name must remain an int constant",
+            Int::class.java,
+            field.type,
+        )
     }
   }
 }
