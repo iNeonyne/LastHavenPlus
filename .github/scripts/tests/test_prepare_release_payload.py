@@ -55,23 +55,23 @@ class PrepareReleasePayloadTests(unittest.TestCase):
         self.write_command(
             "gh",
             '#!/bin/sh\n'
-            'if [ "\${GH_FAIL:-0}" = "1" ]; then exit 1; fi\n'
-            'if [ "\${GH_EMPTY:-0}" = "1" ]; then printf "[]"; else cat "$RELEASES_FIXTURE"; fi\n',
+            'if [ "${GH_FAIL:-0}" = "1" ]; then exit 1; fi\n'
+            'if [ "${GH_EMPTY:-0}" = "1" ]; then printf "[]"; else cat "$RELEASES_FIXTURE"; fi\n',
         )
         python_wrapper = (
             "#!/bin/bash\n"
             'if [[ "$1" == ".github/scripts/bounded_release_input.py" ]]; then\n'
             "  shift\n"
-            '  if [[ "\${1:-}" == "--stdin" ]]; then\n'
+            '  if [[ "${1:-}" == "--stdin" ]]; then\n'
             '    exec "$REAL_PYTHON" .github/scripts/bounded_release_input.py "$@"\n'
             "  fi\n"
             '  url="$1"\n'
             '  destination="$2"\n'
             '  if [[ "$url" == *"lasthavenplus-update.json" ]]; then\n'
-            '    [[ "\${FAIL_MANIFEST_DOWNLOAD:-0}" != "1" ]] || exit 1\n'
+            '    [[ "${FAIL_MANIFEST_DOWNLOAD:-0}" != "1" ]] || exit 1\n'
             '    cp "$PREVIOUS_MANIFEST_FIXTURE" "$destination"\n'
             "  else\n"
-            '    [[ "\${FAIL_APK_DOWNLOAD:-0}" != "1" ]] || exit 1\n'
+            '    [[ "${FAIL_APK_DOWNLOAD:-0}" != "1" ]] || exit 1\n'
             '    cp "$PREVIOUS_APK_FIXTURE" "$destination"\n'
             "  fi\n"
             "  exit 0\n"
@@ -82,14 +82,14 @@ class PrepareReleasePayloadTests(unittest.TestCase):
         self.write_command(
             "bsdiff",
             '#!/bin/sh\n'
-            'if [ "\${DELTA_MODE:-success}" = "bsdiff_fail" ]; then exit 1; fi\n'
-            'if [ "\${DELTA_MODE:-success}" = "large_patch" ]; then head -c 10000 /dev/zero > "$3"; '
+            'if [ "${DELTA_MODE:-success}" = "bsdiff_fail" ]; then exit 1; fi\n'
+            'if [ "${DELTA_MODE:-success}" = "large_patch" ]; then head -c 10000 /dev/zero > "$3"; '
             'else printf "tiny-patch" > "$3"; fi\n',
         )
         self.write_command(
             "bspatch",
             '#!/bin/sh\n'
-            'if [ "\${DELTA_MODE:-success}" = "bspatch_fail" ]; then exit 1; fi\n'
+            'if [ "${DELTA_MODE:-success}" = "bspatch_fail" ]; then exit 1; fi\n'
             'cp "$RECONSTRUCTED_APK_FIXTURE" "$2"\n',
         )
 
