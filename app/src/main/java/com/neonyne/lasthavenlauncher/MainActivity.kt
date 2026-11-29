@@ -561,8 +561,9 @@ private fun LastHavenApp(
     }
   }
 
-  var pendingSettingsImport by
-    remember { mutableStateOf<SettingsBackupPolicy.ImportResult.Valid?>(null) }
+  var pendingSettingsImport by remember {
+    mutableStateOf<SettingsBackupPolicy.ImportResult.Valid?>(null)
+  }
 
   LaunchedEffect(pendingExportSettingsUri) {
     val uri = pendingExportSettingsUri ?: return@LaunchedEffect
@@ -592,8 +593,7 @@ private fun LastHavenApp(
           context.contentResolver.openInputStream(uri)?.use { stream ->
             SettingsBackupPolicy.readBounded(stream)
           }
-          }
-          .getOrNull()
+        }.getOrNull()
       }
     when (val result = text?.let(SettingsBackupPolicy::decode)) {
       null -> {
@@ -626,15 +626,12 @@ private fun LastHavenApp(
         SettingsPreferencePolicy.normalizeThemeId(values[SettingsPreferencePolicy.KEY_THEME])
       accentId =
         SettingsPreferencePolicy.normalizeAccentId(values[SettingsPreferencePolicy.KEY_ACCENT])
-      hapticsEnabled =
-        values[SettingsPreferencePolicy.KEY_HAPTICS_ENABLED].orEmpty().toBoolean()
+      hapticsEnabled = values[SettingsPreferencePolicy.KEY_HAPTICS_ENABLED].orEmpty().toBoolean()
       reduceMotion = values[SettingsPreferencePolicy.KEY_REDUCE_MOTION].orEmpty().toBoolean()
       confirmAddonEnable =
         values[SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE].orEmpty().toBoolean()
-      keepScreenAwake =
-        values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
-      val importedUrl =
-        GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
+      keepScreenAwake = values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
+      val importedUrl = GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
       if (importedUrl != gameUrl) {
         gameUrl = importedUrl
         loadGameUrl(importedUrl)
