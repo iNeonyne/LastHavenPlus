@@ -1,0 +1,86 @@
+name: Temporary AndroidX dependency insight audit
+
+on:
+  pull_request:
+    branches: [beta]
+    paths:
+      - ".github/workflows/dependency-insight-audit.yml"
+      - "app/build.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact PR source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      - name: Install pinned Android SDK components
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Set up Gradle Wrapper
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: wrapper
+          validate-wrappers: true
+
+      - name: Inspect direct AndroidX dependency paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dependency-audit
+          for dependency in \
+            androidx.appcompat:appcompat \
+            androidx.mediarouter:mediarouter \
+            androidx.browser:browser \
+            androidx.core:core
+          do
+            safe_name="${dependency//:/-}"
+            ./gradlew :app:dependencyInsight \
+              --dependency "$dependency" \
+              --configuration releaseRuntimeClasspath \
+              --console=plain \
+              | tee "dependency-audit/$safe_name.txt"
+          done
+          ./gradlew :app:dependencies \
+            --configuration releaseRuntimeClasspath \
+            --console=plain \
+            > dependency-audit/releaseRuntimeClasspath.txt
+
+      - name: Inspect merged manifest and resources
+        run: |
+          set -euo pipefail
+          ./gradlew :app:processReleaseManifest :app:mergeReleaseResources --console=plain
+          find app/build/intermediates -type f -path '*release*' -name AndroidManifest.xml \
+            -exec cp {} dependency-audit/merged-release-manifest.xml \;
+          find app/build/outputs/logs -type f -name 'manifest-merger-release-report.txt' \
+            -exec cp {} dependency-audit/manifest-merger-release-report.txt \; || true
+          find app/build/intermediates/merged_res/release -type f -print \
+            | sort > dependency-audit/merged-release-resource-files.txt
+          test -s dependency-audit/releaseRuntimeClasspath.txt
+
+      - name: Upload dependency evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-insight-187
+          path: dependency-audit/
+          if-no-files-found: error
+          retention-days: 7
