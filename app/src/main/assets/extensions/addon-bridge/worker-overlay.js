@@ -246,8 +246,7 @@
       } catch (error) {
         return nativeFetch.call(self, input, init);
       }
-      // Route addon-file fetches through the existing worker XHR forwarder. This keeps
-      // payload validation and byte/range serving in the page bridge instead of duplicating it.
+      // Forward addon fetches through XHR.
       let addonCandidate = false;
       if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
         const rawPath = url.pathname.startsWith("/game/")
@@ -393,7 +392,7 @@
       return { ok: false, reason: "url-chars" };
     }
 
-    // Reject traversal before URL normalization.
+    // Reject traversal early.
     const withoutQueryOrHash = rawUrl.split(/[?#]/, 1)[0];
     const schemeSeparator = withoutQueryOrHash.indexOf("://");
     const pathStart = schemeSeparator === -1
@@ -608,7 +607,7 @@
           }
         }
       } catch (error) {
-        /* preserve the underlying read */
+        /* keep read intact */
       }
       return result;
     };
@@ -636,7 +635,7 @@
           }
         }
       } catch (error) {
-        /* preserve the original assignment */
+        /* keep original assignment */
       }
       return result;
     };
@@ -1245,7 +1244,7 @@
       entry.instance.removeEventListener("error", entry.onError);
       entry.instance.removeEventListener("messageerror", entry.onError);
     } catch (error) {
-      /* already removed */
+      /* removed */
     }
     try {
       if (entry.blobUrl) {
@@ -1261,7 +1260,7 @@
       try {
         entry.instance.terminate();
       } catch (error) {
-        /* already terminated */
+        /* terminated */
       }
     }
   }
@@ -1453,7 +1452,7 @@
       try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
-    // Bind worker metadata and file reads to one immutable payload revision.
+    // Keep worker reads bound to the boot revision.
     const prepareBoot = async function () {
       if (entry.tornDown) return;
       try {
@@ -1491,7 +1490,7 @@
   function PatchedWorker(rawUrl, options) {
     let candidateUrl;
     try {
-      // Match upstream URL coercion.
+      
       candidateUrl = String(rawUrl);
     } catch (error) {
       return new NativeWorker(rawUrl, options);
