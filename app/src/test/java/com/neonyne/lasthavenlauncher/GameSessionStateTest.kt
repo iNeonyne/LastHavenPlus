@@ -55,6 +55,19 @@ class GameSessionStateTest {
   }
 
   @Test
+  fun `starting after process termination creates a fresh session`() {
+    val crashed =
+      state(hasSession = true, sessionOpen = false, hasLoadedGame = true).copy(
+        sessionCrashed = true,
+      )
+
+    assertEquals(
+      GameSessionStartDecision.CreateNewSession,
+      GameSessionActions.decideStart(crashed),
+    )
+  }
+
+  @Test
   fun `reload navigates in the open session from idle loading and failed states`() {
     val idle = state(hasSession = true, sessionOpen = true, hasCompletedLoad = true)
     val firstLoad = idle.copy(isLoading = true, hasCompletedLoad = false)
