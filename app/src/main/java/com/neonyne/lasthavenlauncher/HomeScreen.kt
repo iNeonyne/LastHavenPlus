@@ -59,7 +59,7 @@ fun HomeScreen(
   BoxWithConstraints(
     modifier =
       Modifier.fillMaxSize()
-        .background(Brush.verticalGradient(colors = LocalLauncherPalette.current.homeGradient()))
+        .background(Brush.verticalGradient(colors = LocalLauncherPalette.current.homeGradient())),
   ) {
     val availableWidth = maxWidth
     val availableHeight = maxHeight
