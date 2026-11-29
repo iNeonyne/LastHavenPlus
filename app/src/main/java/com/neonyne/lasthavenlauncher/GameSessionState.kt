@@ -247,3 +247,18 @@ internal class GameNavigationAttempt(
 
   fun diagnostic(label: String): String = "Navigation $id +${elapsedMs}ms | $label"
 }
+
+
+/** Coalesces duplicate reload taps while addon bridge preparation is in flight. */
+internal class GameReloadAttempt(val url: String) {
+  private var navigationGeneration: Int? = null
+
+  val navigationRequested: Boolean
+    get() = navigationGeneration != null
+
+  fun requestNavigation(generation: Int): Boolean {
+    if (navigationRequested) return false
+    navigationGeneration = generation
+    return true
+  }
+}
