@@ -762,7 +762,7 @@ private fun LastHavenApp(
             isCheckingUpdate = isCheckingUpdate,
             onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
             onOpenDiagnostics = {
-              navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+              navigate(LauncherNavigationPolicy.openDiagnostics(navigation, Screen.Settings))
             },
             onOpenUpdates = { openUpdate(Screen.Settings) },
             onCheckUpdates = {
