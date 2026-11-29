@@ -17,8 +17,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LauncherUiSmokeTest {
-  @get:Rule
-  val compose = createAndroidComposeRule<ComponentActivity>()
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
   @Test
   fun addonManagerRendersEnabledDisabledAndBlockedStates() {
@@ -69,7 +68,8 @@ class LauncherUiSmokeTest {
           snapshot =
             AddonLibrarySnapshot(
               revision = "test",
-              addons = listOf(addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)),
+              addons =
+                listOf(addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)),
             ),
           busy = false,
           message = null,
@@ -127,17 +127,18 @@ class LauncherUiSmokeTest {
     folder: String,
     enabled: Boolean,
     dependencies: List<String> = emptyList(),
-  ) = AddonLibraryItem(
-    title = title,
-    folder = folder,
-    version = "1.0",
-    interfaceVersion = "30300",
-    notes = "Test addon details",
-    dependencies = dependencies,
-    sizeBytes = 1024L,
-    filesCount = 1,
-    enabled = enabled,
-    importedAt = 1L,
-    warnings = emptyList(),
-  )
+  ) =
+    AddonLibraryItem(
+      title = title,
+      folder = folder,
+      version = "1.0",
+      interfaceVersion = "30300",
+      notes = "Test addon details",
+      dependencies = dependencies,
+      sizeBytes = 1024L,
+      filesCount = 1,
+      enabled = enabled,
+      importedAt = 1L,
+      warnings = emptyList(),
+    )
 }
