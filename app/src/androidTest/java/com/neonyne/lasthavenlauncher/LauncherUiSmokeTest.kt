@@ -559,7 +559,9 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithContentDescription("Más acciones de Example Addon").performClick()
-    compose.onNodeWithText("Eliminar", useUnmergedTree = true).performClick()
+    // Compose Popup uses the host Activity context in this test; the confirmation dialog
+    // itself is rendered in the localized composition context asserted below.
+    compose.onNodeWithText("Remove").performClick()
     compose
       .onNodeWithText(
         "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer.",
