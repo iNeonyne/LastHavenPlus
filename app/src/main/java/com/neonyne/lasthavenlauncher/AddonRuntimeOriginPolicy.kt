@@ -29,6 +29,14 @@ object AddonRuntimeOriginPolicy {
     return path == "/play" || path == "/play/"
   }
 
+  /** True for any URL hosted on the official game site, even outside the add-on runtime path. */
+  fun isGameSite(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val host = uri.host ?: return false
+    return host.equals(DEFAULT_GAME_HOST, ignoreCase = true) ||
+      host.endsWith(".$DEFAULT_GAME_HOST", ignoreCase = true)
+  }
+
   fun canonicalOrigin(url: String): String? {
     if (!allows(url)) return null
     val host = URI(url).host
