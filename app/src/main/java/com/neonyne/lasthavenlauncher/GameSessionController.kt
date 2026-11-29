@@ -172,6 +172,13 @@ class GameSessionController {
     }
   }
 
+  /** Cancels the active load in GeckoView as well as clearing its app-side attempt state. */
+  internal fun cancelNavigation() {
+    val stopActiveLoad = navigationAttempt != null
+    cancelReload()
+    if (stopActiveLoad) runCatching { session?.stop() }
+  }
+
   internal fun setProcessRecoveryAction(action: () -> Unit) {
     processRecoveryAction = action
   }
