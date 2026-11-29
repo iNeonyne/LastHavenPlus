@@ -28,7 +28,10 @@ class LauncherThemeTest {
   fun eachThemeProducesItsOwnLauncherColorScheme() {
     val schemes = LauncherThemes.themes.map { it.colorScheme() }
 
-    assertEquals(LauncherThemes.themes.size, schemes.map { it.background }.distinct().size)
+    assertEquals(
+      LauncherThemes.themes.size,
+      schemes.map { it.background }.distinct().size,
+    )
     assertTrue(schemes.all { it.primary != Color.Unspecified })
   }
 
@@ -55,11 +58,17 @@ class LauncherThemeTest {
 
   @Test
   fun invalidPersistedThemeAndAccentValuesFallBackSafely() {
-    assertEquals(LauncherThemes.DEFAULT_THEME, SettingsPreferencePolicy.normalizeThemeId("unknown"))
+    assertEquals(
+      LauncherThemes.DEFAULT_THEME,
+      SettingsPreferencePolicy.normalizeThemeId("unknown"),
+    )
     assertEquals(
       LauncherThemes.DEFAULT_ACCENT,
       SettingsPreferencePolicy.normalizeAccentId("unknown"),
     )
-    assertEquals(LauncherThemes.DEFAULT_THEME, SettingsPreferencePolicy.normalizeThemeId(null))
+    assertEquals(
+      LauncherThemes.DEFAULT_THEME,
+      SettingsPreferencePolicy.normalizeThemeId(null),
+    )
   }
 }
