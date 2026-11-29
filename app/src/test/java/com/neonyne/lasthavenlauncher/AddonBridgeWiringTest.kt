@@ -63,14 +63,18 @@ class AddonBridgeWiringTest {
     assertTrue(reloadBlock.contains("addonBridgeController.refreshSnapshot(requireFresh = true) {"))
     val controller =
       File(sourceRoot, "com/neonyne/lasthavenlauncher/GameSessionController.kt").readText()
-    assertTrue(controller.contains("if (reloadAttempt != null) return"))
+    assertTrue(controller.contains("if (reloadAttempt != null || navigationAttempt != null) return"))
     assertTrue(
-      controller.contains("if (reloadAttempt !== attempt || attempt.navigationRequested) return"),
+      controller.contains("reloadAttempt !== attempt") &&
+        controller.contains("attempt.navigationRequested") &&
+        controller.contains("navigationAttempt != null"),
     )
     val bridgeCompletion = controller.substringAfter("prepareBridge { refreshed ->")
     assertTrue(
       bridgeCompletion.trimStart().startsWith("navigateReload(context, attempt, onSessionReady)"),
     )
+    assertTrue(source.contains("gameSessionController.dispose()"))
+    assertTrue(source.contains("sessionLifecycleHost.dispose()"))
     assertTrue(source.contains("addonBridgeController.teardown()"))
     assertTrue(source.contains("addonBridgeExecutor.shutdown()"))
   }
