@@ -46,3 +46,5 @@ Download the ARM64 APK from the [latest GitHub release](https://github.com/iNeon
 ## Licenses and third-party notices
 
 Original LastHavenPlus code and documentation are covered by this repository's [LICENSE](LICENSE). Third-party components retain their own licenses and notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE). This repository's license does not grant rights to the Lasthavens website, game or third-party assets.
+
+The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents what the emulator job validates and what it does not.
