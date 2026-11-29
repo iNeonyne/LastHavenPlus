@@ -13,7 +13,7 @@ class SettingsBackupPolicyTest {
 
     assertEquals(SettingsBackupPolicy.allowedKeys, entries.keys)
     assertEquals(LauncherThemes.DEFAULT_THEME, entries[SettingsPreferencePolicy.KEY_THEME])
-    assertEquals(LauncherThemes.DEFAULT_ACCENT, entries[SettingsPreferencePolicy.KEY_ACCENT])
+    assertEquals(LauncherAccents.DEFAULT_ACCENT, entries[SettingsPreferencePolicy.KEY_ACCENT])
     assertEquals("false", entries[SettingsPreferencePolicy.KEY_REDUCE_MOTION])
     assertEquals("true", entries[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE])
     assertEquals(DEFAULT_GAME_URL, entries[SettingsPreferencePolicy.KEY_GAME_URL])
