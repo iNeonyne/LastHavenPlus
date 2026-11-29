@@ -481,7 +481,7 @@ private fun LastHavenApp(
     }
   }
   val openAndCheckConnection: () -> Unit = {
-    navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+    navigate(LauncherNavigationPolicy.openDiagnostics(navigation, navigation.screen))
     checkConnection()
   }
 
@@ -774,6 +774,7 @@ private fun LastHavenApp(
               loadErrorCategory = gameUiState.loadErrorCategory,
               loadErrorCode = gameUiState.loadErrorCode,
               onRetry = reloadGame,
+              onCancelNavigation = { gameSessionController.cancelNavigation() },
               onRestore = reloadGame,
               onCheckConnection = openAndCheckConnection,
             )
