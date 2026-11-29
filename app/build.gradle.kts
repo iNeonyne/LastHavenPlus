@@ -89,10 +89,7 @@ dependencies {
     exclude(group = "com.google.android.gms")
   }
 
-  implementation(libs.androidx.appcompat)
-  implementation(libs.androidx.mediarouter)
   implementation(libs.androidx.core)
-  implementation(libs.androidx.browser)
   implementation(libs.androidx.activity.compose)
   implementation(libs.commons.compress)
 
