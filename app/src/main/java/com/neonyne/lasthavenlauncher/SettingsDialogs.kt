@@ -66,7 +66,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class SettingsDestination(
+internal enum class SettingsDestination(
   val key: String,
   val titleRes: Int,
   val iconRes: Int,
