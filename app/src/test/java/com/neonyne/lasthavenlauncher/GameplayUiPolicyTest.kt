@@ -32,6 +32,13 @@ class GameplayUiPolicyTest {
   }
 
   @Test
+  fun keepAwakePreferenceCanDisableTheGameplayScreenFlag() {
+    assertFalse(GameplayUiPolicy.keepScreenOn(GameplayUiState.NonImmersiveGameplay, enabled = false))
+    assertFalse(GameplayUiPolicy.keepScreenOn(GameplayUiState.ImmersiveGameplay, enabled = false))
+    assertFalse(GameplayUiPolicy.keepScreenOn(GameplayUiState.Chrome, enabled = true))
+  }
+
+  @Test
   fun chromeSurfacesFitSystemWindowsWhileGameplayDoesNot() {
     assertTrue(GameplayUiPolicy.decorFitsSystemWindows(GameplayUiState.Chrome))
     assertFalse(GameplayUiPolicy.decorFitsSystemWindows(GameplayUiState.NonImmersiveGameplay))
