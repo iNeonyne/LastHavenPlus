@@ -195,7 +195,7 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Addon preferences").performClick()
     compose.onNodeWithText("Manage addons").performClick()
-    assertTrue(managerVisible.value)
+    assertEquals(true, managerVisible.value)
     compose.onNodeWithText("Back").performClick()
     assertEquals("addons", selectedCategory.value)
     compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
