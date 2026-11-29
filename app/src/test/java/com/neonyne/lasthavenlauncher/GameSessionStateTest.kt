@@ -126,6 +126,12 @@ class GameSessionStateTest {
     assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
     assertNull(attempt.onPageStop(4, success = true))
     assertFalse(attempt.timeout())
+
+    val retry = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertTrue(retry.id != attempt.id)
+    assertTrue(retry.onPageStart(4, DEFAULT_GAME_URL))
+    assertEquals(true, retry.onPageStop(4, success = true))
+    assertEquals(GameNavigationStatus.Loaded, retry.status)
   }
 
   @Test
@@ -244,6 +250,18 @@ class GameSessionStateTest {
     assertFalse(next.isLoading)
     assertFalse(next.pageLoadFailed)
     assertTrue(next.sessionCrashed)
+  }
+
+  @Test
+  fun `process termination replaces loading and loaded presentations`() {
+    val loading = state(hasSession = true, sessionOpen = true, isLoading = true)
+    val loaded = state(hasSession = true, sessionOpen = true, hasCompletedLoad = true)
+    for (before in listOf(loading, loaded)) {
+      val crashed = GameSessionActions.onProcessFailure(before)
+      assertTrue(crashed.sessionCrashed)
+      assertFalse(crashed.isLoading)
+      assertEquals(GameLoadPresentation.RendererFailure, crashed.presentation)
+    }
   }
 
   @Test
