@@ -286,12 +286,22 @@ class AddonBridgeProtocolTest {
 
       assertNull(
         AddonBridgeProtocol.fileChunk(
-          "chunk-1", manifest, "../unit-frame", "init.lua", 0, byteArrayOf(1, 2, 3),
+          "chunk-1",
+          manifest,
+          "../unit-frame",
+          "init.lua",
+          0,
+          byteArrayOf(1, 2, 3),
         ),
       )
       assertNull(
         AddonBridgeProtocol.fileChunk(
-          "chunk-1", manifest, "unit-frame", "../escape.lua", 0, byteArrayOf(1, 2, 3),
+          "chunk-1",
+          manifest,
+          "unit-frame",
+          "../escape.lua",
+          0,
+          byteArrayOf(1, 2, 3),
         ),
       )
     } finally {
