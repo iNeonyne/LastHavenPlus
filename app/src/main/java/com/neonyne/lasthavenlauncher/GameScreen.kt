@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,7 @@ fun GameScreen(
   loadErrorCode: Int?,
   onRetry: () -> Unit,
   onRestore: () -> Unit,
+  onCheckConnection: () -> Unit,
 ) {
   Box(modifier = Modifier.fillMaxSize()) {
     if (session != null) {
@@ -58,16 +61,22 @@ fun GameScreen(
         ) {
           LinearProgressIndicator()
           Spacer(modifier = Modifier.height(16.dp))
-          Text(stringResource(R.string.game_preparing), color = DesignTokens.textSecondary)
+          Text(
+            stringResource(R.string.game_preparing),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
 
       GameLoadPresentation.LoadingGame ->
         GameStatusSurface(
           contentDescription = stringResource(R.string.game_loading_content_description),
         ) {
-          LinearProgressIndicator(color = DesignTokens.frost)
+          LinearProgressIndicator(color = LocalLauncherPalette.current.accent)
           Spacer(modifier = Modifier.height(16.dp))
-          Text(stringResource(R.string.game_loading), color = DesignTokens.textSecondary)
+          Text(
+            stringResource(R.string.game_loading),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
 
       GameLoadPresentation.RecoverableFailure ->
@@ -82,7 +91,7 @@ fun GameScreen(
           Spacer(modifier = Modifier.height(8.dp))
           Text(
             stringResource(R.string.game_load_failed_hint),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp),
           )
           if (loadErrorCategory != null) {
@@ -93,7 +102,7 @@ fun GameScreen(
                 stringResource(loadErrorCategory.labelRes()),
                 loadErrorCode ?: 0,
               ),
-              color = DesignTokens.textSecondary,
+              color = LocalLauncherPalette.current.textSecondary,
               modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp),
             )
           }
@@ -106,6 +115,7 @@ fun GameScreen(
           ) {
             Text(stringResource(R.string.action_retry), fontWeight = FontWeight.Bold)
           }
+          ConnectionFailureActions(onCheckConnection)
         }
 
       GameLoadPresentation.RendererFailure ->
@@ -120,7 +130,7 @@ fun GameScreen(
           Spacer(modifier = Modifier.height(8.dp))
           Text(
             stringResource(R.string.game_crashed_hint),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp),
           )
           Spacer(modifier = Modifier.height(20.dp))
@@ -155,7 +165,7 @@ private fun GameStatusSurface(
     color = DesignTokens.logSurface,
   ) {
     Column(
-      modifier = Modifier.fillMaxSize().padding(28.dp),
+      modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {

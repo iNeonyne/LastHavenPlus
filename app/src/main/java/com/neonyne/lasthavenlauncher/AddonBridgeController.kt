@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.annotation.MainThread
 import java.util.LinkedHashMap
 import java.util.concurrent.Executor
+import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -30,7 +31,7 @@ internal class AddonBridgeController(
   private val payloadProvider: AddonRuntimePayloadProvider,
   private val worker: Executor,
   private val reportDiagnostic: (String) -> Unit,
-) {
+) : WorkerDiagnosticsProvider {
   private data class PendingPortRequest(
     val port: WebExtension.Port,
     val generation: Long,
@@ -50,6 +51,11 @@ internal class AddonBridgeController(
   private var gameSession: GeckoSession? = null
   private val pendingRequests = LinkedHashMap<String, PendingPortRequest>()
   private val connectedPorts = mutableListOf<WebExtension.Port>()
+  private var workerDiagInFlight = false
+  private var pendingWorkerDiagRequestId: String? = null
+  private var workerDiagTimeout: Runnable? = null
+  private var workerDiagSequence = 0L
+  private val workerDiagCallbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
 
   @Volatile private var cachedSnapshot: AddonLibrarySnapshot? = null
   @Volatile private var cachedPayloadManifest: AddonRuntimePayloadProvider.Manifest? = null
@@ -231,8 +237,76 @@ internal class AddonBridgeController(
     bridgeExtension = null
     disconnectAllPorts()
     clearPendingRequests()
+    completeWorkerDiagnostics(null)
     gameSession = null
   }
+
+  /** Requests one bounded worker diagnostics snapshot from the connected game page. */
+  override fun requestWorkerDiagnostics(onResult: (WorkerDiagnosticsSnapshot?) -> Unit) {
+    if (gameSession == null || connectedPorts.isEmpty()) {
+      onResult(null)
+      return
+    }
+    workerDiagCallbacks += onResult
+    if (workerDiagInFlight) return
+    workerDiagInFlight = true
+    workerDiagSequence += 1
+    val requestId = "native-worker-diag-$workerDiagSequence"
+    pendingWorkerDiagRequestId = requestId
+    val timeout = Runnable {
+      if (pendingWorkerDiagRequestId != requestId) return@Runnable
+      completeWorkerDiagnostics(null)
+    }
+    workerDiagTimeout = timeout
+    mainHandler.postDelayed(timeout, WORKER_DIAGNOSTICS_TIMEOUT_MS)
+    var posted = false
+    connectedPorts.toList().forEach { port ->
+      try {
+        port.postMessage(
+          JSONObject().put("type", "workerDiagnosticsRequest").put("requestId", requestId),
+        )
+        posted = true
+      } catch (_: Exception) {}
+    }
+    if (!posted) completeWorkerDiagnostics(null)
+  }
+
+  private fun handleWorkerDiagnosticsResponse(message: JSONObject) {
+    val requestId = pendingWorkerDiagRequestId ?: return
+    if (message.optString("requestId") != requestId) return
+    val snapshot = if (message.isNull("snapshot")) null else message.opt("snapshot")
+    completeWorkerDiagnostics(WorkerDiagnosticsParser.parse(jsonToValue(snapshot)))
+  }
+
+  private fun completeWorkerDiagnostics(snapshot: WorkerDiagnosticsSnapshot?) {
+    if (pendingWorkerDiagRequestId == null && workerDiagCallbacks.isEmpty()) return
+    workerDiagInFlight = false
+    pendingWorkerDiagRequestId = null
+    workerDiagTimeout?.let { mainHandler.removeCallbacks(it) }
+    workerDiagTimeout = null
+    val callbacks = workerDiagCallbacks.toList()
+    workerDiagCallbacks.clear()
+    callbacks.forEach { callback -> callback(snapshot) }
+  }
+
+  private fun jsonToValue(value: Any?): Any? =
+    when (value) {
+      is JSONObject -> {
+        val fields = LinkedHashMap<String, Any?>()
+        val keys = value.keys()
+        while (keys.hasNext()) {
+          val key = keys.next()
+          fields[key] = jsonToValue(value.opt(key))
+        }
+        fields
+      }
+      is JSONArray -> {
+        val items = ArrayList<Any?>(value.length())
+        for (index in 0 until value.length()) items += jsonToValue(value.opt(index))
+        items
+      }
+      else -> value
+    }
 
   private fun disconnectAllPorts() {
     val portsToDisconnect = connectedPorts.toList()
@@ -606,6 +680,10 @@ internal class AddonBridgeController(
           port.disconnect()
           return
         }
+        if (message is JSONObject && message.opt("type") == "workerDiagnostics") {
+          handleWorkerDiagnosticsResponse(message)
+          return
+        }
         if (message is JSONObject && message.opt("type") == "startupDiagnostic") {
           val detail = message.opt("detail") as? String
           if (message.length() == 2 && detail != null && port in connectedPorts) {
@@ -642,5 +720,6 @@ internal class AddonBridgeController(
 
   private companion object {
     const val TAG = "AddonBridge"
+    const val WORKER_DIAGNOSTICS_TIMEOUT_MS = 3000L
   }
 }

@@ -117,7 +117,7 @@
     <string tools:ignore="MissingTranslation" name="game_crashed_hint">The game session ended. Restore the game to continue playing.</string>
     <string tools:ignore="MissingTranslation" name="game_restore">Restore game</string>
 
-    <string tools:ignore="MissingTranslation" name="settings_title">Settings &amp; usage</string>
+    <string tools:ignore="MissingTranslation" name="settings_title">Settings</string>
     <string tools:ignore="MissingTranslation" name="settings_storage_section">Storage</string>
     <string tools:ignore="MissingTranslation" name="settings_game_data_size">Game data size</string>
     <string tools:ignore="MissingTranslation" name="settings_storage_hint">The launcher cannot read a storage estimate from the active game page.</string>
@@ -144,6 +144,24 @@
     <string tools:ignore="MissingTranslation" name="settings_open_diagnostics">App diagnostics</string>
 
     <string tools:ignore="MissingTranslation" name="diagnostics_title">App diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="action_check_connection">Check connection</string>
+    <string tools:ignore="MissingTranslation" name="connection_title">Connection diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="connection_scope">Looks up the configured game host and makes a direct HTTPS request for headers from its website root. Game servers, login, WebSockets, gameplay and the update service are outside this check.</string>
+    <string tools:ignore="MissingTranslation" name="connection_update_scope">The connection check tests the game website only.</string>
+    <string tools:ignore="MissingTranslation" name="connection_checking">Checking connection…</string>
+    <string tools:ignore="MissingTranslation" name="connection_summary">DNS: %1$s\nHTTPS: %2$s</string>
+    <string tools:ignore="MissingTranslation" name="connection_include_in_share">Include connection results when sharing logs</string>
+    <string tools:ignore="MissingTranslation" name="connection_invalid_url">Unavailable (invalid game URL)</string>
+    <string tools:ignore="MissingTranslation" name="connection_no_network">No active network with internet capability. Check Wi-Fi or mobile data.</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_passed">Passed</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_failed">Couldn’t resolve the game host</string>
+    <string tools:ignore="MissingTranslation" name="connection_timeout">Timed out</string>
+    <string tools:ignore="MissingTranslation" name="connection_unavailable">Unavailable</string>
+    <string tools:ignore="MissingTranslation" name="connection_skipped">Skipped</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_passed">Reached website (HTTP %1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_http_error">Website responded with an HTTP error (%1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_tls_error">Secure connection failed (TLS error)</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_unavailable">Couldn’t get an HTTPS response from the game host</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_log_section">Local diagnostic log</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_privacy_hint">Logs are stored on this device. Review them before sharing.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_loading">Loading diagnostic logs…</string>
@@ -155,9 +173,44 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_game">Game</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_network_storage">Network &amp; storage</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_application">Application</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_appearance">Appearance</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_performance">Performance</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_addon_preferences">Addon preferences</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_storage_data">Storage &amp; data</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_gaming_mode">Gaming mode</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_advanced">Advanced settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_section">Launcher theme</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_hint">Choose a visual style for LastHavenPlus. This never changes the game website.</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_section">Accent colour</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_hint">Choose the highlight colour used by launcher controls.</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_selected">Selected</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics">Haptic feedback</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics_hint">Use subtle vibration feedback for the Play action.</string>
+    <string tools:ignore="MissingTranslation" name="settings_manage_addons">Manage addons</string>
+    <string tools:ignore="MissingTranslation" name="settings_search">Search settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_search_no_results">No matching settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_title">Change game server?</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_message">Changing the server reloads the game session. Your current session will be interrupted.</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_confirm">Switch server</string>
+    <string tools:ignore="MissingTranslation" name="settings_reduce_motion">Reduce motion</string>
+    <string tools:ignore="MissingTranslation" name="settings_reduce_motion_hint">Disable menu transition animations.</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_memory">App runtime heap</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_memory_value">%1$s used of %2$s</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_hint">This is the launcher process JVM heap, not total device or GeckoView native memory.</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_refresh">Refresh measurements</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable">Confirm before enabling addons</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable_hint">Ask before activating an addon in the game. New imports always start disabled.</string>
+    <string tools:ignore="MissingTranslation" name="settings_cache_size">App cache</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_storage_size">Addon library</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache">Clear app cache</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_title">Clear app cache?</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_message">Only temporary files in the app cache directory will be removed. The addon library and game data will not be removed.</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_done">App cache cleared.</string>
+    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake">Keep screen awake while playing</string>
+    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake_hint">Prevent the display from sleeping during gameplay.</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_title">Enable addon?</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_message">Enable %1$s in the game? Addons can access game-page data. Only enable addons from sources you trust.</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_action">Enable addon</string>
     <string tools:ignore="MissingTranslation" name="settings_network_tracked_received">Tracked download total</string>
     <string tools:ignore="MissingTranslation" name="settings_network_tracked_sent">Tracked upload total</string>
     <string tools:ignore="MissingTranslation" name="settings_network_this_session">This app session</string>
@@ -173,4 +226,24 @@
     <string name="addon_manager_more_actions">More actions for %1$s</string>
     <string name="addon_manager_details">Details</string>
     <string name="addon_manager_details_close">Close</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_section">Worker diagnostics (debug)</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_loading">Reading worker diagnostics…</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_unavailable">Worker diagnostics unavailable (no active game session).</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_empty">No live intercepted workers.</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_live">Live workers: %1$d of %2$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_totals">Lifecycle totals (booted/failed/terminated): %1$d/%2$d/%3$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_requests">File requests (granted/peak granted/queued/peak queued, limits %5$d/%6$d): %1$d/%2$d/%3$d/%4$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_mask">Mask: %1$s · %2$d of %3$d bytes · %4$d boots served · %5$d fallback copies</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_shared_yes">shared</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_shared_no">per-worker copies</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_cores">CPU concurrency hint: %1$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_cores_unknown">CPU concurrency hint: unavailable</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_pool_unknown">Emscripten pthread occupancy: unknown</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_last_refresh">Last refresh: %1$s</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_worker_row">#%1$d · %2$s · %3$s · up %4$ds · changed %5$ds ago</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_booting">booting</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_ready">ready</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_failed">failed</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_terminated">terminated</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_unknown">unknown</string>
 </resources>

@@ -56,12 +56,14 @@ class LauncherNavigationPolicyTest {
   }
 
   @Test
-  fun backFromAddonManagerAndHomeReturnsToGame() {
+  fun backFromAddonManagerReturnsToSettingsAndHomeReturnsToGame() {
     val fromAddonManager =
-      LauncherNavigationPolicy.onBack(defaultState.copy(screen = Screen.AddonManager))
+      LauncherNavigationPolicy.onBack(
+        defaultState.copy(screen = Screen.AddonManager, addonManagerReturnScreen = Screen.Settings),
+      )
     val fromHome = LauncherNavigationPolicy.onBack(defaultState.copy(screen = Screen.Home))
 
-    assertEquals(Screen.Game, fromAddonManager.screen)
+    assertEquals(Screen.Settings, fromAddonManager.screen)
     assertEquals(Screen.Game, fromHome.screen)
   }
 
@@ -92,7 +94,7 @@ class LauncherNavigationPolicyTest {
     val openedUpdate =
       LauncherNavigationPolicy.openUpdate(defaultState.copy(menuVisible = true), Screen.Game)
     val openedDiagnostics =
-      LauncherNavigationPolicy.openDiagnostics(defaultState.copy(menuVisible = true))
+      LauncherNavigationPolicy.openDiagnostics(openedSettings.copy(menuVisible = true))
 
     assertEquals(Screen.Settings, openedSettings.screen)
     assertEquals(false, openedSettings.menuVisible)
@@ -103,6 +105,16 @@ class LauncherNavigationPolicyTest {
 
     assertEquals(Screen.Diagnostics, openedDiagnostics.screen)
     assertEquals(Screen.Settings, openedDiagnostics.diagnosticsReturnScreen)
+  }
+
+  @Test
+  fun diagnosticsFromAFailureReturnsToTheSourceScreen() {
+    for (source in listOf(Screen.Game, Screen.Update)) {
+      val sourceState = defaultState.copy(screen = source)
+      val diagnostics = LauncherNavigationPolicy.openDiagnostics(sourceState)
+      assertEquals(source, LauncherNavigationPolicy.onBack(diagnostics).screen)
+      assertEquals(source, LauncherNavigationPolicy.popToReturn(diagnostics).screen)
+    }
   }
 
   @Test
@@ -153,40 +165,46 @@ class LauncherNavigationPolicyTest {
   }
 
   @Test
-  fun addonManagerOpensFromOverlayAndBackReturnsToSameGameScreen() {
-    val opened = LauncherNavigationPolicy.openAddonManager(defaultState.copy(menuVisible = true))
+  fun addonManagerOpensFromAddonPreferencesAndBackReturnsToSettings() {
+    val settings = defaultState.copy(screen = Screen.Settings, menuVisible = false)
+    val opened = LauncherNavigationPolicy.openAddonManager(settings, Screen.Settings)
 
     assertEquals(Screen.AddonManager, opened.screen)
     assertFalse(opened.menuVisible)
 
     val back = LauncherNavigationPolicy.onBack(opened)
+    val backButton = LauncherNavigationPolicy.popAddonManager(opened)
 
-    assertEquals(Screen.Game, back.screen)
+    assertEquals(Screen.Settings, back.screen)
+    assertEquals(Screen.Settings, backButton.screen)
   }
 
   @Test
-  fun addonManagerCanBeOpenedAgainAfterReturningToTheSameGameDestination() {
-    val firstOpen = LauncherNavigationPolicy.openAddonManager(defaultState.copy(menuVisible = true))
-    val returned = LauncherNavigationPolicy.returnToGame(firstOpen)
-    val secondOpen = LauncherNavigationPolicy.openAddonManager(returned.copy(menuVisible = true))
+  fun addonManagerCanBeOpenedAgainAfterReturningToAddonPreferences() {
+    val settings = defaultState.copy(screen = Screen.Settings)
+    val firstOpen = LauncherNavigationPolicy.openAddonManager(settings, Screen.Settings)
+    val returned = LauncherNavigationPolicy.popAddonManager(firstOpen)
+    val secondOpen = LauncherNavigationPolicy.openAddonManager(returned, Screen.Settings)
 
-    assertEquals(Screen.Game, returned.screen)
+    assertEquals(Screen.Settings, returned.screen)
     assertEquals(Screen.AddonManager, secondOpen.screen)
     assertFalse(secondOpen.menuVisible)
   }
 
   @Test
-  fun addonManagerOnlyOpensFromTheGameScreen() {
-    val fromSettings = defaultState.copy(screen = Screen.Settings)
+  fun addonManagerOnlyOpensFromSettings() {
+    val fromGame = defaultState.copy(screen = Screen.Game)
     val fromUpdate = defaultState.copy(screen = Screen.Update)
+    val fromSettings = defaultState.copy(screen = Screen.Settings)
 
-    assertEquals(fromSettings, LauncherNavigationPolicy.openAddonManager(fromSettings))
-    assertEquals(fromUpdate, LauncherNavigationPolicy.openAddonManager(fromUpdate))
+    assertEquals(fromGame, LauncherNavigationPolicy.openAddonManager(fromGame, Screen.Settings))
+    assertEquals(fromUpdate, LauncherNavigationPolicy.openAddonManager(fromUpdate, Screen.Settings))
+    assertEquals(fromSettings, LauncherNavigationPolicy.openAddonManager(fromSettings, Screen.Game))
   }
 
   @Test
-  fun addonManagerKeepsGameplayOrientationWithoutImmersiveBars() {
-    assertTrue(LauncherNavigationPolicy.isGameplay(Screen.AddonManager))
+  fun addonManagerIsLauncherChromeAndNotGameplay() {
+    assertFalse(LauncherNavigationPolicy.isGameplay(Screen.AddonManager))
     assertFalse(LauncherNavigationPolicy.isImmersiveGameplay(Screen.AddonManager, false))
   }
 

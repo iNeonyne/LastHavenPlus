@@ -1,3 +1,32 @@
+## v2.8.0 — 2026-11-29
+
+### Settings and launcher experience
+- Replace the settings dialog with a searchable six-section Settings centre and responsive right-side navigation.
+- Add selectable launcher themes and accent options, with persisted appearance, performance, storage and gaming preferences.
+- Apply theme and haptic preferences consistently across launcher, game-loading and Addon Manager surfaces.
+- Add confirmation for game-server changes and imported-addon enablement; place Addon Manager under Settings and return to Settings without discarding the active game session.
+
+### GeckoView session reliability
+- Correlate navigation attempts and callbacks so stale events cannot overwrite the current game-session state.
+- Bound navigation and bridge-preparation waits, handle safe first-party redirects, and stop superseded navigation before server changes.
+- Recover from content-process termination with bounded recreation behavior and ignore late callbacks from prior session generations.
+- Keep requested navigation URLs out of crash diagnostics.
+
+### Diagnostics and connectivity
+- Add a user-triggered connection check with a dedicated results surface.
+- Add debug-build-only, read-only worker diagnostics for lifecycle and resource-pressure inspection, with bounded parsing and lifecycle-aware polling.
+
+### Release engineering and verification
+- Expand Compose UI smoke coverage for Settings navigation, themes, dialogs, preferences and responsive layouts.
+- Improve CI execution and reproducible-build checks; test release asset lookup by exact release ID and exercise optional differential-update fallback paths.
+
+### Compatibility and known limitations
+- Android 10/API 29+, ARM64-only (`arm64-v8a`) and Mozilla GeckoView 161.
+- Preserve application ID `com.neonyne.lasthavenlauncher` and the established release-signing identity.
+- Emulator UI smoke uses an x86_64 test-only variant and does not establish physical-device rendering, ARM64 performance, GeckoView gameplay, addon compatibility or real update installation.
+- GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
+- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [ADDON_SECURITY.md](docs/ADDON_SECURITY.md).
+
 ## v2.7.0 — 2026-11-29
 
 ### Addon runtime reliability and performance

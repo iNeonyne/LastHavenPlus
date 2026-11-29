@@ -1,19 +1,26 @@
-# LastHavenPlus v2.7.0 — Addon runtime reliability
+# LastHavenPlus v2.8.0 — Settings, session reliability and diagnostics
 
-This release strengthens the addon worker resource bridge, improves local startup diagnostics and expands automated Android UI verification.
+This release delivers the redesigned launcher Settings experience and strengthens GeckoView session recovery, while adding connectivity and worker diagnostics.
 
-## Addon runtime improvements
+## Settings and launcher experience
 
-- **Aggregate worker backpressure:** Coordinate addon file-request admission across intercepted pthread workers, with bounded queuing and pressure accounting.
-- **Shared addon masks:** Reuse one immutable mask buffer across workers when SharedArrayBuffer is available; retain the validated per-worker transfer fallback.
-- **Binary worker transfers:** Send worker-file response bodies as transferable ArrayBuffers rather than Base64 strings.
-- **Safer worker cleanup:** Close message ports and release worker resources, timers and Blob URLs across construction, boot-transfer and teardown failures.
+- Introduce a searchable six-section Settings centre with responsive right-side navigation.
+- Add selectable launcher themes and accent options, plus persisted appearance, performance, storage and gaming preferences.
+- Apply selected themes and haptic preferences across launcher-owned screens.
+- Confirm game-server changes and imported-addon enablement.
+- Move Addon Manager under Settings and preserve the active game session when returning from it.
 
-## Diagnostics and UI verification
+## GeckoView session reliability
 
-- Add privacy-bounded startup diagnostics for game and addon-bridge startup, including useful timing/correlation context in local logs and redacted exports.
-- Add Compose instrumentation smoke tests for launcher navigation, settings and dialogs at the landscape emulator viewport.
-- Run lightweight PR checks and Android UI smoke concurrently with the Android build.
+- Correlate navigation attempts and callbacks to prevent stale events from changing current session state.
+- Bound navigation and bridge-preparation waits and handle safe first-party redirects.
+- Recover from GeckoView content-process termination with bounded session recreation and ignore late callbacks from previous session generations.
+- Keep requested navigation URLs out of crash diagnostics.
+
+## Diagnostics
+
+- Add a user-triggered connection check.
+- Add debug-build-only, read-only worker lifecycle and resource-pressure diagnostics.
 
 ## Release and compatibility
 
@@ -21,14 +28,12 @@ This release strengthens the addon worker resource bridge, improves local startu
 - ARM64 devices only (`arm64-v8a`).
 - Mozilla GeckoView 161.
 - Existing application ID and established release-signing identity are preserved.
-- Production APKs remain ARM64-only. The x86_64 emulator variant is test-only and omits production native libraries.
+- Production APKs remain ARM64-only; the x86_64 emulator variant is test-only.
 
 ## Validation and limitations
 
-- The beta candidate passed its signed ARM64 build, unit tests, lint/format checks and release signing/ABI verification on commit `93396ca3b202dd4cbfd27e895a36cd1cb436dd40`.
-- Independent unsigned APK reproducibility passed on the same commit.
-- PR CI includes Android emulator UI smoke coverage; this is a logical landscape viewport, not physical-device testing.
-- Synthetic worker tests do not establish actual in-game Lua initialization, addon compatibility or high-concurrency behavior on physical devices.
-- CI does not claim physical-device gameplay or real update-installation verification.
-- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [the addon security trust model](https://github.com/iNeonyne/LastHavenPlus/blob/main/docs/ADDON_SECURITY.md).
+- The release candidate is subject to the full stable-branch pull-request validation and signed ARM64 release pipeline.
+- Emulator UI smoke is a logical landscape viewport, not physical-device testing or ARM64 rendering/performance validation.
+- CI does not establish physical-device gameplay, GeckoView session behavior under real game conditions, actual in-game Lua initialization, addon compatibility or real update installation.
 - GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
+- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [the addon security trust model](https://github.com/iNeonyne/LastHavenPlus/blob/main/docs/ADDON_SECURITY.md).

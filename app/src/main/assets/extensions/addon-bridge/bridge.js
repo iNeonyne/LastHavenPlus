@@ -439,6 +439,126 @@
     ready = true;
   }
 
+  const MAX_DIAGNOSTIC_WORKERS = 512;
+  const MAX_DIAGNOSTIC_TIMESTAMP_MS = 4102444800000;
+  const WORKER_DIAG_STATES = new Set(["booting", "ready", "failed", "terminated"]);
+
+  function boundedTimestamp(value) {
+    return Number.isInteger(value) && value >= 0 && value <= MAX_DIAGNOSTIC_TIMESTAMP_MS ? value : 0;
+  }
+
+  function boundedCount(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 1000000000 ? value : 0;
+  }
+
+  function boundedHint(value) {
+    return Number.isInteger(value) && value >= 1 && value <= 1024 ? value : null;
+  }
+
+  function safeDiagState(value) {
+    return typeof value === "string" && WORKER_DIAG_STATES.has(value) ? value : "unknown";
+  }
+
+  function safeDiagName(value) {
+    if (typeof value !== "string") {
+      return "pthread";
+    }
+    const cleaned = value.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 32);
+    return cleaned.length > 0 ? cleaned : "pthread";
+  }
+
+  function sanitizeWorkerDiagnostics(snapshot) {
+    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+      return null;
+    }
+    const rawWorkers = Array.isArray(snapshot.workers) ? snapshot.workers.slice(0, MAX_DIAGNOSTIC_WORKERS) : [];
+    const workers = [];
+    for (let i = 0; i < rawWorkers.length; i += 1) {
+      const raw = rawWorkers[i];
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        continue;
+      }
+      const id = raw.id;
+      if (!Number.isInteger(id) || id < 0 || id > 999999999) {
+        continue;
+      }
+      workers.push({
+        id: id,
+        name: safeDiagName(raw.name),
+        state: safeDiagState(raw.state),
+        createdAt: boundedTimestamp(raw.createdAt),
+        lastChange: boundedTimestamp(raw.lastChange)
+      });
+    }
+    const rawPressure = snapshot.requestPressure;
+    const rawMask = snapshot.mask;
+    const rawTotals = snapshot.totals;
+    return {
+      liveWorkers: boundedCount(snapshot.liveWorkers),
+      maxWorkers: boundedCount(snapshot.maxWorkers),
+      totals: {
+        booted: boundedCount(rawTotals ? rawTotals.booted : undefined),
+        failed: boundedCount(rawTotals ? rawTotals.failed : undefined),
+        terminated: boundedCount(rawTotals ? rawTotals.terminated : undefined)
+      },
+      pthreadPool: null,
+      hardwareConcurrency: boundedHint(snapshot.hardwareConcurrency),
+      requestPressure: rawPressure && typeof rawPressure === "object" && !Array.isArray(rawPressure) ? {
+        granted: boundedCount(rawPressure.granted),
+        peakGranted: boundedCount(rawPressure.peakGranted),
+        queued: boundedCount(rawPressure.queued),
+        peakQueued: boundedCount(rawPressure.peakQueued),
+        maxInflight: boundedCount(rawPressure.maxInflight),
+        maxPending: boundedCount(rawPressure.maxPending)
+      } : null,
+      mask: rawMask && typeof rawMask === "object" && !Array.isArray(rawMask) ? {
+        shared: rawMask.shared === true,
+        maskBytes: boundedCount(rawMask.maskBytes),
+        maxMaskBytes: boundedCount(rawMask.maxMaskBytes),
+        bootsServed: boundedCount(rawMask.bootsServed),
+        fallbackCopies: boundedCount(rawMask.fallbackCopies),
+        aggregateMaskBytesAllocated: boundedCount(rawMask.aggregateMaskBytesAllocated)
+      } : null,
+      workers: workers,
+      capturedAt: boundedTimestamp(snapshot.capturedAt)
+    };
+  }
+
+  function handleWorkerDiagnosticsRequest(message) {
+    let requestId = null;
+    try {
+      if (
+        !message || typeof message !== "object" || message.type !== "workerDiagnosticsRequest" ||
+          typeof message.requestId !== "string" || message.requestId.length === 0 ||
+          message.requestId.length > 64
+      ) {
+        return undefined;
+      }
+      requestId = message.requestId;
+      let snapshot = null;
+      try {
+        const pageGlobal = window && window.wrappedJSObject ? window.wrappedJSObject : null;
+        const overlayCore = pageGlobal ? pageGlobal.__LHAddonWorkerOverlayCore : null;
+        if (overlayCore && typeof overlayCore.workerDiagnosticsSnapshot === "function") {
+          snapshot = sanitizeWorkerDiagnostics(overlayCore.workerDiagnosticsSnapshot());
+        }
+      } catch (_error) {
+        snapshot = null;
+      }
+      return Promise.resolve({ type: "workerDiagnostics", requestId: requestId, snapshot: snapshot });
+    } catch (_error) {
+      return requestId === null
+        ? undefined
+        : Promise.resolve({ type: "workerDiagnostics", requestId: requestId, snapshot: null });
+    }
+  }
+
+  try {
+    browser.runtime.onMessage?.addListener((message) => handleWorkerDiagnosticsRequest(message));
+  } catch (_error) {
+    // Diagnostics pull is optional; never interrupt bridge installation.
+  }
+
   if (!publishToPage()) {
     reportDiagnostic("bridge publish_failed");
     return;

@@ -51,6 +51,7 @@ fun HomeScreen(
   onOpenSettings: () -> Unit,
   onOpenUpdate: () -> Unit,
   onExit: () -> Unit,
+  hapticsEnabled: Boolean = true,
 ) {
   var showExitDialog by remember { mutableStateOf(false) }
   BackHandler { showExitDialog = true }
@@ -58,7 +59,7 @@ fun HomeScreen(
   BoxWithConstraints(
     modifier =
       Modifier.fillMaxSize()
-        .background(Brush.verticalGradient(colors = DesignTokens.homeGradient()))
+        .background(Brush.verticalGradient(colors = LocalLauncherPalette.current.homeGradient())),
   ) {
     val availableWidth = maxWidth
     val availableHeight = maxHeight
@@ -89,6 +90,7 @@ fun HomeScreen(
             onStartGame = onStartGame,
             onOpenSettings = onOpenSettings,
             onOpenUpdate = onOpenUpdate,
+            hapticsEnabled = hapticsEnabled,
           )
         }
       } else {
@@ -108,6 +110,7 @@ fun HomeScreen(
             onStartGame = onStartGame,
             onOpenSettings = onOpenSettings,
             onOpenUpdate = onOpenUpdate,
+            hapticsEnabled = hapticsEnabled,
           )
         }
       }
@@ -124,7 +127,7 @@ fun HomeScreen(
           onClick = {
             showExitDialog = false
             onExit()
-          }
+          },
         ) {
           Text(stringResource(R.string.home_exit_confirm))
         }
@@ -147,7 +150,7 @@ private fun HomeBranding(modifier: Modifier = Modifier, compact: Boolean) {
     Surface(
       modifier = Modifier.size(if (compact) 116.dp else 144.dp),
       shape = RoundedCornerShape(DesignTokens.cornerBadge),
-      color = DesignTokens.panel,
+      color = LocalLauncherPalette.current.panel,
       shadowElevation = 16.dp,
     ) {
       Image(
@@ -160,7 +163,7 @@ private fun HomeBranding(modifier: Modifier = Modifier, compact: Boolean) {
     Spacer(Modifier.height(24.dp))
     Text(
       stringResource(R.string.home_wordmark),
-      color = DesignTokens.textPrimary,
+      color = LocalLauncherPalette.current.textPrimary,
       fontSize = if (compact) 34.sp else 46.sp,
       fontWeight = FontWeight.Black,
       letterSpacing = if (compact) 3.sp else 5.sp,
@@ -168,7 +171,7 @@ private fun HomeBranding(modifier: Modifier = Modifier, compact: Boolean) {
     )
     Text(
       stringResource(R.string.home_wordmark_suffix),
-      color = DesignTokens.frost,
+      color = LocalLauncherPalette.current.accent,
       fontSize = if (compact) 18.sp else 22.sp,
       fontWeight = FontWeight.Bold,
       letterSpacing = 8.sp,
@@ -177,7 +180,7 @@ private fun HomeBranding(modifier: Modifier = Modifier, compact: Boolean) {
     Spacer(Modifier.height(10.dp))
     Text(
       stringResource(R.string.home_tagline),
-      color = DesignTokens.textSecondary,
+      color = LocalLauncherPalette.current.textSecondary,
       fontSize = 16.sp,
       textAlign = if (compact) TextAlign.Center else TextAlign.Start,
     )
@@ -191,13 +194,14 @@ private fun HomeActions(
   onStartGame: () -> Unit,
   onOpenSettings: () -> Unit,
   onOpenUpdate: () -> Unit,
+  hapticsEnabled: Boolean,
 ) {
   Column(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     Card(
-      colors = CardDefaults.cardColors(containerColor = DesignTokens.panel),
+      colors = CardDefaults.cardColors(containerColor = LocalLauncherPalette.current.panel),
       shape = MaterialTheme.shapes.medium,
     ) {
       Column(
@@ -206,27 +210,29 @@ private fun HomeActions(
       ) {
         Text(
           stringResource(R.string.home_ready),
-          color = DesignTokens.frost,
+          color = LocalLauncherPalette.current.accent,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
           letterSpacing = 2.sp,
         )
         Text(
           stringResource(R.string.home_game_title),
-          color = DesignTokens.textPrimary,
+          color = LocalLauncherPalette.current.textPrimary,
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.SemiBold,
         )
         Text(
           stringResource(R.string.home_game_subtitle),
-          color = DesignTokens.textSecondary,
+          color = LocalLauncherPalette.current.textSecondary,
           style = MaterialTheme.typography.bodyMedium,
         )
         val hapticView = LocalView.current
         Button(
           onClick = {
             // Haptic confirmation for the explicit Play action only.
-            restrainedActionFeedback(hapticView)
+            LauncherHapticsPolicy.performPlayFeedback(enabled = hapticsEnabled) {
+              restrainedActionFeedback(hapticView)
+            }
             onStartGame()
           },
           modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -252,7 +258,7 @@ private fun HomeActions(
     if (updateVersion != null) {
       Card(
         onClick = onOpenUpdate,
-        colors = CardDefaults.cardColors(containerColor = DesignTokens.panelBright),
+        colors = CardDefaults.cardColors(containerColor = LocalLauncherPalette.current.panelBright),
         shape = MaterialTheme.shapes.medium,
       ) {
         Row(
@@ -262,17 +268,17 @@ private fun HomeActions(
           Column(Modifier.weight(1f)) {
             Text(
               stringResource(R.string.home_update_badge),
-              color = DesignTokens.frost,
+              color = LocalLauncherPalette.current.accent,
               fontWeight = FontWeight.Bold,
             )
             Text(
               stringResource(R.string.home_update_version, updateVersion),
-              color = DesignTokens.textPrimary,
+              color = LocalLauncherPalette.current.textPrimary,
             )
           }
           Text(
             stringResource(R.string.action_view),
-            color = DesignTokens.frost,
+            color = LocalLauncherPalette.current.accent,
             fontWeight = FontWeight.Bold,
           )
         }
