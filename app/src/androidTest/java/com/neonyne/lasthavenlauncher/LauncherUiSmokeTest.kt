@@ -156,6 +156,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Advanced settings").performClick()
     compose.onNodeWithText("Game server").assertIsDisplayed()
     compose.onNodeWithText("Check for updates").assertIsDisplayed()
+    compose.onNodeWithText("App diagnostics").performScrollTo()
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
@@ -236,6 +237,7 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)
