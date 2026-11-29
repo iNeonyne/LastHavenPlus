@@ -159,15 +159,19 @@ class GameSessionController {
     navigationTimeout = null
     navigationAttempt?.cancel()
     navigationAttempt = null
-    processRecoveryTimeout?.let(handler::removeCallbacks)
-    processRecoveryTimeout = null
-    processRecoveryAction = null
     onReloadSuccess = null
     reloadAttempt = null
   }
 
   internal fun setProcessRecoveryAction(action: () -> Unit) {
     processRecoveryAction = action
+  }
+
+  internal fun dispose() {
+    cancelReload()
+    processRecoveryTimeout?.let(handler::removeCallbacks)
+    processRecoveryTimeout = null
+    processRecoveryAction = null
   }
 
   private fun beginNavigation(
