@@ -25,6 +25,7 @@ let reconnectTimer = null;
 let reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
 let requestSequence = 0;
 let reconnectFailed = false;
+let diagnosticsTabId = null;
 
 const diagnosticDetail = /^(?:uncaught (?:error|typeerror|referenceerror|syntaxerror|rangeerror|errorevent) (?:unknown|main\.js|game\.js|index\.js) [0-9]{1,6}:[0-9]{1,6}|unhandled rejection|bridge (?:publish_failed|plan_failed|bundle_failed|startup_timeout))$/;
 
@@ -34,6 +35,30 @@ function postDiagnostic(detail) {
   } catch (_error) {
     // Best effort. Never consume an addon request slot or queue a stale document event.
   }
+}
+
+function relayWorkerDiagnosticsRequest(requestId) {
+  const respond = (snapshot) => {
+    try {
+      port?.postMessage({ type: "workerDiagnostics", requestId: requestId, snapshot: snapshot });
+    } catch (_error) {
+      // Best effort. Never let diagnostics disturb the relay loop.
+    }
+  };
+  if (diagnosticsTabId === null) {
+    respond(null);
+    return;
+  }
+  const send = browser.tabs && typeof browser.tabs.sendMessage === "function"
+    ? browser.tabs.sendMessage(diagnosticsTabId, { type: "workerDiagnosticsRequest", requestId: requestId })
+    : Promise.reject(new Error("tabsUnavailable"));
+  Promise.resolve(send).then((response) => {
+    const validSnapshot = response && typeof response === "object" && response.type === "workerDiagnostics" &&
+      response.requestId === requestId &&
+      (response.snapshot === null ||
+        (typeof response.snapshot === "object" && !Array.isArray(response.snapshot)));
+    respond(validSnapshot ? response.snapshot : null);
+  }).catch(() => respond(null));
 }
 
 function scheduleReconnect() {
@@ -146,6 +171,10 @@ function connect() {
     }
     const entry = pending.get(message.requestId);
     if (!entry) {
+      if (message.type === "workerDiagnosticsRequest" && message.requestId.length > 0 &&
+          message.requestId.length <= 64) {
+        relayWorkerDiagnosticsRequest(message.requestId);
+      }
       return;
     }
     pending.delete(message.requestId);
@@ -265,6 +294,9 @@ function validateContentRequest(message) {
 browser.runtime.onMessage.addListener((message, sender) => {
   if (!isAllowedGameSender(sender)) {
     return undefined;
+  }
+  if (sender && sender.tab && Number.isInteger(sender.tab.id) && sender.tab.id >= 0) {
+    diagnosticsTabId = sender.tab.id;
   }
   if (message?.type === "startupDiagnostic") {
     if (Object.keys(message).length === 2 && typeof message.detail === "string" &&

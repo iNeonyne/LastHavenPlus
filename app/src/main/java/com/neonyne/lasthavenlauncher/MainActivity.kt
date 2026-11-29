@@ -584,6 +584,7 @@ private fun LastHavenApp(
         DiagnosticsScreen(
           context = context,
           onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+          workerDiagnosticsController = addonBridgeController,
         )
 
       Screen.Update ->

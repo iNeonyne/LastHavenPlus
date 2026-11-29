@@ -208,6 +208,7 @@ function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0), 
     SharedArrayBuffer: sharedBuffers ? SharedArrayBuffer : undefined,
     __bridge: bridge,
     navigator: {
+      hardwareConcurrency: 4,
       storage: {
         getDirectory: async () => ({
           getFileHandle: async (name) => {
@@ -2312,4 +2313,150 @@ test("grant postMessage failure tears the worker down and releases its aggregate
   };
   port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "after-teardown" });
   assert.equal(page.core.workerRequestPressure().granted, 0, "torn-down workers are never re-admitted");
+});
+
+test("worker diagnostics tracks registration, ready and termination transitions", () => {
+  const { context, constructed, channels, core } = createPageContext();
+  vm.runInContext(
+    `globalThis.__w1 = new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`,
+    context,
+  );
+  const worker = constructed[0];
+  let snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 1);
+  assert.equal(snap.maxWorkers, 512);
+  assert.equal(snap.totals.booted, 0);
+  assert.equal(snap.totals.failed, 0);
+  assert.equal(snap.totals.terminated, 0);
+  assert.equal(snap.workers.length, 1);
+  assert.equal(snap.workers[0].state, "booting");
+  assert.equal(snap.workers[0].name, "em-pthread");
+  assert.ok(Number.isInteger(snap.workers[0].id));
+  assert.ok(snap.workers[0].createdAt > 0);
+  assert.ok(snap.capturedAt > 0);
+  channels[0].port1.dispatch({ __lhReady: true });
+  snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.totals.booted, 1);
+  assert.equal(snap.workers[0].state, "ready");
+  vm.runInContext("__w1.terminate();", context);
+  snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 0);
+  assert.equal(snap.totals.terminated, 1);
+  assert.equal(snap.totals.booted, 1);
+  assert.equal(worker.terminated, true);
+});
+
+test("worker diagnostics keeps the live list consistent with the registry", () => {
+  const { context, core } = createPageContext();
+  vm.runInContext(
+    `
+    globalThis.__ws = [];
+    for (let i = 0; i < 5; i += 1) {
+      __ws.push(new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" }));
+    }
+  `,
+    context,
+  );
+  let snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 5);
+  assert.equal(snap.workers.length, 5);
+  vm.runInContext("__ws[1].terminate(); __ws[3].terminate();", context);
+  snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 3);
+  assert.equal(snap.totals.terminated, 2);
+});
+
+test("worker diagnostics counts failed signals and boot timeouts as failures", () => {
+  const { context, constructed, channels, state, core } = createPageContext();
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
+  channels[0].port1.dispatch({ type: "lhWorkerFailed", stage: "queue-overflow" });
+  let snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 0);
+  assert.equal(snap.totals.failed, 1);
+  assert.equal(snap.totals.terminated, 0);
+  assert.equal(constructed[0].terminated, true);
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
+  state.timers.find((timer) => timer.ms === 20000 && !timer.cleared).fn();
+  snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 0);
+  assert.equal(snap.totals.failed, 2);
+  assert.equal(snap.totals.terminated, 0);
+});
+
+test("worker diagnostics counts constructor failures without consuming a slot", () => {
+  const page = createPageContext();
+  FakeNativeWorker.failConstruction = true;
+  assert.throws(() => {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  }, /native construction failed/);
+  const snap = JSON.parse(JSON.stringify(page.core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.liveWorkers, 0);
+  assert.equal(snap.totals.failed, 1);
+});
+
+test("worker diagnostics assigns stable session-local ids and sanitizes names", () => {
+  const { context, core } = createPageContext();
+  vm.runInContext(
+    `
+    new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread evil/with:query?x=1" });
+    new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread-2" });
+    new Worker(${JSON.stringify(WORKER_URL)}, { name: "***PTHREAD***" });
+  `,
+    context,
+  );
+  const snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.workers.length, 3);
+  assert.equal(snap.workers[0].name, "em-pthreadevilwithqueryx1");
+  assert.equal(snap.workers[1].name, "em-pthread-2");
+  assert.equal(snap.workers[2].name, "PTHREAD");
+  assert.ok(snap.workers[1].id > snap.workers[0].id);
+  assert.ok(snap.workers[2].id > snap.workers[1].id);
+});
+
+test("worker diagnostics snapshot is a bounded allowlist with no urls", () => {
+  const { context, core } = createPageContext();
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
+  const snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.equal(snap.pthreadPool, null, "pthread occupancy is never claimed");
+  assert.equal(snap.hardwareConcurrency, 4);
+  const flat = JSON.stringify(snap);
+  assert.ok(!flat.includes("http"));
+  assert.ok(!flat.includes("://"));
+  assert.ok(!flat.includes("emscripten.py"));
+  assert.ok(!flat.includes("blob:"));
+  assert.deepEqual(Object.keys(snap).sort(), [
+    "capturedAt",
+    "hardwareConcurrency",
+    "liveWorkers",
+    "mask",
+    "maxWorkers",
+    "pthreadPool",
+    "requestPressure",
+    "totals",
+    "workers",
+  ]);
+  assert.deepEqual(Object.keys(snap.workers[0]).sort(), [
+    "createdAt",
+    "id",
+    "lastChange",
+    "name",
+    "state",
+  ]);
+});
+
+test("worker diagnostics embeds live request pressure and mask stats", () => {
+  const { context, core, channels } = createPageContext();
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
+  channels[0].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "r1" });
+  const snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  assert.deepEqual(snap.requestPressure, {
+    granted: 1,
+    peakGranted: 1,
+    queued: 0,
+    peakQueued: 0,
+    maxInflight: 16,
+    maxPending: 32,
+  });
+  assert.equal(snap.mask.shared, false);
+  assert.ok(snap.mask.maxMaskBytes > 0);
 });

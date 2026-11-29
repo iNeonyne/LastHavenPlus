@@ -50,8 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class SettingsDestination(
   val titleRes: Int,
@@ -340,6 +344,7 @@ private fun SettingsNavigationFrame(
 fun DiagnosticsScreen(
   context: Context,
   onBack: () -> Unit,
+  workerDiagnosticsController: AddonBridgeController? = null,
 ) {
   val scope = rememberCoroutineScope()
   var sharing by remember { mutableStateOf(false) }
@@ -446,8 +451,169 @@ fun DiagnosticsScreen(
         Text(stringResource(R.string.diagnostics_share))
       }
     }
+    val debuggable =
+      remember(context) {
+        (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+      }
+    if (debuggable && workerDiagnosticsController != null) {
+      PageSection(title = stringResource(R.string.worker_diagnostics_section)) {
+        WorkerDiagnosticsSection(workerDiagnosticsController)
+      }
+    }
   }
 }
+
+@Composable
+private fun WorkerDiagnosticsSection(controller: AddonBridgeController) {
+  var snapshot by remember { mutableStateOf<WorkerDiagnosticsSnapshot?>(null) }
+  var unavailable by remember { mutableStateOf(false) }
+  var pending by remember { mutableStateOf(false) }
+  val viewContext = LocalContext.current
+  val started = rememberLifecycleStarted(viewContext as? LifecycleOwner)
+
+  fun refresh() {
+    if (pending) return
+    pending = true
+    controller.requestWorkerDiagnostics { result ->
+      pending = false
+      if (result == null) {
+        unavailable = true
+      } else {
+        unavailable = false
+        snapshot = result
+      }
+    }
+  }
+
+  LaunchedEffect(controller) {
+    refresh()
+    while (isActive) {
+      delay(5_000)
+      if (started) refresh()
+    }
+  }
+
+  Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
+    val current = snapshot
+    when {
+      current == null && unavailable ->
+        Text(
+          stringResource(R.string.worker_diagnostics_unavailable),
+          color = DesignTokens.textSecondary,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      current == null ->
+        Text(
+          stringResource(R.string.worker_diagnostics_loading),
+          color = DesignTokens.textSecondary,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      else -> {
+        Text(
+          stringResource(R.string.worker_diagnostics_live, current.liveWorkers, current.maxWorkers),
+          color = DesignTokens.textBody,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          stringResource(
+            R.string.worker_diagnostics_totals,
+            current.bootedTotal,
+            current.failedTotal,
+            current.terminatedTotal,
+          ),
+          color = DesignTokens.textBody,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          stringResource(
+            R.string.worker_diagnostics_requests,
+            current.requestGranted,
+            current.requestPeakGranted,
+            current.requestQueued,
+            current.requestPeakQueued,
+            current.maxInflightRequests,
+            current.maxPendingRequests,
+          ),
+          color = DesignTokens.textBody,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          stringResource(
+            R.string.worker_diagnostics_mask,
+            stringResource(
+              if (current.maskShared) R.string.worker_diagnostics_shared_yes
+              else R.string.worker_diagnostics_shared_no
+            ),
+            current.maskBytes,
+            current.maxMaskBytes,
+            current.maskBootsServed,
+            current.maskFallbackCopies,
+          ),
+          color = DesignTokens.textBody,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          current.hardwareConcurrency?.let { stringResource(R.string.worker_diagnostics_cores, it) }
+            ?: stringResource(R.string.worker_diagnostics_cores_unknown),
+          color = DesignTokens.textBody,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          stringResource(R.string.worker_diagnostics_pool_unknown),
+          color = DesignTokens.textSecondary,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        if (current.workers.isEmpty()) {
+          Text(
+            stringResource(R.string.worker_diagnostics_empty),
+            color = DesignTokens.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+        } else {
+          current.workers.forEach { worker ->
+            val upSeconds = (current.capturedAtMs - worker.createdAtMs).coerceAtLeast(0L) / 1000L
+            val changedSeconds = (current.capturedAtMs - worker.lastChangeMs).coerceAtLeast(0L) / 1000L
+            Text(
+              stringResource(
+                R.string.worker_diagnostics_worker_row,
+                worker.id,
+                worker.name,
+                workerStateLabel(worker.state),
+                upSeconds,
+                changedSeconds,
+              ),
+              color = DesignTokens.textBody,
+              style = MaterialTheme.typography.bodySmall,
+            )
+          }
+        }
+        Text(
+          stringResource(
+            R.string.worker_diagnostics_last_refresh,
+            SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(current.capturedAtMs)),
+          ),
+          color = DesignTokens.textSecondary,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      }
+    }
+    OutlinedButton(onClick = { refresh() }, enabled = !pending) {
+      Text(stringResource(R.string.action_refresh))
+    }
+  }
+}
+
+@Composable
+private fun workerStateLabel(state: String): String =
+  stringResource(
+    when (state) {
+      "booting" -> R.string.worker_state_booting
+      "ready" -> R.string.worker_state_ready
+      "failed" -> R.string.worker_state_failed
+      "terminated" -> R.string.worker_state_terminated
+      else -> R.string.worker_state_unknown
+    },
+  )
 
 @Composable
 // All launcher-owned update-page copy is sourced from default Android string resources.

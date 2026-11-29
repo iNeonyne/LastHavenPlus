@@ -1370,6 +1370,7 @@
     MAX_GLOBAL_PENDING_WORKER_REQUESTS: MAX_GLOBAL_PENDING_WORKER_REQUESTS,
     MAX_PENDING_WORKER_REQUESTS_PER_WORKER: MAX_PENDING_WORKER_REQUESTS_PER_WORKER,
     workerRequestPressure: workerRequestPressure,
+    workerDiagnosticsSnapshot: workerDiagnosticsSnapshot,
     MAX_INDEX_FILE_BYTES: MAX_INDEX_FILE_BYTES,
     MAX_INDEX_LINES: MAX_INDEX_LINES,
     MAX_INDEX_LINE_CHARS: MAX_INDEX_LINE_CHARS,
@@ -1413,6 +1414,21 @@
 
   const NativeWorker = global.Worker;
   const registry = new Set();
+  const registryEntries = new Map();
+  const workerDiagnostics = { nextId: 0, booted: 0, failed: 0, terminated: 0 };
+
+  function sanitizeDiagName(name) {
+    if (typeof name !== "string") {
+      return "pthread";
+    }
+    const cleaned = name.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 32);
+    return cleaned.length > 0 ? cleaned : "pthread";
+  }
+
+  function markWorkerDiagState(entry, state) {
+    entry.diagState = state;
+    entry.diagChangedAt = Date.now();
+  }
 
   function teardownEntry(entry, stage) {
     if (entry.tornDown) {
@@ -1467,7 +1483,17 @@
     }
     entry.blobUrl = null;
     entry.port = null;
+    if (entry.diagState === "booting" || entry.diagState === "ready") {
+      if (stage === "boot-timeout" || stage === "worker-failed" || stage === "worker-error") {
+        workerDiagnostics.failed += 1;
+        markWorkerDiagState(entry, "failed");
+      } else {
+        workerDiagnostics.terminated += 1;
+        markWorkerDiagState(entry, "terminated");
+      }
+    }
     registry.delete(entry.instance);
+    registryEntries.delete(entry.instance);
     pumpWorkerRequestGrants();
     if (stage === "boot-timeout" || stage === "worker-failed" || stage === "worker-error") {
       try {
@@ -1507,6 +1533,46 @@
         maskShareStats.shared
           ? maskShareStats.maskBytes
           : maskShareStats.maskBytes * (maskShareStats.fallbackCopies + 1)
+    });
+  }
+
+  function workerDiagnosticsSnapshot() {
+    const capturedAt = Date.now();
+    const entries = Array.from(registryEntries.values());
+    const workers = [];
+    for (let i = 0; i < entries.length && workers.length < MAX_INTERCEPTED_WORKERS; i += 1) {
+      const entry = entries[i];
+      workers.push({
+        id: entry.diagId,
+        name: entry.diagName,
+        state: entry.diagState,
+        createdAt: entry.diagCreatedAt,
+        lastChange: entry.diagChangedAt
+      });
+    }
+    let hardwareConcurrency = null;
+    try {
+      const cores = global.navigator ? global.navigator.hardwareConcurrency : null;
+      if (Number.isSafeInteger(cores) && cores >= 1 && cores <= 1024) {
+        hardwareConcurrency = cores;
+      }
+    } catch (error) {
+      
+    }
+    return Object.freeze({
+      liveWorkers: registryEntries.size,
+      maxWorkers: MAX_INTERCEPTED_WORKERS,
+      totals: Object.freeze({
+        booted: workerDiagnostics.booted,
+        failed: workerDiagnostics.failed,
+        terminated: workerDiagnostics.terminated
+      }),
+      pthreadPool: null,
+      hardwareConcurrency: hardwareConcurrency,
+      requestPressure: workerRequestPressure(),
+      mask: maskBootstrapStats(),
+      workers: workers,
+      capturedAt: capturedAt
     });
   }
 
@@ -1637,8 +1703,25 @@
       revision: null,
       enabledFolders: new Set(),
       bootSent: false,
-      grantedIds: new Set()
+      grantedIds: new Set(),
+      diagId: 0,
+      diagName: "pthread",
+      diagState: "booting",
+      diagCreatedAt: 0,
+      diagChangedAt: 0
     };
+    workerDiagnostics.nextId += 1;
+    entry.diagId = workerDiagnostics.nextId;
+    let diagRawName = null;
+    try {
+      diagRawName = options ? options.name : null;
+    } catch (error) {
+      
+    }
+    entry.diagName = sanitizeDiagName(diagRawName);
+    const diagCreatedAt = Date.now();
+    entry.diagCreatedAt = diagCreatedAt;
+    entry.diagChangedAt = diagCreatedAt;
     entry.onMessage = function (event) {
       const data = event.data;
       if (!data || typeof data !== "object") {
@@ -1648,6 +1731,10 @@
         if (entry.timer !== null) {
           global.clearTimeout(entry.timer);
           entry.timer = null;
+        }
+        if (entry.diagState === "booting") {
+          workerDiagnostics.booted += 1;
+          markWorkerDiagState(entry, "ready");
         }
         try {
           global.URL.revokeObjectURL(entry.blobUrl);
@@ -1742,6 +1829,7 @@
       throw error;
     }
     entry.instance = instance;
+    registryEntries.set(instance, entry);
     try {
       instance.addEventListener("message", entry.onMessage);
       instance.addEventListener("error", entry.onError);

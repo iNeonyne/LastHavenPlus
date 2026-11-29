@@ -324,3 +324,168 @@ test("diagnostic delivery failure leaves ordinary bundle startup operational", a
   assert.equal(page.__LASTHAVEN_ADDON_BRIDGE__.getState().error, null);
   assert.equal(page.__LASTHAVEN_ADDON_BRIDGE__.getRevision(), "a".repeat(64));
 });
+
+function setupWorkerDiagnosticsRelay(pageWindow) {
+  const posted = [];
+  let portListener;
+  let backgroundContentListener = () => undefined;
+  let bridgeDiagListener = () => undefined;
+  const port = {
+    onMessage: { addListener(fn) { portListener = fn; } },
+    onDisconnect: { addListener() {} },
+    postMessage(message) { posted.push(JSON.parse(JSON.stringify(message))); },
+  };
+  const sender = { id: "extension", frameId: 0, url: "https://lasthavens.com/play", tab: { id: 7 } };
+  const sentToTab = [];
+  vm.runInNewContext(backgroundSource, {
+    URL, setTimeout: () => 0, clearTimeout() {},
+    browser: {
+      runtime: {
+        id: sender.id,
+        connectNative: () => port,
+        onMessage: { addListener(fn) { backgroundContentListener = fn; } },
+      },
+      tabs: {
+        sendMessage(tabId, message) {
+          sentToTab.push({ tabId: tabId, message: JSON.parse(JSON.stringify(message)) });
+          return Promise.resolve(bridgeDiagListener(message, sender));
+        },
+      },
+    },
+  });
+  const page = Object.assign({ addEventListener() {} }, pageWindow);
+  vm.runInNewContext(bridgeSource, {
+    URL, window: page, location: { href: sender.url },
+    cloneInto: (value) => value, exportFunction: (fn) => fn,
+    __LHAddonRuntimeCore: { validatePayload() {} },
+    browser: { runtime: {
+      async sendMessage(message) {
+        backgroundContentListener(message, sender);
+        return { type: "bundleInfo", revision: "a".repeat(64), sourceRevision: "r",
+          addons: [], fileCount: 0, totalBytes: 0, pageCount: 0, pageSize: 32, chunkBytes: 32768 };
+      },
+      onMessage: { addListener(fn) { bridgeDiagListener = fn; } },
+    } },
+  });
+  const diagnosticsPosts = () => posted.filter((message) => message.type === "workerDiagnostics");
+  return {
+    posted,
+    diagnosticsPosts,
+    sender,
+    sentToTab,
+    requestFromNative(requestId) {
+      portListener({ type: "workerDiagnosticsRequest", requestId: requestId });
+      return new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
+    },
+  };
+}
+
+function diagnosticsOverlayCore(snapshot) {
+  return { workerDiagnosticsSnapshot() { return snapshot; } };
+}
+
+test("native worker diagnostics requests are relayed and sanitized end to end", async () => {
+  const relay = setupWorkerDiagnosticsRelay({
+    wrappedJSObject: {
+      __LHAddonWorkerOverlayCore: diagnosticsOverlayCore({
+        liveWorkers: 2,
+        maxWorkers: 512,
+        totals: { booted: 2, failed: 1, terminated: 0 },
+        pthreadPool: null,
+        hardwareConcurrency: 4,
+        requestPressure: { granted: 1, peakGranted: 2, queued: 0, peakQueued: 1, maxInflight: 16, maxPending: 32 },
+        mask: { shared: true, maskBytes: 64, maxMaskBytes: 128, bootsServed: 3, fallbackCopies: 0, aggregateMaskBytesAllocated: 64 },
+        workers: [
+          { id: 1, name: "em-pthread", state: "ready", createdAt: 10, lastChange: 20 },
+          { id: "bad", name: "x", state: "ready", createdAt: 0, lastChange: 0 },
+          { id: 2, name: "em-pthread-bad", state: "bogus", createdAt: -5, lastChange: 99999999999999 },
+        ],
+        capturedAt: 50,
+        workerUrls: ["https://secret.example/w.js"],
+      }),
+    },
+  });
+  relay.requestFromNative("native-worker-diag-1");
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(relay.sentToTab.length, 1);
+  assert.equal(relay.sentToTab[0].tabId, 7);
+  assert.deepEqual(relay.sentToTab[0].message, { type: "workerDiagnosticsRequest", requestId: "native-worker-diag-1" });
+  const responses = relay.diagnosticsPosts();
+  assert.equal(responses.length, 1);
+  const response = responses[0];
+  assert.equal(response.type, "workerDiagnostics");
+  assert.equal(response.requestId, "native-worker-diag-1");
+  const snap = response.snapshot;
+  assert.equal(snap.liveWorkers, 2);
+  assert.equal(snap.maxWorkers, 512);
+  assert.deepEqual(snap.totals, { booted: 2, failed: 1, terminated: 0 });
+  assert.equal(snap.pthreadPool, null);
+  assert.equal(snap.hardwareConcurrency, 4);
+  assert.deepEqual(snap.requestPressure, { granted: 1, peakGranted: 2, queued: 0, peakQueued: 1, maxInflight: 16, maxPending: 32 });
+  assert.deepEqual(snap.mask, { shared: true, maskBytes: 64, maxMaskBytes: 128, bootsServed: 3, fallbackCopies: 0, aggregateMaskBytesAllocated: 64 });
+  assert.equal(snap.workers.length, 2, "malformed worker entries must be dropped");
+  assert.deepEqual(snap.workers[0], { id: 1, name: "em-pthread", state: "ready", createdAt: 10, lastChange: 20 });
+  assert.equal(snap.workers[1].state, "unknown");
+  assert.equal(snap.workers[1].name, "em-pthread-bad");
+  assert.equal(snap.workers[1].createdAt, 0);
+  assert.equal(snap.workers[1].lastChange, 0);
+  assert.equal(snap.capturedAt, 50);
+  const flat = JSON.stringify(response);
+  assert.ok(!flat.includes("secret"));
+  assert.ok(!flat.includes("://"));
+  assert.ok(!flat.includes("workerUrls"));
+});
+
+test("malformed page snapshots are relayed as unavailable instead of trusted", async () => {
+  const relay = setupWorkerDiagnosticsRelay({
+    wrappedJSObject: {
+      __LHAddonWorkerOverlayCore: diagnosticsOverlayCore("not-an-object"),
+    },
+  });
+  await relay.requestFromNative("native-worker-diag-2");
+  await new Promise((resolve) => setImmediate(resolve));
+  const responses = relay.diagnosticsPosts();
+  assert.equal(responses.length, 1);
+  assert.deepEqual(responses[0], { type: "workerDiagnostics", requestId: "native-worker-diag-2", snapshot: null });
+});
+
+test("a page without the worker overlay reports an unavailable snapshot", async () => {
+  const relay = setupWorkerDiagnosticsRelay({});
+  await relay.requestFromNative("native-worker-diag-3");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(relay.sentToTab.length, 1);
+  const responses = relay.diagnosticsPosts();
+  assert.equal(responses.length, 1);
+  assert.deepEqual(responses[0], { type: "workerDiagnostics", requestId: "native-worker-diag-3", snapshot: null });
+});
+
+test("a failed tab delivery still answers the native request with null", async () => {
+  const posted = [];
+  let portListener;
+  let backgroundContentListener = () => undefined;
+  const port = {
+    onMessage: { addListener(fn) { portListener = fn; } },
+    onDisconnect: { addListener() {} },
+    postMessage(message) { posted.push(JSON.parse(JSON.stringify(message))); },
+  };
+  const sender = { id: "extension", frameId: 0, url: "https://lasthavens.com/play", tab: { id: 7 } };
+  vm.runInNewContext(backgroundSource, {
+    URL, setTimeout: () => 0, clearTimeout() {},
+    browser: {
+      runtime: {
+        id: sender.id,
+        connectNative: () => port,
+        onMessage: { addListener(fn) { backgroundContentListener = fn; } },
+      },
+      tabs: { sendMessage() { return Promise.reject(new Error("no receiver")); } },
+    },
+  });
+  backgroundContentListener({ type: "startupDiagnostic", detail: "bridge startup_timeout" }, sender);
+  portListener({ type: "workerDiagnosticsRequest", requestId: "native-worker-diag-4" });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  const responses = posted.filter((message) => message.type === "workerDiagnostics");
+  assert.equal(responses.length, 1);
+  assert.deepEqual(responses[0], { type: "workerDiagnostics", requestId: "native-worker-diag-4", snapshot: null });
+});
