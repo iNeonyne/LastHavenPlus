@@ -831,11 +831,18 @@
       "    entry.state.statusText = response.statusText;\n" +
       "    entry.state.responseHeaders = response.headers || '';\n" +
       "    entry.state.readyState = 4;\n" +
-      "    var bytes = typeof response.base64 === 'string' ? base64ToBytes(response.base64) : null;\n" +
-      "    if (typeof response.base64 === 'string' && bytes === null) {\n" +
+      "    var bytes = null;\n" +
+      "    if (response.bytes instanceof ArrayBuffer) {\n" +
+      "      if (typeof response.byteLength !== 'number' || response.byteLength !== response.bytes.byteLength ||\n" +
+      "          response.bytes.byteLength > MAX_WORKER_FILE_BYTES) {\n" +
+      "        entry.state.status = 404;\n" +
+      "        entry.state.statusText = 'Not Found';\n" +
+      "      } else {\n" +
+      "        bytes = new Uint8Array(response.bytes);\n" +
+      "      }\n" +
+      "    } else if (response.bytes !== null || response.byteLength !== 0) {\n" +
       "      entry.state.status = 404;\n" +
       "      entry.state.statusText = 'Not Found';\n" +
-      "      bytes = new Uint8Array(0);\n" +
       "    }\n" +
       "    entry.state.bodyBytes = bytes === null ? new Uint8Array(0) : bytes;\n" +
       "    var target = entry.target;\n" +
@@ -1154,20 +1161,8 @@
     return { kind: "file", payloadPath: decoded, block: null, isHead: upper === "HEAD" };
   }
 
-  function bytesToBase64(bytes) {
-    let text = "";
-    const chunkSize = 0x8000;
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      text += String.fromCharCode.apply(
-        null,
-        bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)),
-      );
-    }
-    return btoa(text);
-  }
-
-  function workerFileResponse(status, statusText, headers, base64) {
-    return { status: status, statusText: statusText, headers: headers, base64: base64 };
+  function workerFileResponse(status, statusText, headers, bytes) {
+    return { status: status, statusText: statusText, headers: headers, bytes: bytes };
   }
 
   function notFoundWorkerResponse() {
@@ -1235,12 +1230,12 @@
     }
     if (!result || result.kind !== "serve") return notFoundWorkerResponse();
     const headers = result.headers.map((header) => header[0] + ": " + header[1]).join("\r\n");
-    return workerFileResponse(
-      result.status,
-      result.statusText,
-      headers,
-      result.body.length > 0 ? bytesToBase64(result.body) : null
-    );
+    let bytes = null;
+    if (result.body.length > 0) {
+      bytes = new ArrayBuffer(result.body.length);
+      new Uint8Array(bytes).set(result.body);
+    }
+    return workerFileResponse(result.status, result.statusText, headers, bytes);
   }
 
   /*
@@ -1691,7 +1686,8 @@
               status: unsolicited.status,
               statusText: unsolicited.statusText,
               headers: unsolicited.headers,
-              base64: unsolicited.base64
+              byteLength: 0,
+              bytes: null
             });
           } catch (error) {
             teardownEntry(entry, "worker-failed");
@@ -1709,8 +1705,9 @@
             status: response.status,
             statusText: response.statusText,
             headers: response.headers,
-            base64: response.base64
-          });
+            byteLength: response.bytes ? response.bytes.byteLength : 0,
+            bytes: response.bytes
+          }, response.bytes ? [response.bytes] : []);
         } catch (error) {
           teardownEntry(entry, "worker-failed");
           return;
