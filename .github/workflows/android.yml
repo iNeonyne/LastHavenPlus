@@ -208,7 +208,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install 'build-tools;37.0.0' platform-tools 'platforms;android-35' >/dev/null
           sdkmanager --install emulator --channel=0 >/dev/null
           sdkmanager --install 'system-images;android-35;google_apis;x86_64' --channel=0 >/dev/null
