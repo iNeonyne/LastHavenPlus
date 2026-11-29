@@ -5,7 +5,7 @@ This inventory is reconciled against the resolved GeckoView 161 releaseRuntimeCl
 OPEN-SOURCE COMPONENTS
 
 AndroidX and Jetpack Compose
-- Components: AndroidX UI, activity, appcompat, browser, core, lifecycle, media, collection, and related transitive AndroidX modules in the resolved runtime graph.
+- Components: AndroidX UI, activity, core, lifecycle, Media3, collection, and related transitive AndroidX modules in the resolved runtime graph.
 - License: Apache License 2.0.
 - Copyright: The Android Open Source Project and contributors.
 - License text: the applicable Apache-2.0 text is included in the repository and app as `app/src/main/res/raw/apache_2_0.txt`.
