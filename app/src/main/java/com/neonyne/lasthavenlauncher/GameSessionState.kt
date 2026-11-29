@@ -206,7 +206,7 @@ internal enum class GameNavigationStatus {
 internal class GameNavigationAttempt(
   val url: String,
   private val sessionGeneration: Int,
-  private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
+  private val now: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
   val id: String = java.util.UUID.randomUUID().toString()
   private val startedAt = now()
