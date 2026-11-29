@@ -161,7 +161,7 @@ jobs:
   android_ui_smoke:
     if: github.event_name == 'pull_request'
     name: Android UI smoke (Poco X6 Pro landscape profile)
-    needs: pull_request_validation
+    needs: pr_fast_checks
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
