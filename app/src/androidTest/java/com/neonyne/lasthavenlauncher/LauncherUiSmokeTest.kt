@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -57,15 +56,15 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Enabled Addon").assertIsDisplayed()
-    compose.onNodeWithText("Enabled").assertExists()
-    compose.onNodeWithText("Disabled").assertExists()
-    compose.onNodeWithText("Blocked").assertExists()
-    compose.onNodeWithText("Import failed").assertExists()
+    compose.onNodeWithText("Enabled").assertIsDisplayed()
+    compose.onNodeWithText("Disabled").assertIsDisplayed()
+    compose.onNodeWithText("Blocked").assertIsDisplayed()
+    compose.onNodeWithText("Import failed").assertIsDisplayed()
     compose.onNodeWithText("Blocked Addon").performScrollTo()
     compose.onNodeWithContentDescription("More actions for Blocked Addon").performClick()
     compose.onNodeWithText("Details").performClick()
     compose.onNodeWithText("Check required dependencies: MissingDependency").assertIsDisplayed()
-    compose.onNodeWithText("Test addon details").assertExists()
+    compose.onNodeWithText("Test addon details").assertIsDisplayed()
     compose.onNodeWithText("Close").performClick()
   }
 
@@ -139,11 +138,11 @@ class LauncherUiSmokeTest {
     assertTrue(contentLeft > navigationLeft)
     compose.onNodeWithText("Network & storage").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
-    compose.onNodeWithText("Lifetime total (tracked)").assertExists()
+    compose.onNodeWithText("Lifetime total (tracked)").assertIsDisplayed()
     compose.onNodeWithText("Application").performClick()
     compose.onNodeWithText("Game engine: Mozilla GeckoView 161 Stable").assertIsDisplayed()
-    compose.onNodeWithText("Check for updates").assertExists()
-    compose.onNodeWithText("App diagnostics").assertExists()
+    compose.onNodeWithText("Check for updates").assertIsDisplayed()
+    compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
   }
