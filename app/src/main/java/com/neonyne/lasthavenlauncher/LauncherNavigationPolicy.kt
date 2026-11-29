@@ -107,9 +107,6 @@ internal object LauncherNavigationPolicy {
 
   fun isGameplay(screen: Screen): Boolean = screen == Screen.Game
 
-  fun isImmersiveGameplay(screen: Screen, menuVisible: Boolean): Boolean =
-    screen == Screen.Game && !menuVisible
-
   /**
    * Rejects duplicate opens (already on the target screen) and return destinations that no current
    * caller legitimately supplies; both leave the navigation state unchanged.

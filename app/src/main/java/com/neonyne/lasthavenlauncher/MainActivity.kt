@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -64,19 +65,26 @@ enum class Screen {
 
 class MainActivity : ComponentActivity() {
   private var pendingUpdateUri: Uri? = null
-  private var appliedUiState: GameplayUiState? = null
+  private var appliedUiState: AppWindowUiState? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
-    WindowCompat.setDecorFitsSystemWindows(window, true)
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+      AppWindowPolicy.onInsetsChanged(
+        appliedUiState,
+        insets.isVisible(WindowInsetsCompat.Type.systemBars()),
+        window.hasFocus(),
+      )?.let(::applyAppWindowUi)
+      insets
+    }
     setContent {
       LastHavenApp(
         preferences = preferences,
         onExit = { finish() },
-        onGameplayUiChanged = ::applyGameplayUi,
+        onAppWindowUiChanged = ::applyAppWindowUi,
         onCheckUpdates = { callback -> AppUpdater.checkForUpdate(this, callback) },
         onDownloadUpdate = { update, preferDelta, onProgress, callback ->
           AppUpdater.downloadUpdate(this, update, preferDelta, callback, onProgress)
@@ -88,36 +96,31 @@ class MainActivity : ComponentActivity() {
 
   /**
    * Single Activity/window boundary for app-window presentation (issue #148): every orientation,
-   * keep-awake and system-bar effect is derived from one immutable [GameplayUiState].
+   * keep-awake and system-bar effect is derived from one immutable [AppWindowUiState]. Immersive
+   * mode is an app-wide invariant, reapplied on resume, focus regain and insets changes.
    */
-  private fun applyGameplayUi(state: GameplayUiState) {
+  private fun applyAppWindowUi(state: AppWindowUiState) {
     appliedUiState = state
-    WindowCompat.setDecorFitsSystemWindows(window, GameplayUiPolicy.decorFitsSystemWindows(state))
-    requestedOrientation = GameplayUiPolicy.orientation(state)
-    if (GameplayUiPolicy.keepScreenOn(state)) {
+    WindowCompat.setDecorFitsSystemWindows(window, AppWindowPolicy.decorFitsSystemWindows(state))
+    requestedOrientation = AppWindowPolicy.orientation(state)
+    if (AppWindowPolicy.keepScreenOn(state)) {
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     } else {
       window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
-    if (GameplayUiPolicy.systemBarsVisible(state)) {
-      window.statusBarColor = GameplayUiPolicy.systemBarColorArgb
-      window.navigationBarColor = GameplayUiPolicy.systemBarColorArgb
-      WindowInsetsControllerCompat(window, window.decorView).apply {
-        isAppearanceLightStatusBars = GameplayUiPolicy.lightSystemBars(state)
-        isAppearanceLightNavigationBars = GameplayUiPolicy.lightSystemBars(state)
-        show(WindowInsetsCompat.Type.systemBars())
-      }
-    } else {
-      WindowInsetsControllerCompat(window, window.decorView).apply {
-        hide(WindowInsetsCompat.Type.systemBars())
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      }
+    window.statusBarColor = AppWindowPolicy.systemBarColorArgb
+    window.navigationBarColor = AppWindowPolicy.systemBarColorArgb
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+      isAppearanceLightStatusBars = AppWindowPolicy.lightSystemBars(state)
+      isAppearanceLightNavigationBars = AppWindowPolicy.lightSystemBars(state)
+      hide(WindowInsetsCompat.Type.systemBars())
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    GameplayUiPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyGameplayUi)
+    AppWindowPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyAppWindowUi)
   }
 
   private fun loadPendingUpdateUri(preferences: SharedPreferences): Uri? {
@@ -282,6 +285,7 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
+    AppWindowPolicy.onResume(appliedUiState)?.let(::applyAppWindowUi)
     if (pendingUpdateUri == null) {
       pendingUpdateUri = loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
@@ -301,7 +305,7 @@ class MainActivity : ComponentActivity() {
 private fun LastHavenApp(
   preferences: SharedPreferences,
   onExit: () -> Unit,
-  onGameplayUiChanged: (GameplayUiState) -> Unit,
+  onAppWindowUiChanged: (AppWindowUiState) -> Unit,
   onCheckUpdates: ((UpdateCheckResult) -> Unit) -> Unit,
   onDownloadUpdate:
     (AppUpdateInfo, Boolean, (UpdateProgressState) -> Unit, (Result<Uri>) -> Unit) -> Unit,
@@ -525,14 +529,11 @@ private fun LastHavenApp(
     navigate(LauncherNavigationPolicy.openSettings(navigation, returnTo))
   }
 
-  val gameplayUiState =
-    GameplayUiPolicy.fromNavigation(
-      LauncherNavigationPolicy.isGameplay(navigation.screen),
-      LauncherNavigationPolicy.isImmersiveGameplay(navigation.screen, navigation.menuVisible),
-    )
-  SideEffect { onGameplayUiChanged(gameplayUiState.copy(keepScreenAwake = keepScreenAwake)) }
+  val appWindowUiState =
+    AppWindowPolicy.fromNavigation(LauncherNavigationPolicy.isGameplay(navigation.screen))
+  SideEffect { onAppWindowUiChanged(appWindowUiState.copy(keepScreenAwake = keepScreenAwake)) }
   DisposableEffect(Unit) {
-    onDispose { onGameplayUiChanged(GameplayUiState.Chrome) }
+    onDispose { onAppWindowUiChanged(AppWindowUiState.Launcher) }
   }
 
   LaunchedEffect(Unit) {
