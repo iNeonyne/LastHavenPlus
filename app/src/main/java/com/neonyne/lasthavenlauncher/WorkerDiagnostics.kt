@@ -6,20 +6,41 @@ package com.neonyne.lasthavenlauncher
  * (Emscripten pthread occupancy) are never surfaced as measured state.
  */
 internal data class WorkerDiagnosticsSnapshot(
-  val liveWorkers: Long, val maxWorkers: Long, val bootedTotal: Long, val failedTotal: Long,
-  val terminatedTotal: Long, val hardwareConcurrency: Int?, val requestGranted: Long,
-  val requestPeakGranted: Long, val requestQueued: Long, val requestPeakQueued: Long,
-  val maxInflightRequests: Long, val maxPendingRequests: Long, val maskShared: Boolean,
-  val maskBytes: Long, val maxMaskBytes: Long, val maskBootsServed: Long,
-  val maskFallbackCopies: Long, val maskAggregateBytes: Long,
-  val workers: List<WorkerDiagnosticsEntry>, val capturedAtMs: Long,
+  val liveWorkers: Long,
+  val maxWorkers: Long,
+  val bootedTotal: Long,
+  val failedTotal: Long,
+  val terminatedTotal: Long,
+  val hardwareConcurrency: Int?,
+  val requestGranted: Long,
+  val requestPeakGranted: Long,
+  val requestQueued: Long,
+  val requestPeakQueued: Long,
+  val maxInflightRequests: Long,
+  val maxPendingRequests: Long,
+  val maskShared: Boolean,
+  val maskBytes: Long,
+  val maxMaskBytes: Long,
+  val maskBootsServed: Long,
+  val maskFallbackCopies: Long,
+  val maskAggregateBytes: Long,
+  val workers: List<WorkerDiagnosticsEntry>,
+  val capturedAtMs: Long,
 )
 
 internal data class WorkerDiagnosticsEntry(
-  val id: Long, val name: String, val state: String, val createdAtMs: Long, val lastChangeMs: Long,
+  val id: Long,
+  val name: String,
+  val state: String,
+  val createdAtMs: Long,
+  val lastChangeMs: Long,
 )
 
-/** Strict allowlist parser for the page-world diagnostics snapshot. */
+/**
+ * Strict allowlist parser for worker diagnostics snapshots. The snapshot crosses the addon bridge
+ * from the page world, so only known primitive fields are accepted and every value is
+ * bounds-checked before display.
+ */
 internal object WorkerDiagnosticsParser {
   const val MAX_WORKERS = 512
   private const val MAX_COUNT = 1000000000L
@@ -31,6 +52,7 @@ internal object WorkerDiagnosticsParser {
   private val KNOWN_STATES = setOf("booting", "ready", "failed", "terminated")
   private val NAME_PATTERN = Regex("[^A-Za-z0-9._-]")
 
+  /** Parses a sanitized snapshot map; returns null when required fields are missing. */
   fun parse(snapshot: Any?): WorkerDiagnosticsSnapshot? {
     if (snapshot !is Map<*, *>) return null
     val totals = snapshot["totals"] as? Map<*, *> ?: return null
@@ -106,8 +128,9 @@ internal object WorkerDiagnosticsParser {
     return NAME_PATTERN.replace(value, "").take(MAX_NAME_CHARS).ifEmpty { DEFAULT_WORKER_NAME }
   }
 
-  private fun safeState(value: Any?): String =
-    if (value is String && value in KNOWN_STATES) value else UNKNOWN_STATE
+  private fun safeState(value: Any?): String {
+    return if (value is String && value in KNOWN_STATES) value else UNKNOWN_STATE
+  }
 }
 
 /** Read-only request seam so diagnostics UI states can be exercised without GeckoView. */
