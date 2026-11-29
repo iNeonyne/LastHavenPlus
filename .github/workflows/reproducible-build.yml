@@ -114,7 +114,7 @@ jobs:
       - name: Verify project rights, third-party notices and GeckoView about:license inventory in unsigned APK
         if: matrix.build_id == 'a'
         run: |
-          python3 reproducible-output/apk/unsigned.apk <<'PY'
+          python3 - reproducible-output/apk/unsigned.apk <<'PY'
           import sys
           import zipfile
 
