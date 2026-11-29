@@ -464,7 +464,10 @@ internal fun DiagnosticsScreen(
 }
 
 @Composable
-private fun WorkerDiagnosticsSection(controller: AddonBridgeController) {
+internal fun WorkerDiagnosticsSection(
+  controller: WorkerDiagnosticsProvider,
+  pollIntervalMs: Long = 5_000L,
+) {
   var snapshot by remember { mutableStateOf<WorkerDiagnosticsSnapshot?>(null) }
   var unavailable by remember { mutableStateOf(false) }
   var pending by remember { mutableStateOf(false) }
@@ -488,7 +491,7 @@ private fun WorkerDiagnosticsSection(controller: AddonBridgeController) {
   LaunchedEffect(controller) {
     refresh()
     while (isActive) {
-      delay(5_000)
+      delay(pollIntervalMs)
       if (started) refresh()
     }
   }
