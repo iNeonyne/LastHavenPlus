@@ -63,9 +63,11 @@ fun AddonManagerScreen(
   onConfirmReplacement: () -> Unit = {},
   onCancelReplacement: () -> Unit = {},
   showAddonRuntimeNotice: Boolean = false,
+  confirmBeforeEnable: Boolean = true,
 ) {
   val dependencyReport = remember(snapshot) { AddonDependencyAnalyzer.analyze(snapshot.addons) }
   var pendingRemoval by remember { mutableStateOf<String?>(null) }
+  var pendingEnable by remember { mutableStateOf<String?>(null) }
   var selectedDetails by remember { mutableStateOf<AddonLibraryItem?>(null) }
   Column(
     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -183,7 +185,19 @@ fun AddonManagerScreen(
             addon = addon,
             dependencyReport = dependencyReport,
             busy = busy,
-            onToggle = { enabled -> onToggle(addon.folder, enabled) },
+            onToggle = { enabled ->
+              if (
+                SettingsPreferencePolicy.shouldConfirmAddonEnable(
+                  confirmationEnabled = confirmBeforeEnable,
+                  currentlyEnabled = addon.enabled,
+                  requestedEnabled = enabled,
+                )
+              ) {
+                pendingEnable = addon.folder
+              } else {
+                onToggle(addon.folder, enabled)
+              }
+            },
             onDetails = { selectedDetails = addon },
             onExport = { onExport(addon.folder) },
             onRemove = { pendingRemoval = addon.folder },
@@ -222,6 +236,28 @@ fun AddonManagerScreen(
       addon = addon,
       dependencyReport = dependencyReport,
       onDismiss = { selectedDetails = null },
+    )
+  }
+  pendingEnable?.let { folder ->
+    AlertDialog(
+      onDismissRequest = { pendingEnable = null },
+      title = { Text(stringResource(R.string.addon_manager_enable_confirm_title)) },
+      text = { Text(stringResource(R.string.addon_manager_enable_confirm_message, folder)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingEnable = null
+            onToggle(folder, true)
+          },
+        ) {
+          Text(stringResource(R.string.addon_manager_enable_confirm_action))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingEnable = null }) {
+          Text(stringResource(R.string.addon_manager_cancel))
+        }
+      },
     )
   }
   pendingRemoval?.let { folder ->
