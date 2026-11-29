@@ -333,7 +333,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Cancel").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
-    compose.onNodeWithText(preservedEntry, substring = true).assertIsDisplayed()
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
 
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear").performClick()
