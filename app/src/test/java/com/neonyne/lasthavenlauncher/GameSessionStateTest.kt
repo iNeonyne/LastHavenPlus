@@ -57,9 +57,10 @@ class GameSessionStateTest {
   @Test
   fun `starting after process termination creates a fresh session`() {
     val crashed =
-      state(hasSession = true, sessionOpen = false, hasLoadedGame = true).copy(
-        sessionCrashed = true,
-      )
+      state(hasSession = true, sessionOpen = false, hasLoadedGame = true)
+        .copy(
+          sessionCrashed = true,
+        )
 
     assertEquals(
       GameSessionStartDecision.CreateNewSession,
