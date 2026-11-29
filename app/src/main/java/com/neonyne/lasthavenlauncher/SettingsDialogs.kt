@@ -472,7 +472,7 @@ internal fun WorkerDiagnosticsSection(
   var unavailable by remember { mutableStateOf(false) }
   var pending by remember { mutableStateOf(false) }
   val viewContext = LocalContext.current
-  val started = rememberLifecycleStarted(viewContext as? LifecycleOwner)
+  val started = rememberLifecycleStarted(viewContext as? LifecycleOwner)\n  val latestStarted = rememberUpdatedState(started)
 
   fun refresh() {
     if (pending) return
