@@ -144,6 +144,24 @@
     <string tools:ignore="MissingTranslation" name="settings_open_diagnostics">App diagnostics</string>
 
     <string tools:ignore="MissingTranslation" name="diagnostics_title">App diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="action_check_connection">Check connection</string>
+    <string tools:ignore="MissingTranslation" name="connection_title">Connection diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="connection_scope">Looks up the configured game host and makes a direct HTTPS request for headers from its website root. Game servers, login, WebSockets, gameplay and the update service are outside this check.</string>
+    <string tools:ignore="MissingTranslation" name="connection_update_scope">The connection check tests the game website only.</string>
+    <string tools:ignore="MissingTranslation" name="connection_checking">Checking connection…</string>
+    <string tools:ignore="MissingTranslation" name="connection_summary">DNS: %1$s\nHTTPS: %2$s</string>
+    <string tools:ignore="MissingTranslation" name="connection_include_in_share">Include connection results when sharing logs</string>
+    <string tools:ignore="MissingTranslation" name="connection_invalid_url">Unavailable (invalid game URL)</string>
+    <string tools:ignore="MissingTranslation" name="connection_no_network">No active network with internet capability. Check Wi-Fi or mobile data.</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_passed">Passed</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_failed">Couldn’t resolve the game host</string>
+    <string tools:ignore="MissingTranslation" name="connection_timeout">Timed out</string>
+    <string tools:ignore="MissingTranslation" name="connection_unavailable">Unavailable</string>
+    <string tools:ignore="MissingTranslation" name="connection_skipped">Skipped</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_passed">Reached website (HTTP %1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_http_error">Website responded with an HTTP error (%1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_tls_error">Secure connection failed (TLS error)</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_unavailable">Couldn’t get an HTTPS response from the game host</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_log_section">Local diagnostic log</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_privacy_hint">Logs are stored on this device. Review them before sharing.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_loading">Loading diagnostic logs…</string>

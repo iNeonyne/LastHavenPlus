@@ -64,7 +64,11 @@ internal object LauncherNavigationPolicy {
 
   fun openDiagnostics(state: LauncherNavigationState): LauncherNavigationState {
     if (state.screen == Screen.Diagnostics) return state
-    return state.copy(screen = Screen.Diagnostics, menuVisible = false)
+    return state.copy(
+      screen = Screen.Diagnostics,
+      menuVisible = false,
+      diagnosticsReturnScreen = state.screen,
+    )
   }
 
   fun openUpdate(
