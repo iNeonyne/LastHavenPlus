@@ -113,7 +113,6 @@ private fun GameMenuWidePreview() {
   GameMenuScreen(
     onReload = {},
     onSettings = {},
-    onAddonManager = {},
     onReturnToGame = {},
   )
 }
