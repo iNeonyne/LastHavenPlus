@@ -951,8 +951,9 @@ internal fun DiagnosticsScreen(
     }
   val summary =
     (currentState as? DiagnosticsState.Loaded)?.content?.let(::summarizeDiagnosticEntries)
+  val locale = LocalConfiguration.current.locales[0]
   val updatedAtText = lastUpdatedAt?.let {
-    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it))
+    SimpleDateFormat("HH:mm:ss", locale).format(Date(it))
   }
 
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
