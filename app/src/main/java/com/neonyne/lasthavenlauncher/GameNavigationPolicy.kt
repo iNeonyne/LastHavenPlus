@@ -8,7 +8,8 @@ package com.neonyne.lasthavenlauncher
  */
 internal object GameNavigationPolicy {
   /** Every destination is permitted by the application policy. */
-  @Suppress("UNUSED_PARAMETER") fun allows(url: String): Boolean = true
+  @Suppress("UNUSED_PARAMETER")
+  fun allows(url: String): Boolean = true
 
   /**
    * GeckoView progress callbacks do not include a request ID. With unrestricted destinations,
