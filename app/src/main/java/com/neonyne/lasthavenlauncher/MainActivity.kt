@@ -624,6 +624,7 @@ private fun LastHavenApp(
               loadErrorCategory = gameUiState.loadErrorCategory,
               loadErrorCode = gameUiState.loadErrorCode,
               onRetry = reloadGame,
+              onCancelNavigation = { gameSessionController.cancelNavigation() },
               onRestore = reloadGame,
               onCheckConnection = openAndCheckConnection,
             )
