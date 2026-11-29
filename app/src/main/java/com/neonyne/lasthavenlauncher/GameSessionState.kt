@@ -115,7 +115,9 @@ object GameSessionActions {
   fun onLocationChange(state: GameSessionUiState, url: String?): GameSessionUiState =
     state.copy(
       showAddonRuntimeNotice =
-        url != null && GameNavigationPolicy.allows(url) && !AddonRuntimeOriginPolicy.allows(url),
+        url != null &&
+          AddonRuntimeOriginPolicy.isGameSite(url) &&
+          !AddonRuntimeOriginPolicy.allows(url),
     )
 
   /** A page load started; any prior failure signal is superseded. */
@@ -195,7 +197,6 @@ internal enum class GameNavigationStatus {
   Loaded,
   Failed,
   Cancelled,
-  TimedOut,
 }
 
 /**
@@ -236,7 +237,14 @@ internal class GameNavigationAttempt(
     return success
   }
 
-  fun timeout(): Boolean = finish(GameNavigationStatus.TimedOut)
+  /**
+   * Terminal decision for a page stop that was never matched by [onPageStart]: a failed stop cannot
+   * be followed by a started load, so the attempt fails instead of waiting for its timeout; a
+   * successful stop stays pending so a late stop from a previous navigation cannot falsely complete
+   * this attempt. Returns null when the attempt must keep waiting for a GeckoView callback.
+   */
+  fun onUnmatchedPageStop(success: Boolean): Boolean? =
+    if (success) null else if (finish(GameNavigationStatus.Failed)) false else null
 
   fun cancel(): Boolean = finish(GameNavigationStatus.Cancelled)
 
@@ -246,8 +254,7 @@ internal class GameNavigationAttempt(
     if (
       status == GameNavigationStatus.Loaded ||
         status == GameNavigationStatus.Failed ||
-        status == GameNavigationStatus.Cancelled ||
-        status == GameNavigationStatus.TimedOut
+        status == GameNavigationStatus.Cancelled
     ) {
       return false
     }
