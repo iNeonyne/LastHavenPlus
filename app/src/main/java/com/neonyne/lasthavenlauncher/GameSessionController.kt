@@ -46,6 +46,10 @@ class GameSessionController {
   private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
   private var reloadTimeout: Runnable? = null
   private var navigationTimeout: Runnable? = null
+  private var ignoreLateNavigationCallbacks = false
+  private var processRecoveryTimeout: Runnable? = null
+  private var processRecoveryAction: (() -> Unit)? = null
+  private var processRecoveryAttempts = 0
   private var onReloadSuccess: (() -> Unit)? = null
   private var isLoading by mutableStateOf(false)
   private var pageLoadFailed by mutableStateOf(false)
@@ -155,8 +159,15 @@ class GameSessionController {
     navigationTimeout = null
     navigationAttempt?.cancel()
     navigationAttempt = null
+    processRecoveryTimeout?.let(handler::removeCallbacks)
+    processRecoveryTimeout = null
+    processRecoveryAction = null
     onReloadSuccess = null
     reloadAttempt = null
+  }
+
+  internal fun setProcessRecoveryAction(action: () -> Unit) {
+    processRecoveryAction = action
   }
 
   private fun beginNavigation(
@@ -166,11 +177,13 @@ class GameSessionController {
     request: () -> Unit,
   ) {
     val attempt = GameNavigationAttempt(gameUrl, callbackGate.generation)
+    ignoreLateNavigationCallbacks = false
     navigationAttempt = attempt
     val timeout = Runnable {
       if (navigationAttempt === attempt && attempt.timeout()) {
         navigationAttempt = null
         navigationTimeout = null
+        ignoreLateNavigationCallbacks = true
         transition { GameSessionActions.onPageStop(it, success = false) }
         Diagnostics.warn(context, TAG, attempt.diagnostic("navigation timed out"))
       }
@@ -187,6 +200,13 @@ class GameSessionController {
         handler.removeCallbacks(timeout)
         navigationTimeout = null
         navigationAttempt = null
+        ignoreLateNavigationCallbacks = true
+        if (reloadAttempt != null) {
+          reloadTimeout?.let(handler::removeCallbacks)
+          reloadTimeout = null
+          reloadAttempt = null
+          onReloadSuccess = null
+        }
         transition { GameSessionActions.onPageStop(it, success = false) }
         Diagnostics.warn(
           context,
@@ -267,6 +287,7 @@ class GameSessionController {
   }
 
   private fun handleProcessFailure(context: Context, message: String) {
+    if (sessionCrashed) return
     val attempt = navigationAttempt
     attempt?.fail()
     if (reloadAttempt != null || attempt != null) {
@@ -279,7 +300,22 @@ class GameSessionController {
       )
     }
     transition(GameSessionActions::onProcessFailure)
-    Diagnostics.error(context, TAG, message)
+    Diagnostics.error(context, TAG, attempt?.diagnostic(message) ?: message)
+    scheduleProcessRecovery(context)
+  }
+
+  private fun scheduleProcessRecovery(context: Context) {
+    if (processRecoveryAttempts >= 1 || processRecoveryAction == null) return
+    processRecoveryAttempts += 1
+    val timeout = Runnable {
+      processRecoveryTimeout = null
+      if (!sessionCrashed) return@Runnable
+      val recover = processRecoveryAction ?: return@Runnable
+      Diagnostics.warn(context, TAG, "GeckoView automatic recovery attempt $processRecoveryAttempts")
+      recover()
+    }
+    processRecoveryTimeout = timeout
+    handler.postDelayed(timeout, 1_000L)
   }
 
   private fun setupGeckoDelegates(
@@ -294,6 +330,7 @@ class GameSessionController {
         override fun onPageStart(session: GeckoSession, url: String) {
           if (isStaleSessionCallback() || sessionCrashed || url == "about:blank") return
           val attempt = navigationAttempt
+          if (attempt == null && ignoreLateNavigationCallbacks) return
           val matchedAttempt = attempt?.onPageStart(callbackGeneration, url) == true
           transition(GameSessionActions::onPageStart)
           startup.begin()
@@ -308,6 +345,7 @@ class GameSessionController {
         override fun onPageStop(session: GeckoSession, success: Boolean) {
           if (isStaleSessionCallback() || sessionCrashed) return
           val attempt = navigationAttempt
+          if (attempt == null && ignoreLateNavigationCallbacks) return
           if (attempt != null) {
             val navigationSucceeded = attempt.onPageStop(callbackGeneration, success) ?: return
             navigationTimeout?.let(handler::removeCallbacks)
@@ -320,6 +358,8 @@ class GameSessionController {
             onReloadSuccess = null
             transition { GameSessionActions.onPageStop(it, navigationSucceeded) }
             if (navigationSucceeded) {
+              processRecoveryAttempts = 0
+              ignoreLateNavigationCallbacks = false
               Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
               completed?.invoke()
             } else {
