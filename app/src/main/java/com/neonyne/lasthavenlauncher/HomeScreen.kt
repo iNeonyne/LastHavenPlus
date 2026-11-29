@@ -230,7 +230,7 @@ private fun HomeActions(
         Button(
           onClick = {
             // Haptic confirmation for the explicit Play action only.
-            LauncherHapticsPolicy.performPlayFeedback(hapticsEnabled) {
+            LauncherHapticsPolicy.performPlayFeedback(enabled = hapticsEnabled) {
               restrainedActionFeedback(hapticView)
             }
             onStartGame()
