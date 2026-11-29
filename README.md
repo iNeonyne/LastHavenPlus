@@ -2,7 +2,7 @@
 
 LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthavens.com/play), the browser-based Wrath of the Lich King game.
 
-**This is not a full World of Warcraft client.** LastHavenPlus is essentially an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
+**This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
 - **Latest stable release:** [v2.5.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.5.0)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
@@ -10,7 +10,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 ## Important disclaimer
 
-This project is developed with AI assistance. Parts of its source code, documentation and tests may be AI-generated or AI-modified. AI assistance does not imply endorsement by Lasthavens or by the authors of third-party projects.
+This project is developed and maintained separately with AI assistance. Parts of its source code, documentation and tests may be AI-generated or AI-modified. AI assistance does not imply endorsement by Lasthavens or by the authors of third-party projects.
 
 LastHavenPlus is an unofficial third-party launcher. It is not the game itself, does not operate the Lasthavens realm, and is not affiliated with or endorsed by Blizzard Entertainment.
 
@@ -20,7 +20,7 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
-| Browser engine | Mozilla GeckoView 161 Stable |
+| Browser engine | Mozilla GeckoView 161 |
 | UI | Kotlin and Jetpack Compose |
 | Application ID | `com.neonyne.lasthavenlauncher` |
 
@@ -31,10 +31,10 @@ The application ID and established release-signing identity are preserved so exi
 - Opens the Lasthavens game website inside an Android app.
 - Provides a native Android launcher shell and settings.
 - Uses an app-private GeckoView browser profile.
-- Provides user-initiated app update checks and Android package installer handoff.
-- Includes local addon ZIP import, export and library management. Addons are not activated inside the game in stable v2.5.0.
+- Provides user-initiated app update checks and Android package-installer handoff.
+- Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
 
-The game still runs as a website. An internet connection and a Lasthavens account are required. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine.
+The game still runs as a website. An internet connection and a Lasthavens account are required. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
 
 ## Installation and updates
 
@@ -42,8 +42,8 @@ Download the ARM64 APK from the [latest GitHub release](https://github.com/iNeon
 
 ## Credits and acknowledgements
 
-- **Original game website:** Lasthavens and the Lasthavens team created and maintain the hosted game website. This project launches their website; it does not claim ownership of their game, website, code or assets. See the [Lasthavens website](https://lasthavens.com/play) and its [terms](https://lasthavens.com/terms).
-- **Addon manager:** [Jamba777/lasthavens-addon-manager](https://github.com/Jamba777/lasthavens-addon-manager), an addon manager project for the Lasthavens WoTLK game, distributed under the MIT License. Its authors retain their original copyright and license.
+- **Original game website:** [Lasthavens](https://lasthavens.com) and the Lasthavens team created and maintain the hosted game website. This project launches their website; it does not claim ownership of their game, website, code or assets. See the [Lasthavens terms](https://lasthavens.com/terms).
+- **Addon manager:** [Jamba777/lasthavens-addon-manager](https://github.com/Jamba777/lasthavens-addon-manager), by Jamba777, an addon manager project for the Lasthavens WoTLK game, distributed under the MIT License. Its authors retain their original copyright and license.
 
 ## Licenses and third-party notices
 

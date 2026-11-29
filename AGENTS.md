@@ -26,6 +26,10 @@ Vibe and IB implement only existing GitHub issues explicitly assigned by Chaty. 
 
 IB may perform a review only when Chaty explicitly assigns that review. Neither agent may merge, push to `beta` or `main`, change issue ownership labels, reassign work, or modify another agent's branch without explicit authorization.
 
+### CodeRabbit — review and fix agent
+
+CodeRabbit may implement fixes and review work explicitly assigned by Chaty using the `coderabbit-fix` ownership label. For assigned issues, it may make scoped changes on its own task branch, add or update tests, report validation results, and open a PR targeting `beta`. It may also review PRs and fix findings within an explicitly assigned scope. It must not merge PRs, push to shared branches, reassign issues, or change ownership labels. Chaty independently reviews the complete diff, validates findings and CI, and owns integration.
+
 ### Other named agents
 
 Other agents have contributor-level permissions only. They may implement an issue assigned to their exact identity by Chaty, on their own task branch, and hand off through a PR to `beta`. They receive no additional authority by default.
@@ -40,9 +44,10 @@ Every open issue has exactly one **active ownership label**:
 | `agent:chaty` | Owned or coordinated by Chaty, including triage, integration and dependency sequencing |
 | `agent:vibe` | Explicitly assigned to Vibe; implementation may start within the issue scope |
 | `agent:ib` | Explicitly assigned to IB; implementation may start within the issue scope |
+| `coderabbit-fix` | Explicitly assigned to CodeRabbit for scoped fixes and review; Chaty must explicitly authorize each assignment |
 | `agent:review` | Submitted for Chaty's review and integration |
 
-**There is no `agent:queued` or `agent:owner` label. All project work and decisions are handled by agents; Chaty coordinates owner-level questions through the configured agent workflow.** An open issue waiting for a dependency or a turn keeps its actual owner label. Record the dependency, why work cannot start yet, and the next action in the issue body or latest valid comment. Waiting does not create a second status label.
+**There is no `agent:queued` or `agent:owner` label. All project work and decisions are handled by agents; Chaty coordinates owner-level questions through the configured agent workflow.** An open issue waiting for a dependency or a turn keeps its actual owner label. `coderabbit-fix` is reserved for explicitly authorized CodeRabbit fixes and review work. Record the dependency, why work cannot start yet, and the next action in the issue body or latest valid comment. Waiting does not create a second status label.
 
 `agent:blocked` is reserved for issues closed for a reason other than successful merging; it is a historical closure marker, not an open-issue owner or queue state. On a successful merge, Chaty records the merge commit and closes the issue as completed without `agent:blocked`. For any other closure, use `agent:blocked`.
 

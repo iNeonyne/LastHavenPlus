@@ -30,6 +30,8 @@ internal object UpdateDownloadPolicy {
             val count = source.read(buffer)
             if (count < 0) break
             if (count == 0) {
+              // Defensive progress for provider-backed streams that return zero for non-empty
+              // reads.
               val singleByte = source.read()
               if (singleByte < 0) break
               totalBytes++

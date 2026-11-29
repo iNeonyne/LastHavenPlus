@@ -55,7 +55,12 @@ internal class AddonBridgeController(
   @Volatile private var payloadErrorCode: String? = null
 
   /** Refreshes the validated payload before a new game navigation can request it. */
-  fun refreshSnapshot(onComplete: (Boolean) -> Unit = {}) {
+  fun refreshSnapshot(requireFresh: Boolean = false, onComplete: (Boolean) -> Unit = {}) {
+    if (requireFresh && snapshotInFlight) {
+      // An earlier read may have captured the library before the latest addon changes.
+      snapshotCallbacks += { refreshSnapshot(onComplete = onComplete) }
+      return
+    }
     snapshotCallbacks += onComplete
     if (snapshotInFlight) return
 
@@ -322,12 +327,18 @@ internal class AddonBridgeController(
       "getLoadOrder" -> {
         val snapshot =
           cachedSnapshot ?: return AddonBridgeProtocol.error(request.requestId, "unavailable")
+        val manifest =
+          cachedPayloadManifest
+            ?: return AddonBridgeProtocol.error(
+              request.requestId,
+              payloadErrorCode ?: "unavailable",
+            )
         val plan = AddonRuntimePlanner.plan(snapshot)
         AddonBridgeProtocol.loadOrder(
           request.requestId,
-          plan.bundleRevision,
-          plan.orderedAddons.map { it.folder },
-          plan.blockedAddons.keys.toList(),
+          manifest.revision,
+          manifest.addonFolders,
+          plan.blockedAddons.keys.toList() + manifest.blockedAtRuntime.keys,
         ) ?: AddonBridgeProtocol.error(request.requestId, "tooManyAddons")
       }
       "getBundleInfo" -> {
@@ -466,9 +477,7 @@ internal class AddonBridgeController(
   }
 
   /**
-   * Serves the bootstrap plan asynchronously (issue #245): TOC entry-point extraction reads the
-   * library from disk, so it runs on the worker executor under the shared library lock and answers
-   * through the same pending-request/generation guards as file chunks.
+   * Serves the validated manifest's entry points through the pending-request and generation guards.
    */
   private fun handleBootstrapPlan(
     request: AddonBridgeProtocol.AddonBridgeRequest,
@@ -497,15 +506,17 @@ internal class AddonBridgeController(
       worker.execute {
         val response = runCatching {
           val plan = AddonRuntimePlanner.plan(snapshot)
-          val entryPoints = payloadProvider.entryPoints(manifest)
           val entries =
-            plan.orderedAddons.map {
-              AddonBridgeProtocol.BootstrapAddonEntry(it.folder, entryPoints[it.folder].orEmpty())
+            manifest.entryPoints.map { (folder, paths) ->
+              AddonBridgeProtocol.BootstrapAddonEntry(folder, paths)
             }
           val blocked =
             plan.blockedAddons.map { (folder, reason) ->
               AddonBridgeProtocol.BlockedAddon(folder, blockedReasonCode(reason))
-            }
+            } +
+              manifest.blockedAtRuntime.map { (folder, reason) ->
+                AddonBridgeProtocol.BlockedAddon(folder, reason)
+              }
           AddonBridgeProtocol.bootstrapPlan(
             request.requestId,
             manifest.revision,

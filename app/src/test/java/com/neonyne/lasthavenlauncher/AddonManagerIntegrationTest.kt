@@ -30,9 +30,21 @@ class AddonManagerIntegrationTest {
     assertTrue(main.contains("addonReloadRequired = true"))
     val reload =
       main.substringAfter("val reloadGame: () -> Unit =").substringBefore("val loadGameUrl:")
-    assertTrue(reload.contains("if (refreshed)"))
-    assertTrue(reload.contains("gameSessionController.reloadGame(context, gameUrl)"))
-    assertTrue(reload.contains("addonReloadRequired = false"))
+    assertTrue(
+      reload.contains(
+        "if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false",
+      ),
+    )
+    val controller = source("GameSessionController.kt")
+    val pageStop =
+      controller.substringAfter("override fun onPageStop").substringBefore("override fun onCrash")
+    assertTrue(pageStop.contains("attempt.onPageStop(callbackGeneration, success) ?: return"))
+    assertTrue(
+      pageStop
+        .substringAfter("if (reloadSucceeded)")
+        .substringBefore("else")
+        .contains("completed?.invoke()"),
+    )
   }
 
   @Test
@@ -76,6 +88,24 @@ class AddonManagerIntegrationTest {
     assertTrue(host.contains("CompletableFuture<Boolean>()"))
     assertTrue(screen.contains("folders.forEach"))
     assertTrue(screen.contains("onCancelReplacement"))
+  }
+
+  @Test
+  fun runtimeNoticeNavigationIgnoresCallbacksFromReplacedOrCrashedSessions() {
+    val controller = source("GameSessionController.kt")
+    assertTrue(
+      controller.contains(
+        "fun isStaleSessionCallback(): Boolean = !callbackGate.accepts(callbackGeneration)",
+      ),
+    )
+    val locationChange =
+      controller
+        .substringAfter("override fun onLocationChange")
+        .substringBefore("override fun onLoadRequest")
+    val guard = locationChange.indexOf("if (isStaleSessionCallback() || sessionCrashed) return")
+    val update =
+      locationChange.indexOf("transition { GameSessionActions.onLocationChange(it, url) }")
+    assertTrue(guard >= 0 && update > guard)
   }
 
   @Test

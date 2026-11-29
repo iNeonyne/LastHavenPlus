@@ -93,8 +93,9 @@ class AddonRuntimePayloadProviderTest {
 
   @Test
   fun disabledAndDependencyBlockedAddonsAreNotIncluded() = withRoot { root ->
-    val disabledDirectory = writeAddon(root, "Disabled", mapOf("Disabled.toc" to byteArrayOf(1)))
-    val missingDirectory = writeAddon(root, "MissingDep", mapOf("MissingDep.toc" to byteArrayOf(2)))
+    val disabledDirectory = writeAddon(root, "Disabled", mapOf("Disabled.toc" to "#".toByteArray()))
+    val missingDirectory =
+      writeAddon(root, "MissingDep", mapOf("MissingDep.toc" to "#".toByteArray()))
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
@@ -112,7 +113,7 @@ class AddonRuntimePayloadProviderTest {
 
   @Test
   fun isolatesFilesLargerThanRuntimeFileLimitAndKeepsValidAddons() = withRoot { root ->
-    val largeDirectory = writeAddon(root, "LargeFile", mapOf("LargeFile.toc" to byteArrayOf(1)))
+    val largeDirectory = writeAddon(root, "LargeFile", mapOf("LargeFile.toc" to "#".toByteArray()))
     val large = File(largeDirectory, "large.bin")
     RandomAccessFile(large, "rw").use {
       it.setLength(AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES + 1)
@@ -122,10 +123,12 @@ class AddonRuntimePayloadProviderTest {
         root,
         "ExactLimit",
         mapOf(
-          "ExactLimit.toc" to ByteArray(AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES.toInt()),
+          "ExactLimit.toc" to "#".toByteArray(),
+          "exact.bin" to ByteArray(AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES.toInt()),
         ),
       )
-    val boundaryDirectory = writeAddon(root, "OverLimit", mapOf("OverLimit.toc" to byteArrayOf(1)))
+    val boundaryDirectory =
+      writeAddon(root, "OverLimit", mapOf("OverLimit.toc" to "#".toByteArray()))
     RandomAccessFile(File(boundaryDirectory, "over.bin"), "rw").use {
       it.setLength(AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES + 1)
     }
@@ -144,15 +147,14 @@ class AddonRuntimePayloadProviderTest {
     assertTrue(manifest.files.all { it.folder == "ExactLimit" })
     assertTrue(
       manifest.files.any {
-        it.path == "ExactLimit.toc" &&
-          it.sizeBytes == AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES
+        it.path == "exact.bin" && it.sizeBytes == AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES
       },
     )
   }
 
   @Test
   fun rejectsLibraryIndexMismatchAndUnsafePaths() = withRoot { root ->
-    val directory = writeAddon(root, "UnitFrame", mapOf("UnitFrame.toc" to byteArrayOf(1)))
+    val directory = writeAddon(root, "UnitFrame", mapOf("UnitFrame.toc" to "#".toByteArray()))
     val wrongCount = item("UnitFrame", directory).copy(filesCount = 2)
     assertThrows(AddonRuntimePayloadException::class.java) {
       AddonRuntimePayloadProvider(AddonLibraryRepository(root))
@@ -189,7 +191,7 @@ class AddonRuntimePayloadProviderTest {
       writeAddon(
         root,
         "LargeDependency",
-        mapOf("LargeDependency.toc" to byteArrayOf(1)),
+        mapOf("LargeDependency.toc" to "#".toByteArray()),
       )
     RandomAccessFile(File(oversizedDirectory, "oversized.lua"), "rw").use {
       it.setLength(AddonRuntimePayloadProvider.MAX_RUNTIME_FILE_BYTES + 1)
@@ -198,10 +200,10 @@ class AddonRuntimePayloadProviderTest {
       writeAddon(
         root,
         "Dependent",
-        mapOf("Dependent.toc" to byteArrayOf(2), "dependent.lua" to byteArrayOf(3)),
+        mapOf("Dependent.toc" to "#".toByteArray(), "dependent.lua" to byteArrayOf(3)),
       )
     val healthyDirectory =
-      writeAddon(root, "Independent", mapOf("Independent.toc" to byteArrayOf(4)))
+      writeAddon(root, "Independent", mapOf("Independent.toc" to "#".toByteArray()))
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
@@ -225,7 +227,7 @@ class AddonRuntimePayloadProviderTest {
     for (index in 0..AddonRuntimePayloadProvider.MAX_RUNTIME_FILES) {
       File(overflowDirectory, "file-$index.bin").writeBytes(byteArrayOf())
     }
-    val healthyDirectory = writeAddon(root, "Healthy", mapOf("Healthy.toc" to byteArrayOf(1)))
+    val healthyDirectory = writeAddon(root, "Healthy", mapOf("Healthy.toc" to "#".toByteArray()))
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
@@ -274,7 +276,7 @@ class AddonRuntimePayloadProviderTest {
     for (index in 0..AddonRuntimePayloadProvider.MAX_RUNTIME_ENTRIES_PER_ADDON) {
       assertTrue(File(directory, "empty-$index").mkdir())
     }
-    val healthyDirectory = writeAddon(root, "Healthy", mapOf("Healthy.toc" to byteArrayOf(1)))
+    val healthyDirectory = writeAddon(root, "Healthy", mapOf("Healthy.toc" to "#".toByteArray()))
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
@@ -309,7 +311,7 @@ class AddonRuntimePayloadProviderTest {
         root,
         "First",
         mapOf(
-          "First.toc" to byteArrayOf(1),
+          "First.toc" to "#".toByteArray(),
           "first.bin" to ByteArray(exactFileLimit),
         ),
       )
@@ -318,7 +320,7 @@ class AddonRuntimePayloadProviderTest {
         root,
         "Second",
         mapOf(
-          "Second.toc" to byteArrayOf(1),
+          "Second.toc" to "#".toByteArray(),
           "second.bin" to ByteArray(exactFileLimit),
         ),
       )
@@ -340,8 +342,8 @@ class AddonRuntimePayloadProviderTest {
         root,
         "DepCore",
         mapOf(
-          "DepCore.toc" to "## Interface: 30300\ncore.js\nmissing.lua\n".toByteArray(),
-          "core.js" to byteArrayOf(1),
+          "DepCore.toc" to "## Interface: 30300\nLIB\\Core.js\nlib/core.js\n".toByteArray(),
+          "Lib/Core.js" to byteArrayOf(1),
         ),
       )
     val uiDirectory =
@@ -349,7 +351,9 @@ class AddonRuntimePayloadProviderTest {
         root,
         "UnitFrame",
         mapOf(
-          "UnitFrame.toc" to "## Interface: 30300\ninit.js\nskin.css\n".toByteArray(),
+          "UnitFrame.toc" to
+            "\uFEFF## Dependencies: depcore\n## OptionalDeps: Absent\ninit.js\nskin.css\n"
+              .toByteArray(),
           "init.js" to byteArrayOf(1),
           "skin.css" to byteArrayOf(2),
         ),
@@ -357,19 +361,24 @@ class AddonRuntimePayloadProviderTest {
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
-        listOf(item("DepCore", coreDirectory), item("UnitFrame", uiDirectory)),
+        listOf(
+          item("UnitFrame", uiDirectory)
+            .copy(dependencies = listOf("depcore"), optionalDependencies = listOf("Absent")),
+          item("DepCore", coreDirectory),
+        ),
       )
     val provider = AddonRuntimePayloadProvider(AddonLibraryRepository(root))
     val manifest = provider.buildManifest(snapshot)
 
-    val entryPoints = provider.entryPoints(manifest)
+    val entryPoints = manifest.entryPoints
 
-    assertEquals(listOf("core.js"), entryPoints["DepCore"])
+    assertEquals(listOf("DepCore", "UnitFrame"), manifest.addonFolders)
+    assertEquals(listOf("Lib/Core.js"), entryPoints["DepCore"])
     assertEquals(listOf("init.js", "skin.css"), entryPoints["UnitFrame"])
   }
 
   @Test
-  fun entryPointsTreatsMissingOrMalformedTocAsEmptyWithoutFailing() = withRoot { root ->
+  fun missingOrMalformedTocAndRequiredDependentsAreExcluded() = withRoot { root ->
     val bareDirectory = writeAddon(root, "BareAddon", mapOf("core.js" to byteArrayOf(1)))
     val garbageDirectory =
       writeAddon(
@@ -383,20 +392,50 @@ class AddonRuntimePayloadProviderTest {
     val snapshot =
       AddonLibrarySnapshot(
         "revision",
-        listOf(item("BareAddon", bareDirectory), item("GarbageAddon", garbageDirectory)),
+        listOf(
+          item("BareAddon", bareDirectory),
+          item("GarbageAddon", garbageDirectory),
+          item(
+            "MissingFile",
+            writeAddon(root, "MissingFile", mapOf("MissingFile.toc" to "lost.lua".toByteArray())),
+          ),
+          item(
+            "BadHeader",
+            writeAddon(
+              root,
+              "BadHeader",
+              mapOf("BadHeader.toc" to "## Dependencies Missing".toByteArray()),
+            ),
+          ),
+          item("Dependent", bareDirectory).copy(dependencies = listOf("GarbageAddon")),
+        ),
       )
     val provider = AddonRuntimePayloadProvider(AddonLibraryRepository(root))
     val manifest = provider.buildManifest(snapshot)
 
-    val entryPoints = provider.entryPoints(manifest)
-
-    assertEquals(emptyList<String>(), entryPoints["BareAddon"])
-    assertEquals(emptyList<String>(), entryPoints["GarbageAddon"])
+    assertTrue(manifest.files.isEmpty())
+    assertTrue(manifest.addonFolders.isEmpty())
+    assertTrue(manifest.entryPoints.isEmpty())
+    assertEquals(
+      mapOf(
+        "BareAddon" to "invalidToc",
+        "GarbageAddon" to "invalidToc",
+        "BadHeader" to "invalidToc",
+        "MissingFile" to "invalidToc",
+        "Dependent" to "missingDependencies",
+      ),
+      manifest.blockedAtRuntime,
+    )
   }
 
   @Test
   fun revisionChangesWhenTheResourceInventoryChanges() = withRoot { root ->
-    val directory = writeAddon(root, "UnitFrame", mapOf("init.lua" to byteArrayOf(1)))
+    val directory =
+      writeAddon(
+        root,
+        "UnitFrame",
+        mapOf("UnitFrame.toc" to "init.lua".toByteArray(), "init.lua" to byteArrayOf(1)),
+      )
     val provider = AddonRuntimePayloadProvider(AddonLibraryRepository(root))
     val first =
       provider.buildManifest(
