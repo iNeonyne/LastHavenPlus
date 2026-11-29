@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1228,7 +1229,7 @@ private fun SettingsPageFrame(
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
-  BoxWithConstraints(modifier = Modifier.fillMaxSize().background(LocalLauncherPalette.current.ink)) {
+  BoxWithConstraints(modifier = Modifier.fillMaxSize().background(DesignTokens.ink)) {
     val widthDp = maxWidth.value.toInt()
     val maxContentWidth = LauncherLayoutPolicy.settingsContentMaxWidthDp(widthDp).dp
     val horizontalPadding = LauncherLayoutPolicy.pageHorizontalPaddingDp(widthDp).dp
