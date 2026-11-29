@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo
 data class GameplayUiState(
   val gameplay: Boolean,
   val immersive: Boolean,
+  val keepScreenAwake: Boolean = true,
 ) {
   companion object {
     /** Non-gameplay surfaces: Home, Settings, Diagnostics, Update and the game menu overlay. */
@@ -35,7 +36,7 @@ object GameplayUiPolicy {
 
   fun orientation(state: GameplayUiState): Int = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
-  fun keepScreenOn(state: GameplayUiState, enabled: Boolean = true): Boolean =
+  fun keepScreenOn(state: GameplayUiState, enabled: Boolean = state.keepScreenAwake): Boolean =
     SettingsPreferencePolicy.keepScreenAwake(state.gameplay, enabled)
 
   fun decorFitsSystemWindows(state: GameplayUiState): Boolean = !state.gameplay
