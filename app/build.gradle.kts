@@ -121,9 +121,11 @@ val verifyNoGooglePlayServicesInApk =
     signedApk.set(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   }
 
-tasks.named("assembleRelease") {
-  dependsOn(verifyNoGooglePlayServices)
-  finalizedBy(verifyNoGooglePlayServicesInApk)
+tasks.configureEach {
+  if (name == "assembleRelease") {
+    dependsOn(verifyNoGooglePlayServices)
+    finalizedBy(verifyNoGooglePlayServicesInApk)
+  }
 }
 
 // Asset-reading tests must be invalidated whenever bundled extension files change.
