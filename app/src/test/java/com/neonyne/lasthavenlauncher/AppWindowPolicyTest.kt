@@ -9,6 +9,19 @@ import org.junit.Test
 
 class AppWindowPolicyTest {
   @Test
+  fun coldLaunchStartsWithImmersiveLauncherPolicy() {
+    val initial = AppWindowPolicy.initialState()
+
+    assertEquals(AppWindowUiState.Launcher, initial)
+    assertFalse(AppWindowPolicy.systemBarsVisible(initial))
+    assertFalse(AppWindowPolicy.keepScreenOn(initial))
+    assertEquals(
+      ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+      AppWindowPolicy.orientation(initial),
+    )
+  }
+
+  @Test
   fun everySurfaceRequestsLandscapeOrientation() {
     assertEquals(
       ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
