@@ -132,9 +132,11 @@ val verifyNoGooglePlayServicesInApk =
     )
   }
 
-tasks.named("assembleRelease").configure {
-  dependsOn(verifyNoGooglePlayServices)
-  finalizedBy(verifyNoGooglePlayServicesInApk)
+tasks.configureEach {
+  if (name == "assembleRelease") {
+    dependsOn(verifyNoGooglePlayServices)
+    finalizedBy(verifyNoGooglePlayServicesInApk)
+  }
 }
 
 // Asset-reading tests must be invalidated whenever bundled extension files change.
