@@ -476,15 +476,13 @@ class GameSessionController {
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
           val attempt = navigationAttempt
+          val diagnostic =
+            attempt?.diagnostic("load error $category (code " + error.code + ")")
+              ?: startup.event("Load error $category (code " + error.code + ")")
           if (attempt != null && attempt.fail()) {
             completeNavigation(context, attempt, succeeded = false)
           }
-          Diagnostics.warn(
-            context,
-            TAG,
-            navigationAttempt?.diagnostic("load error $category (code " + error.code + ")")
-              ?: startup.event("Load error $category (code " + error.code + ")"),
-          )
+          Diagnostics.warn(context, TAG, diagnostic)
           return null
         }
 
