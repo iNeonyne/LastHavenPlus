@@ -9,8 +9,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -282,6 +285,46 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Violet").performClick()
     assertEquals(listOf("royal-gold"), themes)
     assertEquals(listOf("violet"), accents)
+  }
+
+  @Test
+  fun diagnosticsClearRequiresConfirmationAndCancelPreservesLogs() {
+    val context = compose.activity.applicationContext
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        DiagnosticsScreen(
+          context = context,
+          connectionBusy = false,
+          connectionResult = null,
+          onCheckConnection = {},
+          onBack = {},
+        )
+      }
+    }
+
+    compose.waitUntil(5_000L) {
+      compose.onAllNodesWithText("Clear logs").fetchSemanticsNodes().isNotEmpty()
+    }
+    compose.onNodeWithText("Clear logs").performClick()
+
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose
+      .onNodeWithText(
+        "This permanently deletes all diagnostic logs stored on this device, including current " +
+          "and rotated files. This cannot be undone.",
+      )
+      .assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear").performClick()
+    compose.waitUntil(10_000L) {
+      compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
+    }
+    compose.onNodeWithText("Logs cleared.").assertIsDisplayed()
   }
 
   @Test
