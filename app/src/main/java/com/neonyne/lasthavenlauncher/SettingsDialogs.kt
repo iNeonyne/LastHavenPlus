@@ -668,9 +668,6 @@ private fun workerStateLabel(state: String): String =
     },
   )
 
-
-}
-
 @Composable
 // All launcher-owned update-page copy is sourced from default Android string resources.
 internal fun UpdateScreen(
