@@ -499,7 +499,6 @@ internal fun DiagnosticsScreen(
         Text(stringResource(R.string.diagnostics_share))
       }
     }
-  }
     val debuggable =
       remember(context) {
         (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -509,6 +508,10 @@ internal fun DiagnosticsScreen(
         WorkerDiagnosticsSection(workerDiagnosticsController)
       }
     }
+  }
+}
+
+@Composable
 internal fun WorkerDiagnosticsSection(
   controller: WorkerDiagnosticsProvider,
   pollIntervalMs: Long = 5_000L,
