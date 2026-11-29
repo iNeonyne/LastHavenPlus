@@ -2416,7 +2416,14 @@ test("worker diagnostics assigns stable session-local ids and sanitizes names", 
 test("worker diagnostics snapshot is a bounded allowlist with no urls", () => {
   const { context, core } = createPageContext();
   vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
-  const snap = JSON.parse(JSON.stringify(core.workerDiagnosticsSnapshot()));
+  const rawSnapshot = core.workerDiagnosticsSnapshot();
+  assert.ok(Object.isFrozen(rawSnapshot));
+  assert.ok(Object.isFrozen(rawSnapshot.totals));
+  assert.ok(Object.isFrozen(rawSnapshot.requestPressure));
+  assert.ok(Object.isFrozen(rawSnapshot.mask));
+  assert.ok(Object.isFrozen(rawSnapshot.workers));
+  assert.ok(Object.isFrozen(rawSnapshot.workers[0]));
+  const snap = JSON.parse(JSON.stringify(rawSnapshot));
   assert.equal(snap.pthreadPool, null, "pthread occupancy is never claimed");
   assert.equal(snap.hardwareConcurrency, 4);
   const flat = JSON.stringify(snap);
