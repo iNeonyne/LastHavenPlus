@@ -356,10 +356,9 @@ fun DiagnosticsScreen(
     }
   val currentState = state
   var includeConnection by remember(connectionResult) { mutableStateOf(false) }
-  val connectionSummary =
-    connectionResult?.let {
-      stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
-    }
+  val connectionSummary = connectionResult?.let {
+    stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
+  }
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) state = log.execute(currentState.action)
