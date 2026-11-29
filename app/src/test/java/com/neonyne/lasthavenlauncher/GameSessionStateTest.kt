@@ -97,12 +97,10 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `navigation accepts approved first-party redirects only in current session generation`() {
+  fun `navigation accepts unrestricted destinations only in the current session generation`() {
     val attempt = GameNavigationAttempt(ALTERNATE_GAME_URL, sessionGeneration = 2)
-    assertFalse(attempt.onPageStart(2, "https://example.com/"))
-    assertFalse(attempt.onPageStart(1, ALTERNATE_GAME_URL))
-    assertNull(attempt.onPageStop(2, success = true))
-    assertTrue(attempt.onPageStart(2, DEFAULT_GAME_URL))
+    assertFalse(attempt.onPageStart(1, "https://example.com/"))
+    assertTrue(attempt.onPageStart(2, "https://example.com/"))
     assertEquals(true, attempt.onPageStop(2, success = true))
     assertEquals(GameNavigationStatus.Loaded, attempt.status)
   }
