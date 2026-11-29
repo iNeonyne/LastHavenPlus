@@ -646,7 +646,7 @@ test("worker count cap allows sixteen intercepted workers and rejects the sevent
   `, context);
   assert.equal(constructed.length, 16);
   assert.throws(() => {
-    new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
   }, /lh-worker-cap-reached/);
   assert.equal(constructed.length, 16, "the rejected worker must not reach the native constructor");
 });
