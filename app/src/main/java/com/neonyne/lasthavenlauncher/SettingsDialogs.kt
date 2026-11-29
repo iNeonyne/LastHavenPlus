@@ -83,6 +83,7 @@ fun SettingsScreen(
   onCheckUpdates: () -> Unit,
 ) {
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   val networkTimeLocale = LocalConfiguration.current.locales[0]
   var selectedDestination by remember { mutableStateOf(SettingsDestination.APPEARANCE) }
@@ -159,11 +160,9 @@ fun SettingsScreen(
             color = DesignTokens.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
-          InfoLine(
+          Text(
             stringResource(R.string.settings_game_engine),
-            stringResource(R.string.settings_value_not_available).let {
-              "Mozilla GeckoView 161 Stable"
-            },
+            color = DesignTokens.textSecondary,
           )
           OutlinedButton(
             onClick = { heapSnapshot = readHeapSnapshot() },
@@ -199,11 +198,7 @@ fun SettingsScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
           }
           OutlinedButton(
-            onClick = {
-              if (!refreshingStorage) {
-                // A fresh size sample is intentionally user-triggered after initial page entry.
-              }
-            },
+            onClick = { scope.launch { refreshStorage() } },
             modifier = Modifier.fillMaxWidth(),
             enabled = !refreshingStorage,
           ) {
@@ -350,7 +345,6 @@ fun SettingsScreen(
             showClearCacheConfirmation = false
             clearingCache = true
             cacheCleared = false
-            val scope = rememberCoroutineScope()
             scope.launch {
               val cleared = withContext(Dispatchers.IO) {
                 runCatching {
