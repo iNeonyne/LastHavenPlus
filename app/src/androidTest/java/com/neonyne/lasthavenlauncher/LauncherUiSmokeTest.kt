@@ -109,7 +109,7 @@ class LauncherUiSmokeTest {
   }
 
   @Test
-  fun settingsNavigationShowsSeparateGameNetworkAndApplicationDestinations() {
+  fun settingsNavigationShowsSixCategoriesAndKeepsExistingAdvancedActions() {
     var backCalls = 0
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -129,17 +129,51 @@ class LauncherUiSmokeTest {
       }
     }
 
-    compose.onNodeWithText("Game server").assertIsDisplayed()
-    compose.onNodeWithText("Network & storage").assertIsDisplayed()
-    compose.onNodeWithText("Network & storage").performClick()
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Appearance").assertIsDisplayed()
+    compose.onNodeWithText("Performance").performClick()
+    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+    compose.onNodeWithText("Addon preferences").performClick()
+    compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
+    compose.onNodeWithText("Storage & data").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
-    compose.onNodeWithText("Lifetime total (tracked)").assertIsDisplayed()
-    compose.onNodeWithText("Application").performClick()
-    compose.onNodeWithText("Game engine: Mozilla GeckoView 161 Stable").assertIsDisplayed()
+    compose.onNodeWithText("Gaming mode").performClick()
+    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Game server").assertIsDisplayed()
     compose.onNodeWithText("Check for updates").assertIsDisplayed()
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
+  }
+
+  @Test
+  fun addonManagerCanRequireConfirmationBeforeEnabling() {
+    val toggles = mutableListOf<Pair<String, Boolean>>()
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        AddonManagerScreen(
+          snapshot = AddonLibrarySnapshot(
+            revision = "test",
+            addons = listOf(addon(title = "Safe Addon", folder = "SafeAddon", enabled = false)),
+          ),
+          busy = false,
+          message = null,
+          onImport = {},
+          onToggle = { folder, enabled -> toggles += folder to enabled },
+          onExport = {},
+          onRemove = {},
+          onBack = {},
+          confirmBeforeEnable = true,
+        )
+      }
+    }
+
+    compose.onNodeWithContentDescription("Toggle Safe Addon").performClick()
+    compose.onNodeWithText("Enable addon?").assertIsDisplayed()
+    assertEquals(emptyList<Pair<String, Boolean>>(), toggles)
+    compose.onNodeWithText("Enable addon").performClick()
+    assertEquals(listOf("SafeAddon" to true), toggles)
   }
 
   private fun addon(
