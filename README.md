@@ -52,3 +52,5 @@ Original LastHavenPlus material is covered by [LICENSE](LICENSE). Third-party co
 The LastHavenPlus license does not grant rights to the Lasthavens website, game, or third-party assets.
 
 The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents what the emulator job validates and what it does not.
+
+The [addon mask buffer sharing](docs/MASK_SHARING.md) notes document how the compact block-index mask is shared with pthread workers and its measured versus theoretical sizes.

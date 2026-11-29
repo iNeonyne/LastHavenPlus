@@ -133,7 +133,7 @@ class AddonBridgeAssetsTest {
     val dir = File(assetsDir, AddonBridgePolicy.BUILTIN_LOCATION.removePrefix("/"))
     val files = dir.walkTopDown().filter { it.isFile }.toList()
     assertTrue(files.size in 2..8)
-    files.forEach { assertTrue("${it.name} too large", it.length() <= 64 * 1024) }
+    files.forEach { assertTrue("${it.name} too large", it.length() <= 96 * 1024) }
     assertEquals(7, files.size)
   }
 

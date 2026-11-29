@@ -123,7 +123,7 @@ function maskBufferFor(records) {
   return buffer.buffer;
 }
 
-function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) } = {}) {
+function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0), sharedBuffers = false } = {}) {
   const state = {
     timers: [],
     timerId: 0,
@@ -177,6 +177,7 @@ function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) }
     Uint8Array,
     Uint32Array,
     ArrayBuffer,
+    SharedArrayBuffer: sharedBuffers ? SharedArrayBuffer : undefined,
     __bridge: bridge,
     navigator: {
       storage: {
@@ -283,6 +284,7 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     Uint8Array,
     Uint32Array,
     ArrayBuffer,
+    SharedArrayBuffer,
     decodeURIComponent,
     console,
   });
@@ -1271,6 +1273,193 @@ test("worker rejects malformed mask records as a whole", () => {
       { start: 2, end: 4, value: 48, folderIndex: 0 },
       { start: 4, end: 5, value: 35, folderIndex: 1 },
     ]),
+  });
+  vm.runInContext("self.assignWasmImports(); self.wasmImports.WebVfsStoreIo(1, false, 0, 16)", context);
+  assert.ok(vm.runInContext("Array.from(self.wasmImports.HEAPU8).every((value) => value === 0)", context));
+});
+
+test("mask data is shared as one immutable buffer across workers when SharedArrayBuffer is available", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  for (let i = 0; i < 2; i += 1) {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  }
+  for (let attempt = 0; attempt < 100 && page.constructed.some((worker) => worker.posted.length === 0); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed.length, 2);
+  assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "both workers must boot");
+  const first = page.constructed[0].posted[0];
+  const second = page.constructed[1].posted[0];
+  assert.ok(first.data.maskBuffer instanceof SharedArrayBuffer);
+  assert.equal(first.data.maskBuffer, second.data.maskBuffer,
+    "both workers must observe the same immutable mask buffer");
+  assert.equal(first.transfer.length, 1, "a shared buffer must never appear in the transfer list");
+  assert.ok(first.transfer[0] instanceof FakePort);
+  const digitStart = new TextEncoder().encode("file\t").length;
+  const spans = Array.from(new Uint32Array(first.data.maskBuffer));
+  assert.equal(spans.length, 8);
+  assert.equal(spans[0], digitStart);
+  assert.equal(first.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, true);
+  assert.equal(stats.maskBytes, 32);
+  assert.equal(stats.maxMaskBytes, 1024 * 1024);
+  assert.equal(stats.maxTheoreticalAggregateBytes, 1024 * 1024 * 512);
+  assert.equal(stats.bootsServed, 2);
+  assert.equal(stats.fallbackCopies, 0);
+  assert.equal(stats.aggregateMaskBytesAllocated, 32);
+});
+
+test("mask data falls back to a per-worker copy without SharedArrayBuffer", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  for (let i = 0; i < 2; i += 1) {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  }
+  for (let attempt = 0; attempt < 100 && page.constructed.some((worker) => worker.posted.length === 0); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed.length, 2);
+  assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "both workers must boot");
+  const first = page.constructed[0].posted[0];
+  const second = page.constructed[1].posted[0];
+  assert.ok(first.data.maskBuffer instanceof ArrayBuffer);
+  assert.notEqual(first.data.maskBuffer, second.data.maskBuffer, "each worker must own its mask copy");
+  assert.equal(first.transfer.length, 2);
+  assert.ok(first.transfer[0] instanceof FakePort);
+  assert.ok(first.transfer[1] instanceof ArrayBuffer);
+  assert.equal(first.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, false);
+  assert.equal(stats.maskBytes, 32);
+  assert.equal(stats.bootsServed, 2);
+  assert.equal(stats.fallbackCopies, 2);
+  assert.equal(stats.aggregateMaskBytesAllocated, 96);
+});
+
+test("shared masks reduce aggregate allocation across a synthetic 16-worker workload", async () => {
+  const folders = ["Foo", "Bar", "Baz", "Qux", "Aux", "Toy", "Zip", "Lum"];
+  const text = folders
+    .map((folder) => "file\t123\tkind\tmeta\tInterface/AddOns/" + folder + "/a.lua\n")
+    .join("");
+  const addons = folders.map((folder) => ({ folder: folder, files: { "a.lua": base64Of("x") } }));
+  const bootWorkers = async (sharedBuffers) => {
+    const page = createPageContext({ opfsBytes: indexBytes(text), sharedBuffers });
+    page.setPayload({ revision: "a".repeat(64), addons });
+    for (let i = 0; i < 16; i += 1) {
+      vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+    }
+    for (
+      let attempt = 0;
+      attempt < 200 && page.constructed.some((worker) => worker.posted.length === 0);
+      attempt += 1
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "all 16 workers must boot");
+    return page.core.maskBootstrapStats();
+  };
+  const sharedStats = await bootWorkers(true);
+  const fallbackStats = await bootWorkers(false);
+  const maskBytes = sharedStats.maskBytes;
+  assert.equal(maskBytes, folders.length * 2 * 16);
+  assert.equal(sharedStats.shared, true);
+  assert.equal(sharedStats.fallbackCopies, 0);
+  assert.equal(sharedStats.aggregateMaskBytesAllocated, maskBytes);
+  assert.equal(fallbackStats.shared, false);
+  assert.equal(fallbackStats.fallbackCopies, 16);
+  assert.equal(fallbackStats.aggregateMaskBytesAllocated, maskBytes * 17);
+  assert.ok(sharedStats.aggregateMaskBytesAllocated < fallbackStats.aggregateMaskBytesAllocated);
+});
+
+test("replacing the addon bundle rebuilds the mask and resets boot stats", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed[0].posted[0].data.enabledFolders[0], "Foo");
+  assert.equal(page.core.maskBootstrapStats().bootsServed, 1);
+  page.setPayload({ revision: "b".repeat(64), addons: [{ folder: "Bar", files: { "b.lua": base64Of("y") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[1].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const boot = page.constructed[1].posted[0];
+  assert.equal(boot.data.enabledFolders[0], "Bar");
+  assert.equal(boot.data.maskError, null);
+  assert.equal(Array.from(new Uint32Array(boot.data.maskBuffer)).length, 0);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.bootsServed, 1, "bundle replacement must reset boot stats");
+  assert.equal(stats.maskBytes, 0);
+});
+
+test("worker masking accepts a shared mask buffer and masks guarded reads", () => {
+  const { core } = createPageContext();
+  const { scope, context, dispatchBoot } = bootWorkerScope(core, {
+    importScriptsImpl: (url) => {
+      scope.imported.push(url);
+      scope.assignCalls = 0;
+      scope.reads = [];
+      scope.assignWasmImports = function () {
+        scope.assignCalls += 1;
+        scope.wasmImports = {
+          WebVfsStoreIo: function (file, write, offset, count) {
+            scope.reads.push({ file: file, write: write, offset: offset, count: count });
+          },
+          HEAPU8: scope.heap || (scope.heap = new Uint8Array(16)),
+        };
+      };
+    },
+  });
+  const sharedMask = new SharedArrayBuffer(32);
+  new Uint32Array(sharedMask).set([2, 4, 48, 0, 8, 9, 35, 0]);
+  dispatchBoot(undefined, {
+    indexSize: 16,
+    enabledFolders: ["Foo"],
+    maskBuffer: sharedMask,
+  });
+  vm.runInContext(`
+    (function () {
+      self.assignWasmImports();
+      var imports = self.wasmImports;
+      imports.WebVfsStoreIo(1, false, 0, 12);
+      imports.WebVfsStoreIo(1, true, 0, 12);
+      imports.WebVfsStoreIo(2, false, 0, 12);
+    })()
+  `, context);
+  assert.equal(vm.runInContext("self.assignCalls", context), 1);
+  assert.equal(vm.runInContext("self.reads.length", context), 3);
+  const heap = vm.runInContext("Array.from(self.heap)", context);
+  assert.equal(heap[2], 48);
+  assert.equal(heap[3], 48);
+  assert.equal(heap[8], 35);
+  assert.equal(heap[0], 0);
+  assert.equal(heap[4], 0);
+});
+
+test("worker rejects malformed shared mask records as a whole", () => {
+  const { core } = createPageContext();
+  const { scope, context, dispatchBoot } = bootWorkerScope(core, {
+    importScriptsImpl: () => {
+      scope.wasmImports = { HEAPU8: new Uint8Array(16), WebVfsStoreIo: function () {} };
+      scope.assignWasmImports = function () {};
+    },
+  });
+  const sharedMask = new SharedArrayBuffer(32);
+  new Uint32Array(sharedMask).set([
+    2, 4, 48, 0,
+    4, 5, 35, 1,
+  ]);
+  dispatchBoot(undefined, {
+    indexSize: 16,
+    enabledFolders: ["Foo"],
+    maskBuffer: sharedMask,
   });
   vm.runInContext("self.assignWasmImports(); self.wasmImports.WebVfsStoreIo(1, false, 0, 16)", context);
   assert.ok(vm.runInContext("Array.from(self.wasmImports.HEAPU8).every((value) => value === 0)", context));
