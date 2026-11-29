@@ -340,7 +340,7 @@ private fun SettingsNavigationFrame(
 }
 
 @Composable
-fun DiagnosticsScreen(
+internal fun DiagnosticsScreen(
   context: Context,
   connectionBusy: Boolean,
   connectionResult: ConnectionCheck?,
