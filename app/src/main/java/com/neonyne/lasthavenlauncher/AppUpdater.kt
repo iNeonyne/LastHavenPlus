@@ -340,7 +340,7 @@ object AppUpdater {
               installedInfo.versionName == patch.baseVersion &&
               installedInfo.longVersionCode == patch.baseVersionCode
 
-          val verifyCandidate: (verifyDigest: Boolean) -> Unit = { verifyDigest ->
+          fun verifyCandidate(verifyDigest: Boolean) {
             check(temporaryApk.length() == update.size) {
               "Reconstructed APK size does not match the release manifest"
             }
