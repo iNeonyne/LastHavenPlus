@@ -321,10 +321,15 @@ class GameSessionController {
     Diagnostics.warn(
       context,
       TAG,
-      diagnosticAttempt?.diagnostic("content process failure") ?: "GeckoView content process failure",
+      diagnosticAttempt?.diagnostic("content process failure")
+        ?: "GeckoView content process failure",
     )
     transition(GameSessionActions::onProcessFailure)
-    Diagnostics.error(context, TAG, diagnosticAttempt?.diagnostic(message) ?: message)
+    Diagnostics.error(
+      context,
+      TAG,
+      diagnosticAttempt?.diagnostic(message) ?: message,
+    )
     scheduleProcessRecovery(context)
   }
 
