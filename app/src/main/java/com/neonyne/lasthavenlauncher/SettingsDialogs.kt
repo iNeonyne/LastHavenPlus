@@ -947,9 +947,7 @@ internal fun DiagnosticsScreen(
             TextButton(
               onClick = {
                 confirmClearLogs = false
-                if (state !is DiagnosticsState.Loading) {
-                  state = DiagnosticsState.Loading(DiagnosticsAction.CLEAR)
-                }
+                state = DiagnosticsState.Loading(DiagnosticsAction.CLEAR)
               },
             ) {
               Text(stringResource(R.string.diagnostics_clear_confirm_confirm))
