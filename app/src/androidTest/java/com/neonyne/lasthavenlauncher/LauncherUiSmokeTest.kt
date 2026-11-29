@@ -475,7 +475,7 @@ class LauncherUiSmokeTest {
       compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
     val navigationX =
       compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
-    assertTrue("RTL settings navigation rail must mirror to the left", navigationX < contentX)
+    assertTrue("RTL settings navigation rail must mirror to the right", navigationX > contentX)
   }
 
   @Test
@@ -511,7 +511,8 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
     compose.onNodeWithText("Search settings").assertIsDisplayed()
-    compose.onNodeWithText("Reduce motion").assertIsDisplayed()
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Reduce motion").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -558,7 +559,7 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithContentDescription("Más acciones de Example Addon").performClick()
-    compose.onNodeWithText("Eliminar").performClick()
+    compose.onNodeWithText("Eliminar", useUnmergedTree = true).performClick()
     compose
       .onNodeWithText(
         "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer.",
