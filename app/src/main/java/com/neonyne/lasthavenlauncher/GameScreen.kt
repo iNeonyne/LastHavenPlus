@@ -61,7 +61,10 @@ fun GameScreen(
         ) {
           LinearProgressIndicator()
           Spacer(modifier = Modifier.height(16.dp))
-          Text(stringResource(R.string.game_preparing), color = LocalLauncherPalette.current.textSecondary)
+          Text(
+            stringResource(R.string.game_preparing),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
 
       GameLoadPresentation.LoadingGame ->
@@ -70,7 +73,10 @@ fun GameScreen(
         ) {
           LinearProgressIndicator(color = LocalLauncherPalette.current.accent)
           Spacer(modifier = Modifier.height(16.dp))
-          Text(stringResource(R.string.game_loading), color = LocalLauncherPalette.current.textSecondary)
+          Text(
+            stringResource(R.string.game_loading),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
 
       GameLoadPresentation.RecoverableFailure ->
