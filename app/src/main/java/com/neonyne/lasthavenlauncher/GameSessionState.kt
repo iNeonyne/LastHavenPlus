@@ -204,7 +204,7 @@ internal enum class GameNavigationStatus {
  * requested URL; the UUID is used for local diagnostics and timeout ownership, never for URLs.
  */
 internal class GameNavigationAttempt(
-  val url: String,
+  private val url: String,
   private val sessionGeneration: Int,
   private val now: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
