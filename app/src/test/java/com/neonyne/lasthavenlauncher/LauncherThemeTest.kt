@@ -11,7 +11,14 @@ class LauncherThemeTest {
   @Test
   fun exposesTheSixApprovedThemeChoicesWithArcticBlueAsDefault() {
     assertEquals(
-      listOf("arctic-blue", "royal-gold", "arcane-purple", "emerald-forest", "dragonfire", "silver-frost"),
+      listOf(
+        "arctic-blue",
+        "royal-gold",
+        "arcane-purple",
+        "emerald-forest",
+        "dragonfire",
+        "silver-frost",
+      ),
       LauncherThemes.themes.map { it.id },
     )
     assertEquals("arctic-blue", LauncherThemes.DEFAULT_THEME)
@@ -49,7 +56,10 @@ class LauncherThemeTest {
   @Test
   fun invalidPersistedThemeAndAccentValuesFallBackSafely() {
     assertEquals(LauncherThemes.DEFAULT_THEME, SettingsPreferencePolicy.normalizeThemeId("unknown"))
-    assertEquals(LauncherThemes.DEFAULT_ACCENT, SettingsPreferencePolicy.normalizeAccentId("unknown"))
+    assertEquals(
+      LauncherThemes.DEFAULT_ACCENT,
+      SettingsPreferencePolicy.normalizeAccentId("unknown"),
+    )
     assertEquals(LauncherThemes.DEFAULT_THEME, SettingsPreferencePolicy.normalizeThemeId(null))
   }
 }
