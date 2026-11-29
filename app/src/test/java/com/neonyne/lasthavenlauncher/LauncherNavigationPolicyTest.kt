@@ -94,8 +94,10 @@ class LauncherNavigationPolicyTest {
     val openedUpdate =
       LauncherNavigationPolicy.openUpdate(defaultState.copy(menuVisible = true), Screen.Game)
     val openedDiagnostics =
-      LauncherNavigationPolicy
-        .openDiagnostics(openedSettings.copy(menuVisible = true), Screen.Settings)
+      LauncherNavigationPolicy.openDiagnostics(
+        openedSettings.copy(menuVisible = true),
+        Screen.Settings,
+      )
 
     assertEquals(Screen.Settings, openedSettings.screen)
     assertEquals(false, openedSettings.menuVisible)
@@ -124,8 +126,10 @@ class LauncherNavigationPolicyTest {
     val fromGame = LauncherNavigationPolicy.openDiagnostics(defaultState, Screen.Game)
     val backToGame = LauncherNavigationPolicy.popToReturn(fromGame)
     val fromSettings =
-      LauncherNavigationPolicy.openDiagnostics(backToGame.copy(screen = Screen.Settings),
-        Screen.Settings)
+      LauncherNavigationPolicy.openDiagnostics(
+        backToGame.copy(screen = Screen.Settings),
+        Screen.Settings,
+      )
 
     assertEquals(Screen.Settings, fromSettings.diagnosticsReturnScreen)
     assertEquals(
