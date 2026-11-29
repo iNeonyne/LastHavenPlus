@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -335,8 +338,11 @@ private fun SettingsNavigationFrame(
 }
 
 @Composable
-fun DiagnosticsScreen(
+internal fun DiagnosticsScreen(
   context: Context,
+  connectionBusy: Boolean,
+  connectionResult: ConnectionCheck?,
+  onCheckConnection: () -> Unit,
   onBack: () -> Unit,
 ) {
   val log = remember(context.applicationContext) { DiagnosticsLog(context.applicationContext) }
@@ -345,6 +351,10 @@ fun DiagnosticsScreen(
       mutableStateOf<DiagnosticsState>(DiagnosticsState.Loading(DiagnosticsAction.READ))
     }
   val currentState = state
+  var includeConnection by remember(connectionResult) { mutableStateOf(false) }
+  val connectionSummary = connectionResult?.let {
+    stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
+  }
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) state = log.execute(currentState.action)
@@ -371,6 +381,36 @@ fun DiagnosticsScreen(
         )
     }
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
+    PageSection(title = stringResource(R.string.connection_title)) {
+      Text(stringResource(R.string.connection_scope), color = DesignTokens.textSecondary)
+      OutlinedButton(onClick = onCheckConnection, enabled = !connectionBusy) {
+        Text(stringResource(R.string.action_check_connection))
+      }
+      if (connectionBusy) {
+        Text(stringResource(R.string.connection_checking), color = DesignTokens.textSecondary)
+      }
+      if (connectionSummary != null) {
+        Text(connectionSummary, color = DesignTokens.textPrimary)
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .toggleable(
+                value = includeConnection,
+                role = Role.Checkbox,
+                onValueChange = { includeConnection = it },
+              )
+              .padding(vertical = DesignTokens.spaceSmall),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall),
+        ) {
+          Checkbox(checked = includeConnection, onCheckedChange = null)
+          Text(
+            stringResource(R.string.connection_include_in_share),
+            color = DesignTokens.textSecondary,
+          )
+        }
+      }
+    }
     PageSection(title = stringResource(R.string.diagnostics_log_section)) {
       Text(
         stringResource(R.string.diagnostics_privacy_hint),
@@ -420,7 +460,10 @@ fun DiagnosticsScreen(
             Intent(Intent.ACTION_SEND).apply {
               type = "text/plain"
               putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.diagnostics_share_subject))
-              putExtra(Intent.EXTRA_TEXT, content)
+              val sharedText =
+                if (includeConnection && connectionSummary != null) "$connectionSummary\n\n$content"
+                else content
+              putExtra(Intent.EXTRA_TEXT, sharedText)
             }
           context.startActivity(
             Intent.createChooser(share, context.getString(R.string.diagnostics_share_chooser)),
@@ -440,6 +483,8 @@ fun DiagnosticsScreen(
 internal fun UpdateScreen(
   update: AppUpdateInfo?,
   message: String?,
+  updateFailed: Boolean,
+  onCheckConnection: () -> Unit,
   isChecking: Boolean,
   isDownloading: Boolean,
   downloadingDelta: Boolean,
@@ -603,6 +648,10 @@ internal fun UpdateScreen(
             color = DesignTokens.textSecondary,
           )
       }
+    }
+    if (updateFailed && !isChecking && !isDownloading) {
+      Text(stringResource(R.string.connection_update_scope), color = DesignTokens.textSecondary)
+      ConnectionFailureActions(onCheckConnection)
     }
     if (message != null && update != null && progress.stage != UpdateStage.FAILED) {
       PageSection(title = stringResource(R.string.updates_download_status)) {
