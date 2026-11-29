@@ -5,6 +5,7 @@ on:
     branches: [beta]
     paths:
       - "app/**"
+      - "buildSrc/**"
       - "gradle/**"
       - "gradlew"
       - "gradle.properties"
@@ -17,6 +18,7 @@ on:
     branches: [beta]
     paths:
       - "app/**"
+      - "buildSrc/**"
       - "gradle/**"
       - "gradlew"
       - "gradle.properties"
@@ -84,6 +86,13 @@ jobs:
             ./gradlew --no-daemon --no-build-cache --no-configuration-cache \
             clean assembleRelease --stacktrace
 
+      - name: Verify no Google Play Services in the built APK
+        if: matrix.build_id == 'a'
+        run: |
+          env -u ANDROID_KEYSTORE_PATH -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_PASSWORD \
+            ./gradlew :app:verifyNoGooglePlayServicesInApk --configuration-cache \
+            --configuration-cache-problems=fail --stacktrace
+
       - name: Stage exactly one unsigned APK
         shell: bash
         run: |
@@ -101,6 +110,46 @@ jobs:
             exit 1
           fi
           sha256sum reproducible-output/apk/unsigned.apk
+
+      - name: Verify project rights, third-party notices and GeckoView about:license inventory in unsigned APK
+        if: matrix.build_id == 'a'
+        run: |
+          python3 reproducible-output/apk/unsigned.apk <<'PY'
+          import sys
+          import zipfile
+
+          checks = {
+              "project_rights_notice": (b"All rights reserved.", b"personal use"),
+              "third_party_notices": (b"geckoview-arm64-v8a:161.0.20261118180411", b"passkey sign-in is unavailable"),
+              "apache_2_0": (b"Apache License", b"Version 2.0"),
+              "mpl_2_0": (b"Mozilla Public License", b"Version 2.0"),
+              "geckoview_about_license_inventory": (
+                  b"GeckoView 161 about:license",
+                  b"Entries: 94",
+                  b"Source HTML SHA-256: 036e7acd61cc5b7a4f88b6637d26269ffe20bb573a36b715bb98f31e7b70ccdf",
+              ),
+          }
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              table = archive.read("resources.arsc")
+              resource_files = [name for name in archive.namelist() if name.startswith("res/")]
+              for resource, markers in checks.items():
+                  if resource.encode() not in table:
+                      raise SystemExit(f"Missing resource-table entry: {resource}")
+                  matches = [
+                      name for name in resource_files
+                      if all(marker in archive.read(name) for marker in markers)
+                  ]
+                  if not matches:
+                      raise SystemExit(f"Missing packaged resource content: {resource}")
+                  print(f"{resource}: {matches[0]}")
+              omni = archive.read("assets/omni.ja")
+              if b"chrome/toolkit/content/global/license.html" not in omni:
+                  raise SystemExit("GeckoView about:license HTML is missing from assets/omni.ja")
+          PY
+
+      - name: Verify Addon Manager MIT notice in unsigned APK
+        if: matrix.build_id == 'a'
+        run: unzip -Z1 reproducible-output/apk/unsigned.apk | grep -Fx "assets/licenses/ADDON_MANAGER_0.5.1_MIT.txt"
 
       - name: Upload intermediate unsigned APK for comparison
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
