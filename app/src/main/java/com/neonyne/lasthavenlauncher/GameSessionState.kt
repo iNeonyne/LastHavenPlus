@@ -218,7 +218,12 @@ internal class GameNavigationAttempt(
 
   fun onPageStart(generation: Int, url: String): Boolean {
     if (status != GameNavigationStatus.Pending) return false
-    if (generation != sessionGeneration || !GameNavigationPolicy.matchesRequestedNavigation(this.url, url)) return false
+    if (
+      generation != sessionGeneration ||
+        !GameNavigationPolicy.matchesRequestedNavigation(this.url, url)
+    ) {
+      return false
+    }
     status = GameNavigationStatus.Started
     return true
   }
