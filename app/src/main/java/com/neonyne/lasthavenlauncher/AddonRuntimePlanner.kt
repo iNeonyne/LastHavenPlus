@@ -46,7 +46,7 @@ object AddonRuntimePlanner {
       }
       require(
         (addon.dependencies + addon.optionalDependencies).all {
-          it.length <= AddonArchive.MAX_DEPENDENCY_NAME_CHARS && it.matches(Regex("[A-Za-z0-9_-]+"))
+          AddonArchive.isValidDependencyName(it)
         },
       ) {
         "Addon contains an invalid dependency name."
