@@ -1542,13 +1542,13 @@
     const workers = [];
     for (let i = 0; i < entries.length && workers.length < MAX_INTERCEPTED_WORKERS; i += 1) {
       const entry = entries[i];
-      workers.push({
+      workers.push(Object.freeze({
         id: entry.diagId,
         name: entry.diagName,
         state: entry.diagState,
         createdAt: entry.diagCreatedAt,
         lastChange: entry.diagChangedAt
-      });
+      }));
     }
     let hardwareConcurrency = null;
     try {
@@ -1569,9 +1569,9 @@
       }),
       pthreadPool: null,
       hardwareConcurrency: hardwareConcurrency,
-      requestPressure: workerRequestPressure(),
+      requestPressure: Object.freeze(workerRequestPressure()),
       mask: maskBootstrapStats(),
-      workers: workers,
+      workers: Object.freeze(workers),
       capturedAt: capturedAt
     });
   }
