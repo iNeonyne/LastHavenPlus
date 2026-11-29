@@ -1,4 +1,3 @@
-import com.neonyne.build.ResolvedModuleCoordinates
 import com.neonyne.build.VerifyNoGooglePlayServicesInApkTask
 import com.neonyne.build.VerifyNoGooglePlayServicesTask
 
@@ -92,13 +91,29 @@ dependencies {
   implementation(libs.androidx.compose.material3)
 }
 
-// Keep dependency metadata as a plain, serializable task input. The transformer
-// lives in buildSrc and does not capture the Gradle script or Project instance.
-val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
 val verifyNoGooglePlayServices =
-  tasks.register<VerifyNoGooglePlayServicesTask>("verifyNoGooglePlayServices") {
-    resolvedModuleCoordinates.set(releaseRuntimeClasspath.map(ResolvedModuleCoordinates()))
+  tasks.register<VerifyNoGooglePlayServicesTask>("verifyNoGooglePlayServices")
+
+// Android Gradle Plugin creates variant configurations during variant setup, not
+// while this script is initially evaluated. Materialize only the module coordinates
+// into the task's declared input; the task action never captures Project/Configuration.
+configurations.configureEach {
+  if (name == "releaseRuntimeClasspath") {
+    val moduleCoordinates =
+      incoming.resolutionResult.allComponents
+        .mapNotNull { component ->
+          val module =
+            component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+              ?: return@mapNotNull null
+          "${module.group}:${module.module}:${module.version}"
+        }
+        .sorted()
+
+    verifyNoGooglePlayServices.configure {
+      resolvedModuleCoordinates.set(moduleCoordinates)
+    }
   }
+}
 
 val verifyNoGooglePlayServicesInApk =
   tasks.register<VerifyNoGooglePlayServicesInApkTask>("verifyNoGooglePlayServicesInApk") {
