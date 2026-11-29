@@ -885,10 +885,9 @@ internal fun DiagnosticsScreen(
   val logScrollState = rememberScrollState()
   val currentState = state
   var includeConnection by remember(connectionResult) { mutableStateOf(false) }
-  val connectionSummary =
-    connectionResult?.let {
-      stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
-    }
+  val connectionSummary = connectionResult?.let {
+    stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
+  }
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) {
@@ -951,11 +950,10 @@ internal fun DiagnosticsScreen(
         )
     }
   val summary =
-    (currentState as? DiagnosticsState.Loaded)
-      ?.content
-      ?.let(::summarizeDiagnosticEntries)
-  val updatedAtText =
-    lastUpdatedAt?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it)) }
+    (currentState as? DiagnosticsState.Loaded)?.content?.let(::summarizeDiagnosticEntries)
+  val updatedAtText = lastUpdatedAt?.let {
+    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it))
+  }
 
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
     PageSection(title = stringResource(R.string.connection_title)) {

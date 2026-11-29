@@ -18,12 +18,13 @@ class DiagnosticsLogTest {
   fun summarizesEntriesAndSeverityCounts() {
     val content =
       listOf(
-        "2026-11-29 12:00:00.001 I/Lifecycle: Activity created",
-        "2026-11-29 12:00:00.002 W/Updater: Update check failed",
-        "2026-11-29 12:00:00.003 E/GeckoView: Runtime startup failed",
-        "2026-11-29 12:00:00.004 I/GameSession: Page loaded",
-        "Startup correlation heading",
-      ).joinToString("\n")
+          "2026-11-29 12:00:00.001 I/Lifecycle: Activity created",
+          "2026-11-29 12:00:00.002 W/Updater: Update check failed",
+          "2026-11-29 12:00:00.003 E/GeckoView: Runtime startup failed",
+          "2026-11-29 12:00:00.004 I/GameSession: Page loaded",
+          "Startup correlation heading",
+        )
+        .joinToString("\n")
 
     assertEquals(DiagnosticsSummary(4, 1, 1), summarizeDiagnosticEntries(content))
   }
