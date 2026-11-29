@@ -149,30 +149,32 @@ class LauncherUiSmokeTest {
   }
 
 
-  private fun workerSnapshot(workers: List<WorkerDiagnosticsEntry> = listOf(
-    WorkerDiagnosticsEntry(7L, "em-pthread", "ready", 10_000L, 20_000L),
-  )) = WorkerDiagnosticsSnapshot(
-    liveWorkers = workers.size.toLong(),
-    maxWorkers = 512L,
-    bootedTotal = 2L,
-    failedTotal = 1L,
-    terminatedTotal = 0L,
-    hardwareConcurrency = 4,
-    requestGranted = 1L,
-    requestPeakGranted = 2L,
-    requestQueued = 0L,
-    requestPeakQueued = 1L,
-    maxInflightRequests = 16L,
-    maxPendingRequests = 32L,
-    maskShared = true,
-    maskBytes = 64L,
-    maxMaskBytes = 128L,
-    maskBootsServed = 3L,
-    maskFallbackCopies = 0L,
-    maskAggregateBytes = 64L,
-    workers = workers,
-    capturedAtMs = 50_000L,
-  )
+  private fun workerSnapshot(
+    workers: List<WorkerDiagnosticsEntry> =
+      listOf(WorkerDiagnosticsEntry(7L, "em-pthread", "ready", 10_000L, 20_000L)),
+  ): WorkerDiagnosticsSnapshot =
+    WorkerDiagnosticsSnapshot(
+      liveWorkers = workers.size.toLong(),
+      maxWorkers = 512L,
+      bootedTotal = 2L,
+      failedTotal = 1L,
+      terminatedTotal = 0L,
+      hardwareConcurrency = 4,
+      requestGranted = 1L,
+      requestPeakGranted = 2L,
+      requestQueued = 0L,
+      requestPeakQueued = 1L,
+      maxInflightRequests = 16L,
+      maxPendingRequests = 32L,
+      maskShared = true,
+      maskBytes = 64L,
+      maxMaskBytes = 128L,
+      maskBootsServed = 3L,
+      maskFallbackCopies = 0L,
+      maskAggregateBytes = 64L,
+      workers = workers,
+      capturedAtMs = 50_000L,
+    )
 
   @Test
   fun workerDiagnosticsRendersSnapshotRowsAndManualRefresh() {
@@ -204,7 +206,7 @@ class LauncherUiSmokeTest {
 
   @Test
   fun workerDiagnosticsShowsUnavailableAndEmptyStates() {
-    val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
     val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
 
     compose.setContent {
@@ -266,7 +268,9 @@ class LauncherUiSmokeTest {
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
   }
 
-  private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
+  private class TestLifecycleContext(base: Context) :
+    ContextWrapper(base),
+    LifecycleOwner {
     val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle
       get() = registry
