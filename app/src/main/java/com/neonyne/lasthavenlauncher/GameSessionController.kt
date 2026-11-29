@@ -73,7 +73,7 @@ class GameSessionController {
       GameSessionStartDecision.CreateNewSession -> {
         val gameSession = createSession(context)
         onSessionReady(gameSession)
-        beginNavigation(context, gameSession, gameUrl) { gameSession.loadUri(gameUrl) }
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       is GameSessionStartDecision.ReopenExisting -> {
         val gameSession = session ?: return
@@ -139,7 +139,7 @@ class GameSessionController {
       attempt.requestNavigation(callbackGate.generation)
       // Stop an earlier document load only for an explicit reload; timeout never destroys a session.
       if (decision == GameSessionReloadDecision.ReloadInPlace) gameSession.stop()
-      beginNavigation(context, gameSession, attempt.url) {
+      beginNavigation(context, attempt.url) {
         gameSession.load(
           GeckoSession.Loader()
             .uri(attempt.url)
@@ -176,7 +176,6 @@ class GameSessionController {
 
   private fun beginNavigation(
     context: Context,
-    gameSession: GeckoSession,
     gameUrl: String,
     request: () -> Unit,
   ) {
@@ -357,6 +356,7 @@ class GameSessionController {
             navigationTimeout?.let(handler::removeCallbacks)
             navigationTimeout = null
             navigationAttempt = null
+            if (!navigationSucceeded) ignoreLateNavigationCallbacks = true
             val completed = onReloadSuccess
             reloadTimeout?.let(handler::removeCallbacks)
             reloadTimeout = null
@@ -427,7 +427,12 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed) return null
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
-          Diagnostics.warn(context, TAG, startup.event("Load error $category (code ${error.code})"))
+          Diagnostics.warn(
+            context,
+            TAG,
+            navigationAttempt?.diagnostic("load error $category (code " + error.code + ")")
+              ?: startup.event("Load error $category (code " + error.code + ")"),
+          )
           return null
         }
 
