@@ -456,14 +456,14 @@ class LauncherUiSmokeTest {
         ) {
           CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             SettingsScreen(
-            usageMeter = remember { AppUsageMeter(activityContext) },
-            isCheckingUpdate = false,
-            gameUrl = DEFAULT_GAME_URL,
-            onGameUrlChange = {},
-            onBack = {},
-            onOpenDiagnostics = {},
-            onOpenUpdates = {},
-              onCheckUpdates = {},
+              usageMeter = remember { AppUsageMeter(activityContext) },
+              isCheckingUpdate = false,
+              gameUrl = DEFAULT_GAME_URL,
+              onGameUrlChange = {},
+              onBack = {},
+              onOpenDiagnostics = {},
+              onOpenUpdates = {},
+                onCheckUpdates = {},
             )
           }
         }
