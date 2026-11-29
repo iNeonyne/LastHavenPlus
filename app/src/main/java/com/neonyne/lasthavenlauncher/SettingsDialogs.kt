@@ -207,7 +207,10 @@ fun SettingsScreen(
             ) {
               Surface(
                 modifier = Modifier.size(26.dp),
-                color = if (accent.id == LauncherThemes.DEFAULT_ACCENT) LocalLauncherPalette.current.accent else accent.color,
+                color =
+                  if (accent.id == LauncherThemes.DEFAULT_ACCENT) LocalLauncherPalette.current.accent
+                  else if (LocalLauncherPalette.current.isLight) accent.lightColor
+                  else accent.color,
                 shape = MaterialTheme.shapes.small,
               ) {}
               Text(
