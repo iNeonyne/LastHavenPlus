@@ -213,6 +213,19 @@ function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) }
 
 const VALID_CONFIG = { baseHref: BASE_HREF };
 
+function grantAdmission(workerPort) {
+  for (const data of workerPort.posted) {
+    if (data && data.type === "lhAddonAdmissionRequest") {
+      const alreadyGranted = workerPort.posted.some(
+        (entry) => entry && entry.type === "lhAddonAdmission" && entry.requestId === data.requestId,
+      );
+      if (!alreadyGranted) {
+        workerPort.dispatch({ type: "lhAddonAdmission", requestId: data.requestId, granted: true });
+      }
+    }
+  }
+}
+
 function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
   const scope = {
     imported: [],
@@ -878,6 +891,7 @@ test("worker XHR forwarder intercepts addon routes and serves page responses", (
       return request;
     })()
   `, context);
+  grantAdmission(workerPort);
   const requestPosted = workerPort.posted.find((data) => data && data.type === "lhAddonRequest");
   assert.ok(requestPosted, "request forwarded to page");
   assert.equal(requestPosted.path, "game/Interface/AddOns/Foo/main.lua");
@@ -988,7 +1002,7 @@ test("worker XHR forwarder bounds concurrent inflight requests", () => {
   `, context);
   assert.equal(statuses.filter((status) => status === 0).length, 4);
   assert.equal(statuses[4], 503);
-  assert.equal(workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length, 4);
+  assert.equal(workerPort.posted.filter((data) => data && data.type === "lhAddonAdmissionRequest").length, 4);
 });
 
 test("bootstrap wraps the loader's global wasmImports assignment and masks only guarded reads", () => {
@@ -1382,6 +1396,7 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
   );
   await Promise.resolve();
   await Promise.resolve();
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "addon fetch must use the existing worker bridge");
   assert.equal(request.method, "GET");
@@ -1416,6 +1431,7 @@ test("pthread worker fetch supports HEAD with headers and an empty body", async 
   );
   await Promise.resolve();
   await Promise.resolve();
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "HEAD fetch must use the existing worker bridge");
   assert.equal(request.method, "HEAD");
@@ -1534,6 +1550,7 @@ test("pthread worker fetch resolves relative addon URLs against the original wor
   });
   dispatchBoot();
   const pending = context.self.fetch("/game/Interface/AddOns/Foo/main.lua");
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "relative addon URL must use the bridge");
   assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
@@ -1557,6 +1574,13 @@ test("worker boots with the current manifest and serves WebVFS blocks only for t
   });
   const startWorker = () => new page.context.Worker(WORKER_URL, { name: "em-pthread" });
   const requestBlock = (port, folder) => {
+    port.dispatch({
+      type: "lhAddonAdmissionRequest",
+      requestId: "block",
+    });
+    const grant = port.posted.at(-1);
+    assert.equal(grant.type, "lhAddonAdmission");
+    assert.equal(grant.granted, true);
     port.dispatch({
       type: "lhAddonRequest",
       requestId: "block",
@@ -1622,4 +1646,230 @@ test("a rejected worker manifest cannot serve even its individually valid file",
   });
   assert.equal(port.posted.at(-1).status, 404);
   assert.equal(port.posted.at(-1).base64, null);
+});
+
+test("aggregate admission budget grants, queues and denies worker requests across workers", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 8; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  const limits = core.workerRequestPressure();
+  assert.equal(limits.maxInflight, 16);
+  assert.equal(limits.maxPending, 32);
+
+  const dispatchAdmission = (workerIndex, requestId) => {
+    page.channels[workerIndex].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId });
+  };
+  const grantedDecisions = (workerIndex) =>
+    page.channels[workerIndex].port1.posted.filter(
+      (data) => data && data.type === "lhAddonAdmission" && data.granted === true,
+    );
+  const deniedDecisions = (workerIndex) =>
+    page.channels[workerIndex].port1.posted.filter(
+      (data) => data && data.type === "lhAddonAdmission" && data.granted === false,
+    );
+
+  for (let i = 0; i < 48; i += 1) {
+    dispatchAdmission(i % 8, "r" + i);
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.peakGranted, 16);
+  assert.equal(pressure.queued, 32);
+  assert.equal(pressure.peakQueued, 32);
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal(grantedDecisions(i).length, 2);
+    assert.equal(deniedDecisions(i).length, 0);
+  }
+
+  for (let i = 0; i < 8; i += 1) {
+    dispatchAdmission(i, "x" + i);
+  }
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 32);
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal(deniedDecisions(i).length, 1, "worker " + i + " denied when queue and budget full");
+  }
+});
+
+test("released admission slots pump the pending queue round-robin so no worker starves", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 3; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "g" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[1].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w1-" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[2].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w2-" + i });
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 8);
+
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonRequestComplete", requestId: "g" + i });
+  }
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 8);
+  assert.equal(pressure.queued, 0);
+
+  const grantsFor = (workerIndex) =>
+    page.channels[workerIndex].port1.posted
+      .filter((data) => data && data.type === "lhAddonAdmission" && data.granted === true)
+      .map((data) => data.requestId);
+  const firstWorkerGrants = grantsFor(1);
+  const secondWorkerGrants = grantsFor(2);
+  assert.deepEqual(firstWorkerGrants, ["w1-0", "w1-1", "w1-2", "w1-3"]);
+  assert.deepEqual(secondWorkerGrants, ["w2-0", "w2-1", "w2-2", "w2-3"]);
+  assert.ok(
+    firstWorkerGrants.indexOf("w1-1") > secondWorkerGrants.indexOf("w2-0"),
+    "round-robin must interleave workers instead of draining one first",
+  );
+});
+
+test("request completion and worker teardown release granted and queued slots", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 3; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "g" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[1].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w1-" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[2].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w2-" + i });
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 8);
+
+  page.channels[1].port1.dispatch({ type: "lhAddonRequestComplete", requestId: "w1-1" });
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.queued, 7, "completion removes a queued request");
+
+  workers[0].terminate();
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 7, "teardown releases the worker's granted slots and pumps others in");
+  assert.equal(pressure.queued, 0, "teardown drops the worker's own queued requests and pumps the rest");
+  const grantsForThird = page.channels[2].port1.posted.filter(
+    (data) => data && data.type === "lhAddonAdmission" && data.granted === true,
+  );
+  assert.equal(grantsForThird.length, 4, "freed capacity is pumped to other workers");
+});
+
+test("unsolicited file requests without a granted admission fail closed with 404", () => {
+  const page = createPageContext();
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  const port = page.channels[0].port1;
+  port.dispatch({
+    type: "lhAddonRequest",
+    requestId: "ungranted",
+    method: "GET",
+    path: "/game/Interface/AddOns/Foo/main.lua",
+  });
+  const response = port.posted.at(-1);
+  assert.equal(response.type, "lhAddonResponse");
+  assert.equal(response.requestId, "ungranted");
+  assert.equal(response.status, 404);
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+});
+
+test("denied admission completes the worker XHR with 503 and never posts the file request", () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const xhr = vm.runInContext(`
+    (function () {
+      var request = new self.XMLHttpRequest();
+      request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+      var events = [];
+      request.onload = function () { events.push("load"); };
+      request.onloadend = function () { events.push("loadend"); };
+      request.send();
+      return { request: request, events: events };
+    })()
+  `, context);
+  const admissionRequest = workerPort.posted.find((data) => data && data.type === "lhAddonAdmissionRequest");
+  assert.ok(admissionRequest, "send must ask the page for admission");
+  workerPort.dispatch({ type: "lhAddonAdmission", requestId: admissionRequest.requestId, granted: false });
+  assert.equal(xhr.request.status, 503);
+  assert.equal(xhr.request.statusText, "Service Unavailable");
+  assert.equal(xhr.request.readyState, 4);
+  assert.equal(xhr.events.join(","), "load,loadend");
+  assert.equal(
+    workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length,
+    0,
+    "denied requests must never reach the file-serving path",
+  );
+});
+
+test("worker XHR timeout while awaiting admission releases the slot with a completion signal", () => {
+  const { core } = createPageContext();
+  const { context, scope, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const xhr = vm.runInContext(`
+    (function () {
+      var request = new self.XMLHttpRequest();
+      request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+      var events = [];
+      request.ontimeout = function () { events.push("timeout"); };
+      request.onloadend = function () { events.push("loadend"); };
+      request.send();
+      return { request: request, events: events };
+    })()
+  `, context);
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "the request should be bounded by the request timeout");
+  timer.fn();
+  const completion = workerPort.posted.find((data) => data && data.type === "lhAddonRequestComplete");
+  assert.ok(completion, "timeout must signal the page so the slot can be released");
+  assert.equal(xhr.request.status, 0);
+  assert.equal(xhr.events.join(","), "timeout,loadend");
+  assert.equal(
+    workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length,
+    0,
+  );
+});
+
+test("grant postMessage failure tears the worker down and releases its aggregate slots", () => {
+  const page = createPageContext();
+  const worker = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  const port = page.channels[0].port1;
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "ok" });
+  assert.equal(page.core.workerRequestPressure().granted, 1);
+  port.postMessage = function () {
+    throw new Error("port closed");
+  };
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "boom" });
+  assert.equal(page.core.workerRequestPressure().granted, 0, "teardown releases granted slots");
+  assert.equal(worker.terminated, true, "a failed grant post tears the worker down");
+  port.postMessage = function (data) {
+    this.posted.push(data);
+  };
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "after-teardown" });
+  assert.equal(page.core.workerRequestPressure().granted, 0, "torn-down workers are never re-admitted");
 });

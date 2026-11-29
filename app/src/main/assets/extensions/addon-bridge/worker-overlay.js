@@ -14,6 +14,9 @@
   const REQUEST_SIGNAL = "lhAddonRequest";
   const RESPONSE_SIGNAL = "lhAddonResponse";
   const FAILURE_SIGNAL = "lhWorkerFailed";
+  const ADMISSION_REQUEST_SIGNAL = "lhAddonAdmissionRequest";
+  const ADMISSION_SIGNAL = "lhAddonAdmission";
+  const REQUEST_COMPLETE_SIGNAL = "lhAddonRequestComplete";
   const MASK_SIGNAL = "lhMaskRecords";
   const MASK_DIAGNOSTIC_SIGNAL = "lhMaskDiagnostic";
   const ADDON_PREFIX = "Interface/AddOns/";
@@ -30,6 +33,9 @@
   const MAX_MANIFEST_TEXT_BYTES = 2 * 1024 * 1024;
   const MAX_RUNTIME_BUNDLE_BYTES = 16 * 1024 * 1024;
   const MAX_INFLIGHT_WORKER_REQUESTS = 4;
+  const MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS = 16;
+  const MAX_GLOBAL_PENDING_WORKER_REQUESTS = 32;
+  const MAX_PENDING_WORKER_REQUESTS_PER_WORKER = 4;
   const MAX_INDEX_FILE_BYTES = 2 * 1024 * 1024;
   const MAX_INDEX_LINES = 65536;
   const MAX_INDEX_LINE_CHARS = 4096;
@@ -706,6 +712,9 @@
       "var READY_KEY = " + JSON.stringify(READY_KEY) + ";\n" +
       "var REQUEST_SIGNAL = " + JSON.stringify(REQUEST_SIGNAL) + ";\n" +
       "var RESPONSE_SIGNAL = " + JSON.stringify(RESPONSE_SIGNAL) + ";\n" +
+      "var ADMISSION_REQUEST_SIGNAL = " + JSON.stringify(ADMISSION_REQUEST_SIGNAL) + ";\n" +
+      "var ADMISSION_SIGNAL = " + JSON.stringify(ADMISSION_SIGNAL) + ";\n" +
+      "var REQUEST_COMPLETE_SIGNAL = " + JSON.stringify(REQUEST_COMPLETE_SIGNAL) + ";\n" +
       "var FAILURE_SIGNAL = " + JSON.stringify(FAILURE_SIGNAL) + ";\n" +
       "var MASK_SIGNAL = " + JSON.stringify(MASK_SIGNAL) + ";\n" +
       "var MASK_DIAGNOSTIC_SIGNAL = " + JSON.stringify(MASK_DIAGNOSTIC_SIGNAL) + ";\n" +
@@ -741,6 +750,7 @@
       "  try { if (port) { port.postMessage({ type: MASK_DIAGNOSTIC_SIGNAL, stage: String(stage).slice(0, 32) }); } } catch (error) {}\n" +
       "}\n" +
       "var xhrResponseHandler = null;\n" +
+      "var admissionResponseHandler = null;\n" +
       "var queue = [];\n" +
       "function reportFailure(stage) {\n" +
       "  if (failed) { return; }\n" +
@@ -759,6 +769,7 @@
       "  var requestIdCounter = 0;\n" +
       "  var inflightCount = 0;\n" +
       "  var pending = Object.create(null);\n" +
+      "  var admissionPending = Object.create(null);\n" +
       "  var requestTimeoutMs = 20000;\n" +
       "  xhrResponseHandler = function (data) {\n" +
       "    var entry = pending[data.requestId];\n" +
@@ -767,6 +778,49 @@
       "    clearTimeout(entry.timer);\n" +
       "    inflightCount -= 1;\n" +
       "    respond(entry, data);\n" +
+      "  };\n" +
+      "  admissionResponseHandler = function (data) {\n" +
+      "    var requestId = data && typeof data.requestId === 'string' ? data.requestId : null;\n" +
+      "    if (!requestId) { return; }\n" +
+      "    var entry = admissionPending[requestId];\n" +
+      "    if (!entry) { return; }\n" +
+      "    var state = entry.state;\n" +
+      "    if (!data.granted) {\n" +
+      "      delete admissionPending[requestId];\n" +
+      "      clearTimeout(entry.timer);\n" +
+      "      inflightCount -= 1;\n" +
+      "      state.status = 503;\n" +
+      "      state.statusText = 'Service Unavailable';\n" +
+      "      state.readyState = 4;\n" +
+      "      fire(entry.target, 'readystatechange');\n" +
+      "      fire(entry.target, 'load');\n" +
+      "      fire(entry.target, 'loadend');\n" +
+      "      return;\n" +
+      "    }\n" +
+      "    delete admissionPending[requestId];\n" +
+      "    pending[requestId] = entry;\n" +
+      "    try {\n" +
+      "      workerPort.postMessage({\n" +
+      "        type: REQUEST_SIGNAL,\n" +
+      "        requestId: requestId,\n" +
+      "        method: state.method,\n" +
+      "        path: entry.path,\n" +
+      "        headers: state.requestHeaders,\n" +
+      "        origin: entry.origin\n" +
+      "      });\n" +
+      "    } catch (requestError) {\n" +
+      "      delete pending[requestId];\n" +
+      "      clearTimeout(entry.timer);\n" +
+      "      inflightCount -= 1;\n" +
+      "      try { workerPort.postMessage({ type: REQUEST_COMPLETE_SIGNAL, requestId: requestId }); } catch (completeError) {}\n" +
+      "      state.status = 0;\n" +
+      "      state.statusText = '';\n" +
+      "      state.readyState = 4;\n" +
+      "      state.bodyBytes = new Uint8Array(0);\n" +
+      "      fire(entry.target, 'readystatechange');\n" +
+      "      fire(entry.target, 'error');\n" +
+      "      fire(entry.target, 'loadend');\n" +
+      "    }\n" +
       "  };\n" +
       "  function baseHref() { return originalUrl; }\n" +
       "  function respond(entry, response) {\n" +
@@ -867,31 +921,43 @@
       "    }\n" +
       "    var requestId = 'r' + (requestIdCounter += 1);\n" +
       "    inflightCount += 1;\n" +
-      "    var entry = { state: state, target: this };\n" +
-      "    pending[requestId] = entry;\n" +
+      "    var entry = { state: state, target: this, path: '', origin: '' };\n" +
+      "    admissionPending[requestId] = entry;\n" +
       "    state.requestId = requestId;\n" +
       "    entry.timer = setTimeout(function () {\n" +
-      "      if (!pending[requestId]) { return; }\n" +
-      "      delete pending[requestId]; inflightCount -= 1;\n" +
+      "      var released = false;\n" +
+      "      if (pending[requestId]) { delete pending[requestId]; released = true; }\n" +
+      "      else if (admissionPending[requestId]) { delete admissionPending[requestId]; released = true; }\n" +
+      "      if (!released) { return; }\n" +
+      "      inflightCount -= 1;\n" +
+      "      try { workerPort.postMessage({ type: REQUEST_COMPLETE_SIGNAL, requestId: requestId }); } catch (completeError) {}\n" +
       "      state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0);\n" +
       "      fire(entry.target, 'readystatechange'); fire(entry.target, 'timeout'); fire(entry.target, 'loadend');\n" +
       "    }, requestTimeoutMs);\n" +
-      "    var pathOnly = '';\n" +
-      "    try { pathOnly = new URL(state.url, baseHref()).pathname.replace(/^\\//, ''); } catch (error) { pathOnly = ''; }\n" +
-      "    workerPort.postMessage({\n" +
-      "      type: REQUEST_SIGNAL,\n" +
-      "      requestId: requestId,\n" +
-      "      method: state.method,\n" +
-      "      path: pathOnly,\n" +
-      "      headers: state.requestHeaders,\n" +
-      "      origin: (function () { try { return new URL(baseHref()).origin; } catch (error) { return ''; } })()\n" +
-      "    });\n" +
+      "    var self4 = this;\n" +
+      "    try { entry.path = new URL(state.url, baseHref()).pathname.replace(/^\\//, ''); } catch (pathError) { entry.path = ''; }\n" +
+      "    try { entry.origin = new URL(baseHref()).origin; } catch (originError) { entry.origin = ''; }\n" +
+      "    try {\n" +
+      "      workerPort.postMessage({ type: ADMISSION_REQUEST_SIGNAL, requestId: requestId });\n" +
+      "    } catch (admissionError) {\n" +
+      "      delete admissionPending[requestId]; inflightCount -= 1;\n" +
+      "      state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0);\n" +
+      "      fire(self4, 'readystatechange'); fire(self4, 'error'); fire(self4, 'loadend');\n" +
+      "    }\n" +
       "  };\n" +
       "  prototype.abort = function () {\n" +
       "    var state = this.__lhState;\n" +
       "    if (state.native) { state.native.abort(); return; }\n" +
-      "    var entry = pending[state.requestId];\n" +
-      "    if (entry) { clearTimeout(entry.timer); delete pending[state.requestId]; inflightCount -= 1; state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0); fire(this, 'readystatechange'); fire(this, 'abort'); fire(this, 'loadend'); }\n" +
+      "    var entry = pending[state.requestId] || admissionPending[state.requestId];\n" +
+      "    if (entry) {\n" +
+      "      clearTimeout(entry.timer);\n" +
+      "      delete pending[state.requestId];\n" +
+      "      delete admissionPending[state.requestId];\n" +
+      "      inflightCount -= 1;\n" +
+      "      try { workerPort.postMessage({ type: REQUEST_COMPLETE_SIGNAL, requestId: state.requestId }); } catch (completeError) {}\n" +
+      "      state.status = 0; state.statusText = ''; state.readyState = 4; state.bodyBytes = new Uint8Array(0);\n" +
+      "      fire(this, 'readystatechange'); fire(this, 'abort'); fire(this, 'loadend');\n" +
+      "    }\n" +
       "  };\n" +
       "  prototype.setRequestHeader = function (name, value) {\n" +
       "    var state = this.__lhState;\n" +
@@ -1009,6 +1075,9 @@
       "        if (update.ok) { maskRecords = update.records; }\n" +
       "        else { reportMaskDiagnostic('mask-records-invalid'); }\n" +
       "        return;\n" +
+      "      }\n" +
+      "      if (data.type === ADMISSION_SIGNAL && typeof admissionResponseHandler === 'function') {\n" +
+      "        admissionResponseHandler(data);\n" +
       "      }\n" +
       "      if (data.type === RESPONSE_SIGNAL && typeof xhrResponseHandler === 'function') {\n" +
       "        xhrResponseHandler(data);\n" +
@@ -1171,6 +1240,125 @@
     );
   }
 
+  /*
+   * Aggregate backpressure across all intercepted workers (issue #294). Workers cannot share
+   * state, so admission to the request bridge is granted by the page: a worker must win a slot
+   * (immediately, or from the bounded fair pending queue) before it may post a file request.
+   * Requests beyond the budget and queue are denied deterministically with a 503 response; slots
+   * are always released on response, completion, teardown or postMessage failure.
+   */
+  const workerRequestScheduler = {
+    granted: 0,
+    peakGranted: 0,
+    queued: 0,
+    peakQueued: 0,
+    pendingByEntry: new Map(),
+    pendingOrder: [],
+    roundRobin: 0
+  };
+
+  function workerRequestPressure() {
+    return {
+      granted: workerRequestScheduler.granted,
+      peakGranted: workerRequestScheduler.peakGranted,
+      queued: workerRequestScheduler.queued,
+      peakQueued: workerRequestScheduler.peakQueued,
+      maxInflight: MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS,
+      maxPending: MAX_GLOBAL_PENDING_WORKER_REQUESTS
+    };
+  }
+
+  function postAdmissionDecision(entry, requestId, granted) {
+    try {
+      entry.port.postMessage({ type: ADMISSION_SIGNAL, requestId: requestId, granted: granted });
+    } catch (error) {
+      teardownEntry(entry, "worker-failed");
+    }
+  }
+
+  function releaseWorkerRequestSlot(entry, requestId) {
+    if (entry.grantedIds && entry.grantedIds.delete(requestId)) {
+      workerRequestScheduler.granted -= 1;
+      pumpWorkerRequestGrants();
+      return true;
+    }
+    const queue = workerRequestScheduler.pendingByEntry.get(entry);
+    if (queue) {
+      for (let i = 0; i < queue.length; i += 1) {
+        if (queue[i] === requestId) {
+          queue.splice(i, 1);
+          workerRequestScheduler.queued -= 1;
+          if (queue.length === 0) {
+            workerRequestScheduler.pendingByEntry.delete(entry);
+            const orderIndex = workerRequestScheduler.pendingOrder.indexOf(entry);
+            if (orderIndex !== -1) {
+              workerRequestScheduler.pendingOrder.splice(orderIndex, 1);
+            }
+          }
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function pumpWorkerRequestGrants() {
+    while (
+      workerRequestScheduler.granted < MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS &&
+      workerRequestScheduler.pendingOrder.length > 0
+    ) {
+      const orderIndex = workerRequestScheduler.roundRobin % workerRequestScheduler.pendingOrder.length;
+      workerRequestScheduler.roundRobin += 1;
+      const entry = workerRequestScheduler.pendingOrder[orderIndex];
+      const queue = workerRequestScheduler.pendingByEntry.get(entry);
+      const requestId = queue.shift();
+      workerRequestScheduler.queued -= 1;
+      if (queue.length === 0) {
+        workerRequestScheduler.pendingByEntry.delete(entry);
+        workerRequestScheduler.pendingOrder.splice(orderIndex, 1);
+      }
+      if (entry.tornDown) {
+        continue;
+      }
+      workerRequestScheduler.granted += 1;
+      if (workerRequestScheduler.granted > workerRequestScheduler.peakGranted) {
+        workerRequestScheduler.peakGranted = workerRequestScheduler.granted;
+      }
+      entry.grantedIds.add(requestId);
+      postAdmissionDecision(entry, requestId, true);
+    }
+  }
+
+  function handleWorkerAdmissionRequest(entry, requestId) {
+    if (workerRequestScheduler.granted < MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS) {
+      workerRequestScheduler.granted += 1;
+      if (workerRequestScheduler.granted > workerRequestScheduler.peakGranted) {
+        workerRequestScheduler.peakGranted = workerRequestScheduler.granted;
+      }
+      entry.grantedIds.add(requestId);
+      postAdmissionDecision(entry, requestId, true);
+      return;
+    }
+    const queue = workerRequestScheduler.pendingByEntry.get(entry);
+    if (
+      workerRequestScheduler.queued >= MAX_GLOBAL_PENDING_WORKER_REQUESTS ||
+      (queue && queue.length >= MAX_PENDING_WORKER_REQUESTS_PER_WORKER)
+    ) {
+      postAdmissionDecision(entry, requestId, false);
+      return;
+    }
+    if (!queue) {
+      workerRequestScheduler.pendingByEntry.set(entry, [requestId]);
+      workerRequestScheduler.pendingOrder.push(entry);
+    } else {
+      queue.push(requestId);
+    }
+    workerRequestScheduler.queued += 1;
+    if (workerRequestScheduler.queued > workerRequestScheduler.peakQueued) {
+      workerRequestScheduler.peakQueued = workerRequestScheduler.queued;
+    }
+  }
+
   const core = Object.freeze({
     WORKER_NAME_PATTERN: "pthread",
     ADDON_PREFIX: ADDON_PREFIX,
@@ -1179,6 +1367,10 @@
     BOOT_TIMEOUT_MS: BOOT_TIMEOUT_MS,
     MAX_WORKER_FILE_BYTES: MAX_WORKER_FILE_BYTES,
     MAX_INFLIGHT_WORKER_REQUESTS: MAX_INFLIGHT_WORKER_REQUESTS,
+    MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS: MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS,
+    MAX_GLOBAL_PENDING_WORKER_REQUESTS: MAX_GLOBAL_PENDING_WORKER_REQUESTS,
+    MAX_PENDING_WORKER_REQUESTS_PER_WORKER: MAX_PENDING_WORKER_REQUESTS_PER_WORKER,
+    workerRequestPressure: workerRequestPressure,
     MAX_INDEX_FILE_BYTES: MAX_INDEX_FILE_BYTES,
     MAX_INDEX_LINES: MAX_INDEX_LINES,
     MAX_INDEX_LINE_CHARS: MAX_INDEX_LINE_CHARS,
@@ -1228,6 +1420,19 @@
       return;
     }
     entry.tornDown = true;
+    if (entry.grantedIds && entry.grantedIds.size > 0) {
+      workerRequestScheduler.granted -= entry.grantedIds.size;
+      entry.grantedIds.clear();
+    }
+    const pendingRequests = workerRequestScheduler.pendingByEntry.get(entry);
+    if (pendingRequests) {
+      workerRequestScheduler.queued -= pendingRequests.length;
+      workerRequestScheduler.pendingByEntry.delete(entry);
+      const orderIndex = workerRequestScheduler.pendingOrder.indexOf(entry);
+      if (orderIndex !== -1) {
+        workerRequestScheduler.pendingOrder.splice(orderIndex, 1);
+      }
+    }
     if (entry.timer !== null) {
       global.clearTimeout(entry.timer);
       entry.timer = null;
@@ -1256,6 +1461,7 @@
     entry.blobUrl = null;
     entry.port = null;
     registry.delete(entry.instance);
+    pumpWorkerRequestGrants();
     if (stage === "boot-timeout" || stage === "worker-failed" || stage === "worker-error") {
       try {
         entry.instance.terminate();
@@ -1371,7 +1577,8 @@
       tornDown: false,
       revision: null,
       enabledFolders: new Set(),
-      bootSent: false
+      bootSent: false,
+      grantedIds: new Set()
     };
     entry.onMessage = function (event) {
       const data = event.data;
@@ -1399,8 +1606,47 @@
         teardownEntry(entry, "worker-failed");
         return;
       }
+      if (data.type === ADMISSION_REQUEST_SIGNAL) {
+        if (
+          entry.tornDown || typeof data.requestId !== "string" ||
+          data.requestId.length === 0 || data.requestId.length > 64
+        ) {
+          return;
+        }
+        handleWorkerAdmissionRequest(entry, data.requestId);
+        return;
+      }
+      if (data.type === REQUEST_COMPLETE_SIGNAL) {
+        if (
+          entry.tornDown || typeof data.requestId !== "string" ||
+          data.requestId.length === 0 || data.requestId.length > 64
+        ) {
+          return;
+        }
+        releaseWorkerRequestSlot(entry, data.requestId);
+        return;
+      }
       if (data.type === REQUEST_SIGNAL) {
-        if (entry.tornDown || typeof data.requestId !== "string" || data.requestId.length > 64) {
+        if (
+          entry.tornDown || typeof data.requestId !== "string" ||
+          data.requestId.length === 0 || data.requestId.length > 64
+        ) {
+          return;
+        }
+        if (!entry.grantedIds.has(data.requestId)) {
+          const unsolicited = notFoundWorkerResponse();
+          try {
+            entry.port.postMessage({
+              type: RESPONSE_SIGNAL,
+              requestId: data.requestId,
+              status: unsolicited.status,
+              statusText: unsolicited.statusText,
+              headers: unsolicited.headers,
+              base64: unsolicited.base64
+            });
+          } catch (error) {
+            teardownEntry(entry, "worker-failed");
+          }
           return;
         }
         const payload = currentWorkerBundle();
@@ -1418,7 +1664,9 @@
           });
         } catch (error) {
           teardownEntry(entry, "worker-failed");
+          return;
         }
+        releaseWorkerRequestSlot(entry, data.requestId);
       }
     };
     entry.onError = function () {
