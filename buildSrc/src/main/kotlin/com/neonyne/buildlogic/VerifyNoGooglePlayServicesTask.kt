@@ -12,11 +12,13 @@ abstract class VerifyNoGooglePlayServicesTask : DefaultTask() {
 
   @TaskAction
   fun verify() {
-    val googleArtifacts =
-      resolvedComponents.get().filter { it.startsWith("com.google.android.gms:") }.sorted()
+    val googleArtifacts = googlePlayServicesComponents(resolvedComponents.get())
     check(googleArtifacts.isEmpty()) {
       "Google Play services must not be present in releaseRuntimeClasspath: " +
         googleArtifacts.joinToString()
     }
   }
 }
+
+internal fun googlePlayServicesComponents(components: List<String>): List<String> =
+  components.filter { it.startsWith("com.google.android.gms:") }.sorted()
