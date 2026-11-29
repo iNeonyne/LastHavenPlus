@@ -985,6 +985,10 @@ test("worker XHR fail-closes on malformed, oversized or metadata-mismatched bina
   assert.equal(oversized.status, 404);
   const mismatched = exchange({ byteLength: 4, bytes: bytesBuffer("hello") });
   assert.equal(mismatched.status, 404);
+  const missingLength = exchange({ bytes: bytesBuffer("hello") });
+  assert.equal(missingLength.status, 404);
+  const mismatchedEmpty = exchange({ byteLength: 1, bytes: null });
+  assert.equal(mismatchedEmpty.status, 404);
   const exactLimit = exchange({ byteLength: 8 * 1024 * 1024, bytes: new ArrayBuffer(8 * 1024 * 1024) });
   assert.equal(exactLimit.status, 200);
 });
