@@ -57,7 +57,7 @@ if [[ -n "$PREVIOUS_RELEASE" ]]; then
     timeout 30s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_MANIFEST_URL" "$RUNNER_TEMP/previous-manifest.json" 1048576; then
     PREVIOUS_APK_ASSET_NAME="$(jq -r --arg version "${PREVIOUS_TAG#v}" --arg alias "$COMPAT_APK_NAME" '
       select(.version == $version)
-      | .apk.name
+      | (.apk.versionedName // .apk.name)
       | select(. == $alias or . == ("LastHavenPlus-" + $version + "-stable-arm64-v8a.apk"))
     ' "$RUNNER_TEMP/previous-manifest.json" 2>/dev/null || true)"
     if [[ -n "$PREVIOUS_APK_ASSET_NAME" ]]; then
@@ -146,11 +146,12 @@ fi
 jq -n \
   --arg version "$RELEASE_VERSION" \
   --argjson versionCode "$RELEASE_VERSION_CODE" \
-  --arg apkName "$APK_NAME" \
+  --arg apkName "$COMPAT_APK_NAME" \
+  --arg versionedApkName "$APK_NAME" \
   --arg apkSha "$TARGET_SHA" \
   --argjson apkSize "$TARGET_SIZE" \
   --argjson patch "$PATCH_JSON" \
-  '{schemaVersion:1, version:$version, versionCode:$versionCode, apk:{name:$apkName, sha256:$apkSha, size:$apkSize}, patch:$patch}' \
+  '{schemaVersion:1, version:$version, versionCode:$versionCode, apk:{name:$apkName, versionedName:$versionedApkName, sha256:$apkSha, size:$apkSize}, patch:$patch}' \
   > release-assets/lasthavenplus-update.json
 
 test -s "release-assets/$APK_NAME"
