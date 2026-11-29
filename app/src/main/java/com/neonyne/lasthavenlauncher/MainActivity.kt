@@ -387,13 +387,14 @@ private fun LastHavenApp(
     }
   }
 
-  // Session keep-alive invariant: visiting Settings, Diagnostics, Update or the Addon Manager
-  // detaches the GeckoView (GameScreen releases its view binding) but must not close the live
-  // game session. This effect is the only place that closes a session, and it does so only when
-  // the controller replaces the session (crash restore) or when this composition root leaves.
-  DisposableEffect(gameSessionController.session) {
-    val sessionToClose = gameSessionController.session
-    onDispose { sessionToClose?.close() }
+  // Session keep-alive invariant: launcher-owned destinations detach the GeckoView but do
+  // not replace the composition-owned session. The generic host is injectable in JVM tests.
+  val sessionLifecycleHost = remember {
+    CompositionSessionLifecycleHost<org.mozilla.geckoview.GeckoSession> { it.close() }
+  }
+  SideEffect { sessionLifecycleHost.updateSession(gameSessionController.session) }
+  DisposableEffect(sessionLifecycleHost) {
+    onDispose { sessionLifecycleHost.dispose() }
   }
 
   val reloadGame: () -> Unit = {
