@@ -114,7 +114,8 @@ fun SettingsScreen(
   val scope = rememberCoroutineScope()
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   val networkTimeLocale = LocalConfiguration.current.locales[0]
-  var selectedDestination by remember { mutableStateOf(SettingsDestination.fromKey(selectedCategory)) }
+  var selectedDestination by
+    remember { mutableStateOf(SettingsDestination.fromKey(selectedCategory)) }
   var searchQuery by remember { mutableStateOf("") }
   var serverMenuExpanded by remember { mutableStateOf(false) }
   var pendingServerUrl by remember { mutableStateOf<String?>(null) }
@@ -182,7 +183,10 @@ fun SettingsScreen(
           )
           LauncherThemes.themes.forEach { theme ->
             Row(
-              modifier = Modifier.fillMaxWidth().clickable { onThemeChange(theme.id) }.padding(vertical = 6.dp),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clickable { onThemeChange(theme.id) }
+                  .padding(vertical = 6.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -192,11 +196,22 @@ fun SettingsScreen(
                 shape = MaterialTheme.shapes.small,
               ) {}
               Column(modifier = Modifier.weight(1f)) {
-                Text(theme.name, color = LocalLauncherPalette.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text(theme.description, color = LocalLauncherPalette.current.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                  theme.name,
+                  color = LocalLauncherPalette.current.textPrimary,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                  theme.description,
+                  color = LocalLauncherPalette.current.textSecondary,
+                  style = MaterialTheme.typography.bodySmall,
+                )
               }
               if (themeId == theme.id) {
-                Text(stringResource(R.string.settings_theme_selected), color = MaterialTheme.colorScheme.primary)
+                Text(
+                  stringResource(R.string.settings_theme_selected),
+                  color = MaterialTheme.colorScheme.primary,
+                )
               }
             }
           }
@@ -209,14 +224,19 @@ fun SettingsScreen(
           )
           LauncherThemes.accents.forEach { accent ->
             Row(
-              modifier = Modifier.fillMaxWidth().clickable { onAccentChange(accent.id) }.padding(vertical = 5.dp),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clickable { onAccentChange(accent.id) }
+                  .padding(vertical = 5.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
               Surface(
                 modifier = Modifier.size(26.dp),
                 color =
-                  if (accent.id == LauncherThemes.DEFAULT_ACCENT) LocalLauncherPalette.current.accent
+                  if (accent.id == LauncherThemes.DEFAULT_ACCENT) {
+                    LocalLauncherPalette.current.accent
+                  }
                   else if (LocalLauncherPalette.current.isLight) accent.lightColor
                   else accent.color,
                 shape = MaterialTheme.shapes.small,
@@ -318,7 +338,10 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_clear_cache))
           }
           if (cacheCleared) {
-            Text(stringResource(R.string.settings_clear_cache_done), color = LocalLauncherPalette.current.accent)
+            Text(
+              stringResource(R.string.settings_clear_cache_done),
+              color = LocalLauncherPalette.current.accent,
+            )
           }
           Text(
             stringResource(R.string.settings_clear_cache_confirm_message),
@@ -400,7 +423,9 @@ fun SettingsScreen(
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(
-                if (gameUrl == ALTERNATE_GAME_URL) stringResource(R.string.settings_game_server_alternate)
+                if (gameUrl == ALTERNATE_GAME_URL) {
+                  stringResource(R.string.settings_game_server_alternate)
+                }
                 else stringResource(R.string.settings_game_server_default),
               )
             }
@@ -433,7 +458,10 @@ fun SettingsScreen(
             color = LocalLauncherPalette.current.textPrimary,
             fontWeight = FontWeight.SemiBold,
           )
-          Text(stringResource(R.string.settings_game_engine), color = LocalLauncherPalette.current.textSecondary)
+          Text(
+            stringResource(R.string.settings_game_engine),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
           Text(
             stringResource(R.string.settings_passkeys_unavailable),
             color = LocalLauncherPalette.current.textSecondary,
@@ -545,8 +573,16 @@ private fun PreferenceSwitch(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(title, color = LocalLauncherPalette.current.textPrimary, fontWeight = FontWeight.SemiBold)
-      Text(hint, color = LocalLauncherPalette.current.textSecondary, style = MaterialTheme.typography.bodySmall)
+      Text(
+        title,
+        color = LocalLauncherPalette.current.textPrimary,
+        fontWeight = FontWeight.SemiBold,
+      )
+      Text(
+        hint,
+        color = LocalLauncherPalette.current.textSecondary,
+        style = MaterialTheme.typography.bodySmall,
+      )
     }
     androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
   }
@@ -673,20 +709,76 @@ private fun SettingsNavigationFrame(
             val query = searchQuery.trim().lowercase()
             val results =
               listOf(
-                SettingsSearchEntry(SettingsDestination.APPEARANCE, stringResource(R.string.settings_theme_section), "theme appearance look"),
-                SettingsSearchEntry(SettingsDestination.APPEARANCE, stringResource(R.string.settings_accent_section), "accent custom colour color"),
-                SettingsSearchEntry(SettingsDestination.APPEARANCE, stringResource(R.string.settings_reduce_motion), "motion animation transition"),
-                SettingsSearchEntry(SettingsDestination.APPEARANCE, stringResource(R.string.settings_haptics), "haptic vibration feedback"),
-                SettingsSearchEntry(SettingsDestination.PERFORMANCE, stringResource(R.string.settings_performance_memory), "memory heap runtime performance"),
-                SettingsSearchEntry(SettingsDestination.ADDON_PREFERENCES, stringResource(R.string.settings_addon_confirm_enable), "addon enable confirm security"),
-                SettingsSearchEntry(SettingsDestination.ADDON_PREFERENCES, stringResource(R.string.settings_manage_addons), "addon manager import export remove"),
-                SettingsSearchEntry(SettingsDestination.STORAGE_DATA, stringResource(R.string.settings_cache_size), "cache temporary storage clear"),
-                SettingsSearchEntry(SettingsDestination.STORAGE_DATA, stringResource(R.string.settings_addon_storage_size), "addon library files size"),
-                SettingsSearchEntry(SettingsDestination.STORAGE_DATA, stringResource(R.string.settings_network_section), "network traffic data usage upload download"),
-                SettingsSearchEntry(SettingsDestination.GAMING_MODE, stringResource(R.string.settings_keep_screen_awake), "screen awake sleep gaming"),
-                SettingsSearchEntry(SettingsDestination.ADVANCED, stringResource(R.string.settings_game_server_section), "server url endpoint default alternate"),
-                SettingsSearchEntry(SettingsDestination.ADVANCED, stringResource(R.string.settings_check_updates), "update version"),
-                SettingsSearchEntry(SettingsDestination.ADVANCED, stringResource(R.string.settings_open_diagnostics), "diagnostics logs troubleshooting"),
+                SettingsSearchEntry(
+                  SettingsDestination.APPEARANCE,
+                  stringResource(R.string.settings_theme_section),
+                  "theme appearance look",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.APPEARANCE,
+                  stringResource(R.string.settings_accent_section),
+                  "accent custom colour color",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.APPEARANCE,
+                  stringResource(R.string.settings_reduce_motion),
+                  "motion animation transition",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.APPEARANCE,
+                  stringResource(R.string.settings_haptics),
+                  "haptic vibration feedback",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.PERFORMANCE,
+                  stringResource(R.string.settings_performance_memory),
+                  "memory heap runtime performance",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.ADDON_PREFERENCES,
+                  stringResource(R.string.settings_addon_confirm_enable),
+                  "addon enable confirm security",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.ADDON_PREFERENCES,
+                  stringResource(R.string.settings_manage_addons),
+                  "addon manager import export remove",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.STORAGE_DATA,
+                  stringResource(R.string.settings_cache_size),
+                  "cache temporary storage clear",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.STORAGE_DATA,
+                  stringResource(R.string.settings_addon_storage_size),
+                  "addon library files size",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.STORAGE_DATA,
+                  stringResource(R.string.settings_network_section),
+                  "network traffic data usage upload download",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.GAMING_MODE,
+                  stringResource(R.string.settings_keep_screen_awake),
+                  "screen awake sleep gaming",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.ADVANCED,
+                  stringResource(R.string.settings_game_server_section),
+                  "server url endpoint default alternate",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.ADVANCED,
+                  stringResource(R.string.settings_check_updates),
+                  "update version",
+                ),
+                SettingsSearchEntry(
+                  SettingsDestination.ADVANCED,
+                  stringResource(R.string.settings_open_diagnostics),
+                  "diagnostics logs troubleshooting",
+                ),
               ).filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
             if (results.isEmpty()) {
               Text(
@@ -1065,7 +1157,10 @@ internal fun UpdateScreen(
       when {
         isChecking -> {
           LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-          Text(stringResource(R.string.updates_checking), color = LocalLauncherPalette.current.textSecondary)
+          Text(
+            stringResource(R.string.updates_checking),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
         update != null -> {
           Text(
@@ -1281,7 +1376,11 @@ private fun PageSection(
       modifier = Modifier.fillMaxWidth().padding(DesignTokens.spaceSection),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Text(title, color = LocalLauncherPalette.current.accent, style = MaterialTheme.typography.titleSmall)
+      Text(
+        title,
+        color = LocalLauncherPalette.current.accent,
+        style = MaterialTheme.typography.titleSmall,
+      )
       content()
     }
   }
