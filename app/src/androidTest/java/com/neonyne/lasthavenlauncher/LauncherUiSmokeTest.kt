@@ -463,7 +463,7 @@ class LauncherUiSmokeTest {
               onBack = {},
               onOpenDiagnostics = {},
               onOpenUpdates = {},
-                onCheckUpdates = {},
+              onCheckUpdates = {},
             )
           }
         }
