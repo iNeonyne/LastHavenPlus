@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -79,11 +80,10 @@ fun GameScreen(
             color = LocalLauncherPalette.current.textSecondary,
           )
           Spacer(modifier = Modifier.height(20.dp))
-          Button(
+          OutlinedButton(
             onClick = onCancelNavigation,
             modifier = Modifier.heightIn(min = DesignTokens.minTouchTarget),
             shape = RoundedCornerShape(DesignTokens.cornerButton),
-            colors = DesignTokens.secondaryButtonColors(),
           ) {
             Text(stringResource(R.string.action_cancel), fontWeight = FontWeight.Bold)
           }
