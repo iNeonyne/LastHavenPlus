@@ -263,9 +263,7 @@ internal class AddonBridgeController(
     connectedPorts.toList().forEach { port ->
       try {
         port.postMessage(
-          JSONObject()
-            .put("type", "workerDiagnosticsRequest")
-            .put("requestId", requestId),
+          JSONObject().put("type", "workerDiagnosticsRequest").put("requestId", requestId),
         )
         posted = true
       } catch (_: Exception) {
