@@ -29,7 +29,8 @@ The application ID and established release-signing identity are preserved so exi
 ## What it does
 
 - Opens the Lasthavens game website inside an Android app.
-- Provides a native Android launcher shell with a six-section Settings centre (appearance, performance, addon preferences, storage, gaming mode and advanced controls).
+- Provides a native Android launcher shell with searchable six-section Settings, six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
+- Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
 - Uses an app-private GeckoView browser profile.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
