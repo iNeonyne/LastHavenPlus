@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -472,7 +473,8 @@ internal fun WorkerDiagnosticsSection(
   var unavailable by remember { mutableStateOf(false) }
   var pending by remember { mutableStateOf(false) }
   val viewContext = LocalContext.current
-  val started = rememberLifecycleStarted(viewContext as? LifecycleOwner)\n  val latestStarted = rememberUpdatedState(started)
+  val started = rememberLifecycleStarted(viewContext as? LifecycleOwner)
+  val latestStarted = rememberUpdatedState(started)
 
   fun refresh() {
     if (pending) return
@@ -489,10 +491,10 @@ internal fun WorkerDiagnosticsSection(
   }
 
   LaunchedEffect(controller) {
-    refresh()
+    if (latestStarted.value) refresh()
     while (isActive) {
       delay(pollIntervalMs)
-      if (started) refresh()
+      if (latestStarted.value) refresh()
     }
   }
 
