@@ -30,7 +30,7 @@ The application ID and established release-signing identity are preserved so exi
 
 - Opens the Lasthavens game website inside an Android app.
 - Provides a native Android launcher shell and settings.
-- Uses an app-private GeckoView browser profile.
+- Uses an app-private GeckoView browser profile, bounded navigation timeouts and limited automatic recovery after content-process termination.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
 - Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
@@ -57,3 +57,5 @@ The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents w
 The [addon mask buffer sharing](docs/MASK_SHARING.md) notes document how the compact block-index mask is shared with pthread workers and its measured versus theoretical sizes.
 
 See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only diagnostics fields, lifecycle semantics, privacy boundaries and known limitations.
+
+See [GeckoView navigation recovery](docs/GECKOVIEW_NAVIGATION_RECOVERY.md) for navigation timeout, content-process recovery, correlation and privacy behavior.

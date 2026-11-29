@@ -92,7 +92,7 @@ sealed interface GameSessionUrlChangeDecision {
 object GameSessionActions {
   fun decideStart(state: GameSessionUiState): GameSessionStartDecision =
     when {
-      !state.hasSession -> GameSessionStartDecision.CreateNewSession
+      !state.hasSession || state.sessionCrashed -> GameSessionStartDecision.CreateNewSession
       !state.sessionOpen -> GameSessionStartDecision.ReopenExisting(loadUri = !state.hasLoadedGame)
       else -> GameSessionStartDecision.KeepExisting
     }
@@ -188,27 +188,98 @@ object GameSessionActions {
     )
 }
 
-/** Tracks one explicit reload across bridge preparation and Gecko top-level progress callbacks. */
-internal class GameReloadAttempt(val url: String) {
-  private var sessionGeneration: Int? = null
-  private var started = false
+/** Terminal state for one top-level GeckoView navigation attempt. */
+internal enum class GameNavigationStatus {
+  Pending,
+  Started,
+  Loaded,
+  Failed,
+  Cancelled,
+  TimedOut,
+}
 
-  val navigationRequested: Boolean
-    get() = sessionGeneration != null
+/**
+ * Correlates one requested top-level navigation with GeckoView progress callbacks. GeckoView's
+ * ProgressDelegate does not expose a request ID, so correlation uses the session generation and
+ * requested URL; the UUID is used for local diagnostics and timeout ownership, never for URLs.
+ */
+internal class GameNavigationAttempt(
+  private val url: String,
+  private val sessionGeneration: Int,
+  private val now: () -> Long = { System.nanoTime() / 1_000_000L },
+) {
+  val id: String = java.util.UUID.randomUUID().toString()
+  private val startedAt = now()
+  var status: GameNavigationStatus = GameNavigationStatus.Pending
+    private set
 
-  fun requestNavigation(generation: Int): Boolean {
-    if (navigationRequested) return false
-    sessionGeneration = generation
+  val elapsedMs: Long
+    get() = (now() - startedAt).coerceAtLeast(0L)
+
+  fun onPageStart(generation: Int, url: String): Boolean {
+    if (status != GameNavigationStatus.Pending) return false
+    if (
+      generation != sessionGeneration ||
+        !GameNavigationPolicy.matchesRequestedNavigation(this.url, url)
+    ) {
+      return false
+    }
+    status = GameNavigationStatus.Started
     return true
   }
 
-  fun onPageStart(generation: Int, url: String) {
-    if (sessionGeneration == generation && this.url == url) started = true
-  }
-
   fun onPageStop(generation: Int, success: Boolean): Boolean? {
-    if (!started || sessionGeneration != generation) return null
-    started = false
+    if (status != GameNavigationStatus.Started || generation != sessionGeneration) {
+      return null
+    }
+    status = if (success) GameNavigationStatus.Loaded else GameNavigationStatus.Failed
     return success
   }
+
+  fun timeout(): Boolean = finish(GameNavigationStatus.TimedOut)
+
+  fun cancel(): Boolean = finish(GameNavigationStatus.Cancelled)
+
+  fun fail(): Boolean = finish(GameNavigationStatus.Failed)
+
+  private fun finish(next: GameNavigationStatus): Boolean {
+    if (
+      status == GameNavigationStatus.Loaded ||
+        status == GameNavigationStatus.Failed ||
+        status == GameNavigationStatus.Cancelled ||
+        status == GameNavigationStatus.TimedOut
+    ) {
+      return false
+    }
+    status = next
+    return true
+  }
+
+  fun diagnostic(label: String): String = "Navigation $id +${elapsedMs}ms | $label"
+}
+
+/** Coalesces duplicate reload taps while addon bridge preparation is in flight. */
+internal class GameReloadAttempt(val url: String) {
+  private var navigationGeneration: Int? = null
+
+  val navigationRequested: Boolean
+    get() = navigationGeneration != null
+
+  fun requestNavigation(generation: Int): Boolean {
+    if (navigationRequested) return false
+    navigationGeneration = generation
+    return true
+  }
+}
+
+/** Bounded automatic retries after GeckoView reports a content-process crash or kill. */
+internal object GameProcessRecoveryPolicy {
+  const val MAX_AUTOMATIC_ATTEMPTS = 2
+
+  fun delayMillis(attempt: Int): Long? =
+    when (attempt) {
+      1 -> 1_000L
+      2 -> 2_500L
+      else -> null
+    }
 }

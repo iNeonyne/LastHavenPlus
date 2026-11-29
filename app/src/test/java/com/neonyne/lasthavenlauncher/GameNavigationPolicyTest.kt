@@ -18,6 +18,22 @@ class GameNavigationPolicyTest {
   }
 
   @Test
+  fun matchesRedirectsAcrossApprovedFirstPartyHosts() {
+    assertTrue(
+      GameNavigationPolicy.matchesRequestedNavigation(
+        "https://lasthavens.com/play",
+        "https://auth.lasthavens.com/login?return=/play",
+      ),
+    )
+    assertFalse(
+      GameNavigationPolicy.matchesRequestedNavigation(
+        "https://lasthavens.com/play",
+        "https://login.example.com/auth/callback",
+      ),
+    )
+  }
+
+  @Test
   fun rejectsExternalHostsAndLookalikes() {
     assertFalse(GameNavigationPolicy.allows("https://login.example.com/auth/callback"))
     assertFalse(GameNavigationPolicy.allows("https://cdn.third-party.net/assets/game.js"))
