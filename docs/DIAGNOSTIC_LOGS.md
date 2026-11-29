@@ -1,0 +1,32 @@
+# App diagnostic logs
+
+LastHavenPlus stores a bounded diagnostic log locally to help explain startup, navigation, browser and update failures. It is not analytics or a remote telemetry service.
+
+## What's recorded
+
+Entries include a timestamp, severity (Info, Warning or Error), component tag and a short diagnostic message. The current log covers:
+
+- Application and Activity lifecycle transitions, app version and Android API level.
+- Startup attempts, page-load completion/failure, navigation timeouts and recovery events, using a per-startup correlation identifier and elapsed time where available.
+- GeckoView runtime setup and session lifecycle.
+- Addon bridge installation and bounded bridge/worker diagnostic events.
+- Update checks, download/verification outcomes and Android installer handoff failures.
+
+Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected.
+
+## Live diagnostics screen
+
+The App diagnostics screen shows the recent log in a fixed-height 240dp panel. The log scrolls independently; it does not make the entire Settings/Diagnostics page grow with every new entry. While the diagnostics screen is visible and the Activity is started, the viewer refreshes every three seconds. The header shows the number of entries, warnings and errors, plus the time of the last successful refresh. Manual refresh and clear remain available.
+
+The separate worker diagnostics section is read-only and debug-build-only. It reports only the allowlisted worker snapshot described in WORKER_DIAGNOSTICS.md.
+
+## Storage, retention and privacy
+
+- The log is held in the app-private filesDir/diagnostics directory and is not uploaded.
+- The active file is limited to 512 KiB; the previous file is retained as a single rotated generation.
+- The viewer reads a bounded tail of up to 80,000 characters.
+- URLs are redacted. Authorization and cookie headers, bearer credentials, tokens, passwords, session identifiers, secrets and API keys are redacted before entries are written and before they are exported.
+- Sharing is initiated explicitly by the user from the diagnostics screen. Review the content before sending it. Connection-check results are included only when the user selects the corresponding checkbox.
+- Clear removes the local log and temporary diagnostic exports.
+
+The log is intended to explain what the launcher did and when. It is not a complete GeckoView trace, a performance benchmark, or a record of every event on the hosted game page. The launcher does not change the hosted game website or its content.

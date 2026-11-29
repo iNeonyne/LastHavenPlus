@@ -1,11 +1,11 @@
 # Settings redesign — 2026-11-29
 
 ## Intent
-Replace the small Settings & usage menu with a searchable six-section settings centre. Keep the existing Kotlin/Jetpack Compose architecture, place the category rail on the right, and use the short title “Settings”. Apply selectable visual themes to launcher-owned Compose surfaces only.
+Replace the small Settings & usage menu with a searchable four-section settings centre. Keep the existing Kotlin/Jetpack Compose architecture, place the category rail on the right, pin its title/search/back controls, and use the short title “Settings”. Group low-frequency, single-option pages under Advanced. Apply selectable visual themes to launcher-owned Compose surfaces only.
 
 ## Goals
 - Keep the main content on the left and the navigation rail/search on the right.
-- Provide Appearance, Performance, Addon preferences, Storage & data, Gaming mode, and Advanced settings.
+- Provide Appearance, Addon preferences, Storage & data, and Advanced settings; group Performance and Gaming mode inside Advanced.
 - Offer Arctic Blue (default), Royal Gold, Arcane Purple, Emerald Forest, Dragonfire, and Silver Frost themes, plus selectable accent presets.
 - Persist theme, accent, haptic, reduce-motion, addon-confirmation, keep-awake and selected-category preferences in the existing Activity SharedPreferences store.
 - Search settings by label and useful keywords, navigating to the owning category.
@@ -30,7 +30,9 @@ Replace the small Settings & usage menu with a searchable six-section settings c
 - Gaming mode: persisted keep-screen-awake preference (default on), applied only while gameplay is active.
 - Advanced settings: validated server dropdown, update checks/details and diagnostics.
 - Search: searchable labels and keywords for all settings; selecting a result opens its category.
-- Right navigation: retain the right-side rail and accessible selected semantics across supported widths.
+- Right navigation: retain the right-side rail and accessible selected semantics across supported widths. Keep the Settings title, Search field and Back action fixed; only categories or search results may scroll.
+- Visual depth: use subtle theme-accent texture, fine panel outlines and restrained elevation without reducing contrast.
+- Diagnostics: show recent app lifecycle, GeckoView/game navigation, addon bridge and updater events in a fixed-height independently scrollable panel. Refresh every three seconds only while the screen is visible and the Activity is started; show entry/warning/error counts. Keep local-only storage, redaction, bounded retention and explicit user sharing.
 
 ## Theme architecture
 - Theme palettes are launcher-only and flow through `LocalLauncherPalette` and Material 3 `ColorScheme`.
@@ -46,5 +48,5 @@ Replace the small Settings & usage menu with a searchable six-section settings c
 
 ## Verification
 - Unit tests cover theme choices/fallbacks, preference defaults, keep-awake and addon-confirmation policy, and navigation return paths.
-- UI/resource tests cover six categories, right-side navigation, search, server dropdown confirmation, theme/accent selection, and Addon Manager navigation.
+- UI/resource tests cover four grouped categories, pinned navigation controls, right-side navigation, search, server dropdown confirmation, theme/accent selection, and Addon Manager navigation. Log tests verify severity summaries and live-view behavior.
 - Run formatting, lint, unit tests, release assembly and the repository's Android UI smoke workflow through exact-head PR CI.

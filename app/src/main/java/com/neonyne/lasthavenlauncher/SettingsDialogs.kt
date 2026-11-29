@@ -2,8 +2,10 @@ package com.neonyne.lasthavenlauncher
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,7 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -54,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
@@ -72,15 +78,16 @@ internal enum class SettingsDestination(
   val iconRes: Int,
 ) {
   APPEARANCE("appearance", R.string.settings_nav_appearance, R.drawable.ic_settings_info),
-  PERFORMANCE("performance", R.string.settings_nav_performance, R.drawable.ic_settings_network),
   ADDON_PREFERENCES("addons", R.string.settings_nav_addon_preferences, R.drawable.ic_settings_game),
   STORAGE_DATA("storage", R.string.settings_nav_storage_data, R.drawable.ic_settings_network),
-  GAMING_MODE("gaming", R.string.settings_nav_gaming_mode, R.drawable.ic_settings_game),
   ADVANCED("advanced", R.string.settings_nav_advanced, R.drawable.ic_settings_info);
 
   companion object {
     fun fromKey(key: String): SettingsDestination =
-      entries.firstOrNull { it.key == key } ?: APPEARANCE
+      when (key) {
+        "performance", "gaming" -> ADVANCED
+        else -> entries.firstOrNull { it.key == key } ?: APPEARANCE
+      }
   }
 }
 
@@ -273,34 +280,6 @@ fun SettingsScreen(
         }
       }
 
-      SettingsDestination.PERFORMANCE -> {
-        PageSection(title = stringResource(R.string.settings_nav_performance)) {
-          InfoLine(
-            stringResource(R.string.settings_performance_memory),
-            stringResource(
-              R.string.settings_performance_memory_value,
-              formatBytes(heapSnapshot.usedBytes),
-              formatBytes(heapSnapshot.allocatedBytes),
-            ),
-          )
-          Text(
-            stringResource(R.string.settings_performance_hint),
-            color = LocalLauncherPalette.current.textSecondary,
-            style = MaterialTheme.typography.bodySmall,
-          )
-          Text(
-            stringResource(R.string.settings_game_engine),
-            color = LocalLauncherPalette.current.textSecondary,
-          )
-          OutlinedButton(
-            onClick = { heapSnapshot = readHeapSnapshot() },
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text(stringResource(R.string.settings_performance_refresh))
-          }
-        }
-      }
-
       SettingsDestination.ADDON_PREFERENCES -> {
         PageSection(title = stringResource(R.string.settings_nav_addon_preferences)) {
           PreferenceSwitch(
@@ -405,7 +384,32 @@ fun SettingsScreen(
         }
       }
 
-      SettingsDestination.GAMING_MODE -> {
+      SettingsDestination.ADVANCED -> {
+        PageSection(title = stringResource(R.string.settings_nav_performance)) {
+          InfoLine(
+            stringResource(R.string.settings_performance_memory),
+            stringResource(
+              R.string.settings_performance_memory_value,
+              formatBytes(heapSnapshot.usedBytes),
+              formatBytes(heapSnapshot.allocatedBytes),
+            ),
+          )
+          Text(
+            stringResource(R.string.settings_performance_hint),
+            color = LocalLauncherPalette.current.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            stringResource(R.string.settings_game_engine),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
+          OutlinedButton(
+            onClick = { heapSnapshot = readHeapSnapshot() },
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(stringResource(R.string.settings_performance_refresh))
+          }
+        }
         PageSection(title = stringResource(R.string.settings_nav_gaming_mode)) {
           PreferenceSwitch(
             title = stringResource(R.string.settings_keep_screen_awake),
@@ -414,9 +418,6 @@ fun SettingsScreen(
             onCheckedChange = onKeepScreenAwakeChange,
           )
         }
-      }
-
-      SettingsDestination.ADVANCED -> {
         PageSection(title = stringResource(R.string.settings_game_server_section)) {
           Text(
             stringResource(R.string.settings_game_server_hint),
@@ -601,6 +602,22 @@ private data class SettingsSearchEntry(
   val keywords: String,
 )
 
+private fun Modifier.addSubtleTexture(accent: Color): Modifier =
+  drawBehind {
+    val lineColor = accent.copy(alpha = 0.035f)
+    val lineSpacing = 36.dp.toPx()
+    var startX = 0f
+    while (startX < size.width + size.height) {
+      drawLine(
+        color = lineColor,
+        start = Offset(startX, 0f),
+        end = Offset(startX - size.height, size.height),
+        strokeWidth = 1.dp.toPx(),
+      )
+      startX += lineSpacing
+    }
+  }
+
 @Composable
 private fun SettingsNavigationFrame(
   selected: SettingsDestination,
@@ -610,10 +627,12 @@ private fun SettingsNavigationFrame(
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
+  val palette = LocalLauncherPalette.current
   BoxWithConstraints(
     modifier =
       Modifier.fillMaxSize()
-        .background(Brush.verticalGradient(LocalLauncherPalette.current.homeGradient()))
+        .background(Brush.verticalGradient(palette.homeGradient()))
+        .addSubtleTexture(palette.accent)
         .padding(12.dp),
   ) {
     val railWidth =
@@ -631,13 +650,24 @@ private fun SettingsNavigationFrame(
           Modifier.weight(1f)
             .fillMaxHeight()
             .clip(MaterialTheme.shapes.large)
-            .background(LocalLauncherPalette.current.panel.copy(alpha = 0.55f))
+            .background(
+              Brush.verticalGradient(
+                listOf(
+                  palette.panelBright.copy(alpha = 0.28f),
+                  palette.panel.copy(alpha = 0.88f),
+                ),
+              ),
+            )
+            .border(
+              BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+              MaterialTheme.shapes.large,
+            )
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         Text(
           stringResource(selected.titleRes),
-          color = LocalLauncherPalette.current.textPrimary,
+          color = palette.textPrimary,
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.SemiBold,
         )
@@ -650,23 +680,24 @@ private fun SettingsNavigationFrame(
       }
       Surface(
         modifier = Modifier.width(railWidth).fillMaxHeight(),
-        color = LocalLauncherPalette.current.panel,
+        color = palette.panel,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.34f)),
       ) {
         Column(
-          modifier = Modifier.fillMaxSize().padding(8.dp).verticalScroll(rememberScrollState()),
+          modifier = Modifier.fillMaxSize().padding(8.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
             Text(
               stringResource(R.string.settings_title),
-              color = LocalLauncherPalette.current.textPrimary,
+              color = palette.textPrimary,
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.SemiBold,
             )
             Text(
               stringResource(R.string.settings_brand_mark),
-              color = LocalLauncherPalette.current.accent,
+              color = palette.accent,
               style = MaterialTheme.typography.labelSmall,
             )
           }
@@ -677,142 +708,153 @@ private fun SettingsNavigationFrame(
             singleLine = true,
             label = { Text(stringResource(R.string.settings_search)) },
           )
-          if (searchQuery.isBlank()) {
-            SettingsDestination.entries.forEach { destination ->
-              val isSelected = destination == selected
-              Row(
-                modifier =
-                  Modifier.fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(
-                      if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                      else androidx.compose.ui.graphics.Color.Transparent,
-                    )
-                    .clickable { onSelect(destination) }
-                    .semantics { this.selected = isSelected }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Icon(
-                  painter = painterResource(destination.iconRes),
-                  contentDescription = null,
-                  tint =
-                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                    else LocalLauncherPalette.current.textSecondary,
-                  modifier = Modifier.width(18.dp),
-                )
-                Text(
-                  stringResource(destination.titleRes),
-                  color =
-                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                    else LocalLauncherPalette.current.textSecondary,
-                  style = MaterialTheme.typography.labelMedium,
-                  maxLines = 2,
-                )
-              }
-            }
-          } else {
-            val query = searchQuery.trim().lowercase()
-            val results =
-              listOf(
-                  SettingsSearchEntry(
-                    SettingsDestination.APPEARANCE,
-                    stringResource(R.string.settings_theme_section),
-                    "theme appearance look",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.APPEARANCE,
-                    stringResource(R.string.settings_accent_section),
-                    "accent custom colour color",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.APPEARANCE,
-                    stringResource(R.string.settings_reduce_motion),
-                    "motion animation transition",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.APPEARANCE,
-                    stringResource(R.string.settings_haptics),
-                    "haptic vibration feedback",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.PERFORMANCE,
-                    stringResource(R.string.settings_performance_memory),
-                    "memory heap runtime performance",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.ADDON_PREFERENCES,
-                    stringResource(R.string.settings_addon_confirm_enable),
-                    "addon enable confirm security",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.ADDON_PREFERENCES,
-                    stringResource(R.string.settings_manage_addons),
-                    "addon manager import export remove",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.STORAGE_DATA,
-                    stringResource(R.string.settings_cache_size),
-                    "cache temporary storage clear",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.STORAGE_DATA,
-                    stringResource(R.string.settings_addon_storage_size),
-                    "addon library files size",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.STORAGE_DATA,
-                    stringResource(R.string.settings_network_section),
-                    "network traffic data usage upload download",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.GAMING_MODE,
-                    stringResource(R.string.settings_keep_screen_awake),
-                    "screen awake sleep gaming",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.ADVANCED,
-                    stringResource(R.string.settings_game_server_section),
-                    "server url endpoint default alternate",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.ADVANCED,
-                    stringResource(R.string.settings_check_updates),
-                    "update version",
-                  ),
-                  SettingsSearchEntry(
-                    SettingsDestination.ADVANCED,
-                    stringResource(R.string.settings_open_diagnostics),
-                    "diagnostics logs troubleshooting",
-                  ),
-                )
-                .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
-            if (results.isEmpty()) {
-              Text(
-                stringResource(R.string.settings_search_no_results),
-                color = LocalLauncherPalette.current.textSecondary,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(8.dp),
-              )
-            } else {
-              results.forEach { result ->
-                TextButton(
-                  onClick = {
-                    onSelect(result.destination)
-                    onSearchQueryChange("")
-                  },
-                  modifier = Modifier.fillMaxWidth(),
+          Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            if (searchQuery.isBlank()) {
+              SettingsDestination.entries.forEach { destination ->
+                val isSelected = destination == selected
+                Row(
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .clip(MaterialTheme.shapes.medium)
+                      .background(
+                        if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                        else Color.Transparent,
+                      )
+                      .clickable { onSelect(destination) }
+                      .semantics { this.selected = isSelected }
+                      .padding(horizontal = 8.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                  Icon(
+                    painter = painterResource(destination.iconRes),
+                    contentDescription = null,
+                    tint =
+                      if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                      else palette.textSecondary,
+                    modifier = Modifier.width(18.dp),
+                  )
                   Text(
-                    result.title,
-                    color = LocalLauncherPalette.current.textPrimary,
+                    stringResource(destination.titleRes),
+                    color =
+                      if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                      else palette.textSecondary,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 2,
                   )
                 }
               }
+            } else {
+              val query = searchQuery.trim().lowercase()
+              val results =
+                listOf(
+                    SettingsSearchEntry(
+                      SettingsDestination.APPEARANCE,
+                      stringResource(R.string.settings_theme_section),
+                      "theme appearance look",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.APPEARANCE,
+                      stringResource(R.string.settings_accent_section),
+                      "accent custom colour color",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.APPEARANCE,
+                      stringResource(R.string.settings_reduce_motion),
+                      "motion animation transition",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.APPEARANCE,
+                      stringResource(R.string.settings_haptics),
+                      "haptic vibration feedback",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_performance_memory),
+                      "memory heap runtime performance",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADDON_PREFERENCES,
+                      stringResource(R.string.settings_addon_confirm_enable),
+                      "addon enable confirm security",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADDON_PREFERENCES,
+                      stringResource(R.string.settings_manage_addons),
+                      "addon manager import export remove",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.STORAGE_DATA,
+                      stringResource(R.string.settings_cache_size),
+                      "cache temporary storage clear",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.STORAGE_DATA,
+                      stringResource(R.string.settings_addon_storage_size),
+                      "addon library files size",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.STORAGE_DATA,
+                      stringResource(R.string.settings_network_section),
+                      "network traffic data usage upload download",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_keep_screen_awake),
+                      "screen awake sleep gaming",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_game_server_section),
+                      "server url endpoint default alternate",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_check_updates),
+                      "update version",
+                    ),
+                    SettingsSearchEntry(
+                      SettingsDestination.ADVANCED,
+                      stringResource(R.string.settings_open_diagnostics),
+                      "diagnostics logs troubleshooting",
+                    ),
+                  )
+                  .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
+              if (results.isEmpty()) {
+                Text(
+                  stringResource(R.string.settings_search_no_results),
+                  color = palette.textSecondary,
+                  style = MaterialTheme.typography.bodySmall,
+                  modifier = Modifier.padding(8.dp),
+                )
+              } else {
+                results.forEach { result ->
+                  TextButton(
+                    onClick = {
+                      onSelect(result.destination)
+                      onSearchQueryChange("")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                  ) {
+                    Text(
+                      result.title,
+                      color = palette.textPrimary,
+                      maxLines = 2,
+                    )
+                  }
+                }
+              }
             }
           }
+          Box(
+            modifier =
+              Modifier.fillMaxWidth()
+                .height(1.dp)
+                .background(palette.accent.copy(alpha = 0.22f)),
+          )
           TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.action_back))
           }
@@ -832,20 +874,48 @@ internal fun DiagnosticsScreen(
   workerDiagnosticsController: AddonBridgeController? = null,
 ) {
   val scope = rememberCoroutineScope()
+  val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   var sharing by remember { mutableStateOf(false) }
   val log = remember(context.applicationContext) { DiagnosticsLog(context.applicationContext) }
   var state by
     remember(log) {
       mutableStateOf<DiagnosticsState>(DiagnosticsState.Loading(DiagnosticsAction.READ))
     }
+  var lastUpdatedAt by remember(log) { mutableStateOf<Long?>(null) }
+  val logScrollState = rememberScrollState()
   val currentState = state
   var includeConnection by remember(connectionResult) { mutableStateOf(false) }
-  val connectionSummary = connectionResult?.let {
-    stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
-  }
+  val connectionSummary =
+    connectionResult?.let {
+      stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
+    }
 
   LaunchedEffect(log, currentState) {
-    if (currentState is DiagnosticsState.Loading) state = log.execute(currentState.action)
+    if (currentState is DiagnosticsState.Loading) {
+      val result = log.execute(currentState.action)
+      state = result
+      if (currentState.action == DiagnosticsAction.READ && result is DiagnosticsState.Loaded) {
+        lastUpdatedAt = System.currentTimeMillis()
+      }
+    }
+  }
+
+  LaunchedEffect(log, activityStarted) {
+    if (activityStarted) {
+      while (isActive) {
+        delay(DIAGNOSTICS_REFRESH_INTERVAL_MS)
+        val observedState = state
+        if (!sharing && observedState !is DiagnosticsState.Loading) {
+          val refreshed = log.execute(DiagnosticsAction.READ)
+          if (state === observedState) {
+            state = refreshed
+            if (refreshed is DiagnosticsState.Loaded) {
+              lastUpdatedAt = System.currentTimeMillis()
+            }
+          }
+        }
+      }
+    }
   }
 
   val busy = sharing || currentState is DiagnosticsState.Loading
@@ -868,6 +938,13 @@ internal fun DiagnosticsScreen(
           },
         )
     }
+  val summary =
+    (currentState as? DiagnosticsState.Loaded)
+      ?.content
+      ?.let(::summarizeDiagnosticEntries)
+  val updatedAtText =
+    lastUpdatedAt?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it)) }
+
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
     PageSection(title = stringResource(R.string.connection_title)) {
       Text(stringResource(R.string.connection_scope), color = DesignTokens.textSecondary)
@@ -905,19 +982,50 @@ internal fun DiagnosticsScreen(
         color = LocalLauncherPalette.current.textSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
+      if (summary != null) {
+        Text(
+          stringResource(
+            R.string.diagnostics_log_summary,
+            summary.entries,
+            summary.warnings,
+            summary.errors,
+          ),
+          color = LocalLauncherPalette.current.textBody,
+          style = MaterialTheme.typography.labelMedium,
+        )
+      }
+      Text(
+        stringResource(R.string.diagnostics_auto_refresh, DIAGNOSTICS_REFRESH_INTERVAL_SECONDS),
+        color = LocalLauncherPalette.current.textSecondary,
+        style = MaterialTheme.typography.bodySmall,
+      )
+      updatedAtText?.let {
+        Text(
+          stringResource(R.string.diagnostics_last_updated, it),
+          color = LocalLauncherPalette.current.textSecondary,
+          style = MaterialTheme.typography.labelSmall,
+        )
+      }
       Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(240.dp),
         color = LocalLauncherPalette.current.logSurface,
         shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, LocalLauncherPalette.current.accent.copy(alpha = 0.32f)),
       ) {
-        Text(
-          displayText,
-          modifier = Modifier.padding(DesignTokens.spaceSection),
-          color =
-            if (currentState is DiagnosticsState.Failed) MaterialTheme.colorScheme.error
-            else LocalLauncherPalette.current.textBody,
-          style = MaterialTheme.typography.bodySmall,
-        )
+        Column(
+          modifier =
+            Modifier.fillMaxSize()
+              .verticalScroll(logScrollState)
+              .padding(DesignTokens.spaceSection),
+        ) {
+          Text(
+            displayText,
+            color =
+              if (currentState is DiagnosticsState.Failed) MaterialTheme.colorScheme.error
+              else LocalLauncherPalette.current.textBody,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+          )
+        }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
         OutlinedButton(
@@ -951,7 +1059,10 @@ internal fun DiagnosticsScreen(
                 if (includeConnection && connectionSummary != null) {
                   val existingText = share.getStringExtra(Intent.EXTRA_TEXT)
                   val combinedText =
-                    listOfNotNull(connectionSummary, existingText?.takeIf { it.isNotBlank() })
+                    listOfNotNull(
+                        connectionSummary,
+                        existingText?.takeIf { it.isNotBlank() },
+                      )
                       .joinToString("\n\n")
                   share.putExtra(Intent.EXTRA_TEXT, combinedText)
                 }
@@ -1332,7 +1443,13 @@ private fun SettingsPageFrame(
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
-  BoxWithConstraints(modifier = Modifier.fillMaxSize().background(DesignTokens.ink)) {
+  val palette = LocalLauncherPalette.current
+  BoxWithConstraints(
+    modifier =
+      Modifier.fillMaxSize()
+        .background(Brush.verticalGradient(palette.homeGradient()))
+        .addSubtleTexture(palette.accent),
+  ) {
     val widthDp = maxWidth.value.toInt()
     val maxContentWidth = LauncherLayoutPolicy.settingsContentMaxWidthDp(widthDp).dp
     val horizontalPadding = LauncherLayoutPolicy.pageHorizontalPaddingDp(widthDp).dp
@@ -1376,9 +1493,13 @@ private fun PageSection(
   title: String,
   content: @Composable () -> Unit,
 ) {
+  val palette = LocalLauncherPalette.current
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = LocalLauncherPalette.current.panel),
+    shape = MaterialTheme.shapes.medium,
+    colors = CardDefaults.cardColors(containerColor = palette.panel),
+    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.24f)),
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(DesignTokens.spaceSection),
@@ -1386,7 +1507,7 @@ private fun PageSection(
     ) {
       Text(
         title,
-        color = LocalLauncherPalette.current.accent,
+        color = palette.accent,
         style = MaterialTheme.typography.titleSmall,
       )
       content()

@@ -15,15 +15,29 @@ class SettingsCategoryPolicyTest {
     )
 
     val persisted =
-      SettingsCategoryPolicy.persist(SettingsDestination.PERFORMANCE.key) { key, value ->
+      SettingsCategoryPolicy.persist(SettingsDestination.ADVANCED.key) { key, value ->
         preferences[key] = value
         true
       }
 
-    assertEquals(SettingsDestination.PERFORMANCE.key, persisted)
+    assertEquals(SettingsDestination.ADVANCED.key, persisted)
     assertEquals(
-      SettingsDestination.PERFORMANCE.key,
+      SettingsDestination.ADVANCED.key,
       SettingsCategoryPolicy.restore { preferences[it] },
+    )
+  }
+
+  @Test
+  fun `legacy one-option categories migrate into Advanced`() {
+    assertEquals(SettingsDestination.ADVANCED, SettingsDestination.fromKey("performance"))
+    assertEquals(SettingsDestination.ADVANCED, SettingsDestination.fromKey("gaming"))
+    assertEquals(
+      SettingsDestination.ADVANCED.key,
+      SettingsCategoryPolicy.restore { "performance" },
+    )
+    assertEquals(
+      SettingsDestination.ADVANCED.key,
+      SettingsCategoryPolicy.restore { "gaming" },
     )
   }
 
