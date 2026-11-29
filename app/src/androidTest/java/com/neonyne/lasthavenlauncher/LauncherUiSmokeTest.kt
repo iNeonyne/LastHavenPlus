@@ -9,6 +9,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -434,6 +438,80 @@ class LauncherUiSmokeTest {
     Thread.sleep(180)
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
   }
+
+
+  @Test
+  fun settingsNavigationRailMirrorsToTheStartInRtlLayout() {
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    val contentX =
+      compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
+    val navigationX =
+      compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
+    assertTrue("RTL settings navigation rail must mirror to the left", navigationX < contentX)
+  }
+
+  @Test
+  fun settingsNavigationKeepsCoreControlsVisibleAtLargeFontScale() {
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+        LocalDensity provides
+          Density(
+            density = compose.activity.resources.displayMetrics.density,
+            fontScale = 1.5f,
+          ),
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Advanced settings").assertIsDisplayed()
+    compose.onNodeWithText("Reduce motion").assertIsDisplayed()
+  }
+
 
   private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
     val registry = LifecycleRegistry(this)
