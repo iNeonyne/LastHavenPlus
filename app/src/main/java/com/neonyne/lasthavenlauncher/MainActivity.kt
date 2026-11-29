@@ -399,9 +399,7 @@ private fun LastHavenApp(
   }
   var gameUrl by remember {
     mutableStateOf(
-      GameLaunchUrlPolicy.normalize(
-        preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL),
-      ),
+      GameLaunchUrlPolicy.normalize(preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL)),
     )
   }
   var reduceMotion by remember {
@@ -900,12 +898,7 @@ private fun LastHavenApp(
             gameUrl = gameUrl,
             onGameUrlChange = { selectedUrl ->
               if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
-                if (
-                  preferences
-                    .edit()
-                    .putString(SettingsPreferencePolicy.KEY_GAME_URL, selectedUrl)
-                    .commit()
-                ) {
+                if (preferences.edit().putString(SettingsPreferencePolicy.KEY_GAME_URL, selectedUrl).commit()) {
                   gameUrl = selectedUrl
                   loadGameUrl(selectedUrl)
                 }

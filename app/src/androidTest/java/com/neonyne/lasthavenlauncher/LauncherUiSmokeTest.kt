@@ -14,12 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,7 +30,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +126,32 @@ class LauncherUiSmokeTest {
   }
 
   @Test
+  fun settingsBackupSectionShowsExportAndImportActions() {
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        val activityContext = compose.activity
+        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Settings backup").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Export settings").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Import settings").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
   fun settingsNavigationGroupsSingleOptionPagesUnderAdvancedAndPinsControls() {
     var backCalls = 0
     compose.setContent {
@@ -176,32 +197,6 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Back").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
-  }
-
-  @Test
-  fun settingsBackupSectionShowsExportAndImportActions() {
-    compose.setContent {
-      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
-        val activityContext = compose.activity
-        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
-          SettingsScreen(
-            usageMeter = remember { AppUsageMeter(activityContext) },
-            isCheckingUpdate = false,
-            gameUrl = DEFAULT_GAME_URL,
-            onGameUrlChange = {},
-            onBack = {},
-            onOpenDiagnostics = {},
-            onOpenUpdates = {},
-            onCheckUpdates = {},
-          )
-        }
-      }
-    }
-
-    compose.onNodeWithText("Advanced settings").performClick()
-    compose.onNodeWithText("Settings backup").performScrollTo().assertIsDisplayed()
-    compose.onNodeWithText("Export settings").performScrollTo().assertIsDisplayed()
-    compose.onNodeWithText("Import settings").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -324,50 +319,6 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Violet").performClick()
     assertEquals(listOf("royal-gold"), themes)
     assertEquals(listOf("violet"), accents)
-  }
-
-  @Test
-  fun diagnosticsClearRequiresConfirmationAndCancelPreservesLogs() {
-    val context = compose.activity.applicationContext
-    val preservedEntry = "clear-confirm-cancel-preserves-entry"
-    Diagnostics.info(context, "Smoke", preservedEntry)
-
-    compose.setContent {
-      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
-        DiagnosticsScreen(
-          context = context,
-          connectionBusy = false,
-          connectionResult = null,
-          onCheckConnection = {},
-          onBack = {},
-        )
-      }
-    }
-
-    compose.waitUntil(5_000L) {
-      runCatching { compose.onNodeWithText("Clear logs").assertIsEnabled() }.isSuccess
-    }
-    compose.onNodeWithText("Clear logs").performClick()
-
-    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    compose
-      .onNodeWithText(
-        "This permanently deletes all diagnostic logs stored on this device, including current " +
-          "and rotated files. This cannot be undone.",
-      )
-      .assertIsDisplayed()
-    compose.onNodeWithText("Cancel").performClick()
-    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
-    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
-    assertTrue(Diagnostics.read(context).contains(preservedEntry))
-
-    compose.onNodeWithText("Clear logs").performClick()
-    compose.onNodeWithText("Clear").performClick()
-    compose.waitUntil(10_000L) {
-      compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
-    }
-    compose.onNodeWithText("Logs cleared.").assertIsDisplayed()
-    assertFalse(Diagnostics.read(context).contains(preservedEntry))
   }
 
   @Test

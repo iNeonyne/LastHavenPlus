@@ -906,7 +906,6 @@ internal fun DiagnosticsScreen(
   val scope = rememberCoroutineScope()
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   var sharing by remember { mutableStateOf(false) }
-  var confirmClearLogs by remember { mutableStateOf(false) }
   val log = remember(context.applicationContext) { DiagnosticsLog(context.applicationContext) }
   var state by
     remember(log) {
@@ -1088,33 +1087,15 @@ internal fun DiagnosticsScreen(
           Text(stringResource(R.string.action_refresh))
         }
         OutlinedButton(
-          onClick = { confirmClearLogs = true },
+          onClick = {
+            if (state !is DiagnosticsState.Loading) {
+              state = DiagnosticsState.Loading(DiagnosticsAction.CLEAR)
+            }
+          },
           enabled = !busy,
         ) {
           Text(stringResource(R.string.diagnostics_clear))
         }
-      }
-      if (confirmClearLogs) {
-        androidx.compose.material3.AlertDialog(
-          onDismissRequest = { confirmClearLogs = false },
-          title = { Text(stringResource(R.string.diagnostics_clear_confirm_title)) },
-          text = { Text(stringResource(R.string.diagnostics_clear_confirm_message)) },
-          confirmButton = {
-            TextButton(
-              onClick = {
-                confirmClearLogs = false
-                state = DiagnosticsState.Loading(DiagnosticsAction.CLEAR)
-              },
-            ) {
-              Text(stringResource(R.string.diagnostics_clear_confirm_confirm))
-            }
-          },
-          dismissButton = {
-            TextButton(onClick = { confirmClearLogs = false }) {
-              Text(stringResource(R.string.action_cancel))
-            }
-          },
-        )
       }
       Button(
         onClick = {

@@ -173,9 +173,6 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_clear_failed">Couldn’t clear all diagnostic logs.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_cleared">Logs cleared.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_clear">Clear logs</string>
-    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_title">Clear diagnostic logs</string>
-    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_message">This permanently deletes all diagnostic logs stored on this device, including current and rotated files. This cannot be undone.</string>
-    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_confirm">Clear</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
