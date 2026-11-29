@@ -180,7 +180,8 @@ jobs:
   android_ui_smoke:
     if: github.event_name == 'pull_request'
     name: Android UI smoke (Poco X6 Pro landscape profile)
-    needs: pr_fast_checks
+    # No `needs`: the smoke job builds its own APKs, so waiting for the Python/JS
+    # fast checks only delayed emulator startup on the PR critical path.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -215,6 +216,23 @@ jobs:
         with:
           gradle-version: wrapper
           validate-wrappers: true
+
+      # Issue #313. Emulator provisioning (~55s) and boot (~33s) are network/I/O bound,
+      # so the androidTest APK build starts in the background now and overlaps them.
+      # run_ui_smoke.sh waits for it before running connectedDebugAndroidTest.
+      - name: Start androidTest APK build in background
+        run: |
+          if grep -q "uiSmokeNoNativeLibs" app/build.gradle.kts; then
+            nohup bash -c '
+              ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
+                -PuiSmokeNoNativeLibs=true --stacktrace --profile
+              echo $? > "$RUNNER_TEMP/smoke-build-status"
+            ' > "$RUNNER_TEMP/smoke-build.log" 2>&1 &
+            echo $! > "$RUNNER_TEMP/smoke-build.pid"
+            echo "Background androidTest build started (pid $(cat "$RUNNER_TEMP/smoke-build.pid"))."
+          else
+            echo "uiSmokeNoNativeLibs variant not on this head; skipping background build."
+          fi
 
       # Issue #272. Logical display profile only: the emulator viewport imitates the
       # POCO X6 Pro landscape dimensions (2712x1220 at 440 dpi); it is not POCO hardware
