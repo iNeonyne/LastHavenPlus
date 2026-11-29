@@ -124,7 +124,9 @@ class GameSessionController {
     onSuccess: () -> Unit,
   ) {
     // Bridge installation and snapshot work can outlive a timeout, URL change or disposal.
-    if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) return
+    if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) {
+      return
+    }
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
     try {
@@ -139,7 +141,8 @@ class GameSessionController {
       onSessionReady(gameSession)
       onReloadSuccess = onSuccess
       attempt.requestNavigation(callbackGate.generation)
-      // Stop an earlier document load only for an explicit reload; timeout never destroys a session.
+      // Stop an earlier document load only for an explicit reload; timeout never destroys a
+      // session.
       if (decision == GameSessionReloadDecision.ReloadInPlace) gameSession.stop()
       beginNavigation(context, attempt.url) {
         gameSession.load(
@@ -236,7 +239,11 @@ class GameSessionController {
     attempt?.fail()
     cancelReload()
     transition { GameSessionActions.onPageStop(it, success = false) }
-    Diagnostics.warn(context, TAG, attempt?.diagnostic("reload failed: $reason") ?: "GeckoView reload failed: $reason")
+    Diagnostics.warn(
+      context,
+      TAG,
+      attempt?.diagnostic("reload failed: $reason") ?: "GeckoView reload failed: $reason",
+    )
   }
 
   /** Navigate the existing GeckoSession to a newly selected game server without replacing it. */
@@ -327,7 +334,11 @@ class GameSessionController {
       processRecoveryTimeout = null
       if (!sessionCrashed) return@Runnable
       val recover = processRecoveryAction ?: return@Runnable
-      Diagnostics.warn(context, TAG, "GeckoView automatic recovery attempt $processRecoveryAttempts")
+      Diagnostics.warn(
+        context,
+        TAG,
+        "GeckoView automatic recovery attempt $processRecoveryAttempts",
+      )
       recover()
     }
     processRecoveryTimeout = timeout
