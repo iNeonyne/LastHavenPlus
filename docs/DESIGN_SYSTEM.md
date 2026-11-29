@@ -1,6 +1,6 @@
 # Launcher design system — issue #107 (v2.4.0)
 
-Launcher-owned Compose surfaces only. Gameplay is fullscreen and unobstructed; this system does not touch the game, GeckoView, or any app behavior.
+Launcher-owned Compose surfaces and app-window presentation. LastHavenPlus is landscape-only and permanently immersive across every app surface: Home, Game, the game menu, Settings, Diagnostics, Update and Addon Manager. Status and navigation bars are hidden app-wide; transient system-bar reveals use the shared ink color and are hidden again on focus regain, Activity resume or focused inset visibility changes. Gameplay alone may enable the keep-screen-awake flag through its persisted preference. This system does not alter the hosted game, GeckoView page content or game behavior.
 
 ## Palette
 
