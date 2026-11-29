@@ -36,6 +36,7 @@ The application ID and established release-signing identity are preserved so exi
 - Uses an app-private GeckoView browser profile; navigation waits for GeckoView's success or failure callbacks without a fixed deadline, while addon-bridge preparation and automatic content-process recovery remain bounded.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
+- Supports versioned export and import of allowlisted launcher preferences, with validation and confirmation before applying; backups exclude credentials, cookies, game data and addon contents.
 - Provides a local diagnostic event log for app lifecycle, game navigation, GeckoView, addon-bridge and updater events, with a fixed-height live viewer, severity summary and explicit sharing. Debug builds also include read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 
 The game still runs as a website. An internet connection and a Lasthavens account are required for the game. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
@@ -66,3 +67,5 @@ See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only worker s
 See [GeckoView navigation recovery](docs/GECKOVIEW_NAVIGATION_RECOVERY.md) for navigation timeout, content-process recovery, correlation and privacy behavior.
 
 See [localization and RTL guidance](docs/LOCALIZATION.md) for translated resource coverage, fallback behavior and layout validation.
+
+See [settings backup and restore](docs/SETTINGS_BACKUP.md) for the versioned format, allowlist, validation and import behavior.

@@ -8,6 +8,7 @@ internal object SettingsPreferencePolicy {
   const val KEY_HAPTICS_ENABLED = "settings_haptics_enabled"
   const val KEY_THEME = "settings_theme"
   const val KEY_ACCENT = "settings_accent"
+  const val KEY_GAME_URL = "game_url"
 
   const val DEFAULT_REDUCE_MOTION = false
   const val DEFAULT_CONFIRM_ADDON_ENABLE = true

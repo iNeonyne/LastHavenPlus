@@ -249,4 +249,16 @@
     <string tools:ignore="MissingTranslation" name="worker_state_failed">failed</string>
     <string tools:ignore="MissingTranslation" name="worker_state_terminated">terminated</string>
     <string tools:ignore="MissingTranslation" name="worker_state_unknown">unknown</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_section">Settings backup</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_hint">Export or import only your launcher preferences. Never includes credentials, game data or addon content.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_export">Export settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_import">Import settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_export_done">Settings exported.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_export_failed">Couldn’t export settings.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_import_confirm_title">Import settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_import_confirm_message">Replace the current launcher settings with the values from the backup file? Only launcher preferences change; game sessions, addon data and install state are untouched.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_import_confirm_confirm">Import</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_imported">Settings imported.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_import_failed">Couldn’t import settings.</string>
+    <string tools:ignore="MissingTranslation" name="settings_backup_invalid">This file is not a valid launcher settings backup.</string>
 </resources>

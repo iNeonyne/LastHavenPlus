@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,6 +21,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +37,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,7 +54,6 @@ import kotlinx.coroutines.withContext
 internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
 internal const val ALTERNATE_GAME_URL = "https://alt.lasthavens.com/play"
 private const val PREFERENCES_NAME = UpdateFileCleanup.PREFERENCES_NAME
-private const val KEY_GAME_URL = "game_url"
 private const val KEY_PENDING_UPDATE_URI = UpdateFileCleanup.KEY_PENDING_UPDATE_URI
 private const val KEY_INSTALLER_HANDOFF_APK_NAME = UpdateFileCleanup.KEY_INSTALLER_HANDOFF_APK_NAME
 private const val KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME =
@@ -67,6 +71,19 @@ enum class Screen {
 class MainActivity : ComponentActivity() {
   private var pendingUpdateUri: Uri? = null
   private var appliedUiState: AppWindowUiState? = null
+  private var pendingExportSettingsUri by mutableStateOf<Uri?>(null)
+  private var pendingImportSettingsUri by mutableStateOf<Uri?>(null)
+  private var settingsBackupStatus by mutableStateOf<String?>(null)
+
+  private val exportSettingsLauncher =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+      pendingExportSettingsUri = uri
+    }
+
+  private val importSettingsLauncher =
+    registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      pendingImportSettingsUri = uri
+    }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -102,6 +119,19 @@ class MainActivity : ComponentActivity() {
           AppUpdater.downloadUpdate(this, update, preferDelta, callback, onProgress)
         },
         onInstallUpdate = ::installUpdate,
+        pendingExportSettingsUri = pendingExportSettingsUri,
+        pendingImportSettingsUri = pendingImportSettingsUri,
+        settingsBackupStatus = settingsBackupStatus,
+        onExportSettings = {
+          exportSettingsLauncher.launch(SettingsBackupPolicy.EXPORT_FILE_NAME)
+        },
+        onImportSettings = {
+          importSettingsLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+        },
+        onExportSettingsConsumed = { pendingExportSettingsUri = null },
+        onImportSettingsConsumed = { pendingImportSettingsUri = null },
+        onBackupStatus = { settingsBackupStatus = it },
+        onBackupStatusConsumed = { settingsBackupStatus = null },
       )
     }
   }
@@ -342,8 +372,18 @@ private fun LastHavenApp(
   onDownloadUpdate:
     (AppUpdateInfo, Boolean, (UpdateProgressState) -> Unit, (Result<Uri>) -> Unit) -> Unit,
   onInstallUpdate: (Uri) -> Unit,
+  pendingExportSettingsUri: Uri?,
+  pendingImportSettingsUri: Uri?,
+  settingsBackupStatus: String?,
+  onExportSettings: () -> Unit,
+  onImportSettings: () -> Unit,
+  onExportSettingsConsumed: () -> Unit,
+  onImportSettingsConsumed: () -> Unit,
+  onBackupStatus: (String) -> Unit,
+  onBackupStatusConsumed: () -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = LocalResources.current
   val usageMeter = remember { AppUsageMeter(context) }
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
 
@@ -361,7 +401,9 @@ private fun LastHavenApp(
   }
   var gameUrl by remember {
     mutableStateOf(
-      GameLaunchUrlPolicy.normalize(preferences.getString(KEY_GAME_URL, DEFAULT_GAME_URL)),
+      GameLaunchUrlPolicy.normalize(
+        preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL),
+      ),
     )
   }
   var reduceMotion by remember {
@@ -519,6 +561,114 @@ private fun LastHavenApp(
         }
       }
     }
+  }
+
+  var pendingSettingsImport by remember {
+    mutableStateOf<SettingsBackupPolicy.ImportResult.Valid?>(null)
+  }
+
+  LaunchedEffect(pendingExportSettingsUri) {
+    val uri = pendingExportSettingsUri ?: return@LaunchedEffect
+    val content = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(preferences))
+    val saved =
+      withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+              stream.write(content.toByteArray(Charsets.UTF_8))
+            } != null
+          }
+          .getOrDefault(false)
+      }
+    onBackupStatus(
+      resources.getString(
+        if (saved) R.string.settings_backup_export_done else R.string.settings_backup_export_failed,
+      ),
+    )
+    onExportSettingsConsumed()
+  }
+
+  LaunchedEffect(pendingImportSettingsUri) {
+    val uri = pendingImportSettingsUri ?: return@LaunchedEffect
+    val text =
+      withContext(Dispatchers.IO) {
+        runCatching {
+          context.contentResolver.openInputStream(uri)?.use { stream ->
+            SettingsBackupPolicy.readBounded(stream)
+          }
+        }
+          .getOrNull()
+      }
+    when (val result = text?.let(SettingsBackupPolicy::decode)) {
+      null -> {
+        onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
+        onImportSettingsConsumed()
+      }
+      is SettingsBackupPolicy.ImportResult.Valid -> pendingSettingsImport = result
+      is SettingsBackupPolicy.ImportResult.Invalid -> {
+        onBackupStatus(resources.getString(R.string.settings_backup_invalid))
+        onImportSettingsConsumed()
+      }
+    }
+  }
+
+  val applyImportedSettings: (SettingsBackupPolicy.ImportResult.Valid) -> Unit = { import ->
+    val values = import.values
+    val edit = preferences.edit()
+    for ((key, value) in values) {
+      when (SettingsBackupPolicy.typeOf(key)) {
+        SettingsBackupPolicy.SettingType.BOOLEAN -> edit.putBoolean(key, value.toBoolean())
+        SettingsBackupPolicy.SettingType.STRING -> edit.putString(key, value)
+        null -> Unit
+      }
+    }
+    val saved = edit.commit()
+    pendingSettingsImport = null
+    onImportSettingsConsumed()
+    if (saved) {
+      themeId =
+        SettingsPreferencePolicy.normalizeThemeId(values[SettingsPreferencePolicy.KEY_THEME])
+      accentId =
+        SettingsPreferencePolicy.normalizeAccentId(values[SettingsPreferencePolicy.KEY_ACCENT])
+      hapticsEnabled = values[SettingsPreferencePolicy.KEY_HAPTICS_ENABLED].orEmpty().toBoolean()
+      reduceMotion = values[SettingsPreferencePolicy.KEY_REDUCE_MOTION].orEmpty().toBoolean()
+      confirmAddonEnable =
+        values[SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE].orEmpty().toBoolean()
+      keepScreenAwake = values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
+      val importedUrl = GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
+      if (importedUrl != gameUrl) {
+        gameUrl = importedUrl
+        loadGameUrl(importedUrl)
+      }
+      onBackupStatus(resources.getString(R.string.settings_backup_imported))
+    } else {
+      onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
+    }
+  }
+
+  pendingSettingsImport?.let { import ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = {
+        pendingSettingsImport = null
+        onImportSettingsConsumed()
+      },
+      title = { Text(stringResource(R.string.settings_backup_import_confirm_title)) },
+      text = { Text(stringResource(R.string.settings_backup_import_confirm_message)) },
+      confirmButton = {
+        TextButton(onClick = { applyImportedSettings(import) }) {
+          Text(stringResource(R.string.settings_backup_import_confirm_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = {
+            pendingSettingsImport = null
+            onImportSettingsConsumed()
+          },
+        ) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
   }
 
   val startGame: () -> Unit = {
@@ -753,7 +903,12 @@ private fun LastHavenApp(
             gameUrl = gameUrl,
             onGameUrlChange = { selectedUrl ->
               if (selectedUrl == DEFAULT_GAME_URL || selectedUrl == ALTERNATE_GAME_URL) {
-                if (preferences.edit().putString(KEY_GAME_URL, selectedUrl).commit()) {
+                if (
+                  preferences
+                    .edit()
+                    .putString(SettingsPreferencePolicy.KEY_GAME_URL, selectedUrl)
+                    .commit()
+                ) {
                   gameUrl = selectedUrl
                   loadGameUrl(selectedUrl)
                 }
@@ -769,6 +924,10 @@ private fun LastHavenApp(
               openUpdate(Screen.Settings)
               checkForUpdates(true)
             },
+            onExportSettings = onExportSettings,
+            onImportSettings = onImportSettings,
+            settingsBackupStatus = settingsBackupStatus,
+            onBackupStatusConsumed = onBackupStatusConsumed,
           )
 
         Screen.AddonManager ->
