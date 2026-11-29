@@ -567,15 +567,15 @@ private fun LastHavenApp(
 
   LaunchedEffect(pendingExportSettingsUri) {
     val uri = pendingExportSettingsUri ?: return@LaunchedEffect
-    val content = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(preferences))
+    val content =
+      SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(preferences))
     val saved =
       withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-              stream.write(content.toByteArray(Charsets.UTF_8))
-            } != null
-          }
-          .getOrDefault(false)
+          context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(content.toByteArray(Charsets.UTF_8))
+          } != null
+        }.getOrDefault(false)
       }
     onBackupStatus(
       context.getString(
