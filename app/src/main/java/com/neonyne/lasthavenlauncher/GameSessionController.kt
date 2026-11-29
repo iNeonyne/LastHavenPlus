@@ -158,7 +158,7 @@ class GameSessionController {
     }
   }
 
-  internal fun cancelReload() {
+  internal fun cancelReload(markFailure: Boolean = true) {
     val cancelledNavigation = navigationAttempt
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
@@ -169,7 +169,7 @@ class GameSessionController {
     navigationAttempt = null
     onReloadSuccess = null
     reloadAttempt = null
-    if (cancelledNavigation != null) {
+    if (cancelledNavigation != null && markFailure) {
       transition { GameSessionActions.onPageStop(it, success = false) }
     }
   }
