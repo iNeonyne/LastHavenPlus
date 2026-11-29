@@ -518,7 +518,10 @@
   
     function validateMaskRecords(maskBuffer, indexSize, enabledFolders) {
     const maxMaskBytes = MAX_INDEX_RECORDS * 2 * 16;
-    if (!(maskBuffer instanceof ArrayBuffer) || maskBuffer.byteLength > maxMaskBytes ||
+    const maskBufferShared = typeof SharedArrayBuffer === "function" &&
+      maskBuffer instanceof SharedArrayBuffer;
+    if (!(maskBuffer instanceof ArrayBuffer || maskBufferShared) ||
+        maskBuffer.byteLength > maxMaskBytes ||
         maskBuffer.byteLength % 16 !== 0 || !Number.isSafeInteger(indexSize) ||
         indexSize < 0 || indexSize > MAX_INDEX_FILE_BYTES ||
         !Array.isArray(enabledFolders) || enabledFolders.length > 128) {
@@ -1367,6 +1370,7 @@
     BOOT_TIMEOUT_MS: BOOT_TIMEOUT_MS,
     MAX_WORKER_FILE_BYTES: MAX_WORKER_FILE_BYTES,
     MAX_INFLIGHT_WORKER_REQUESTS: MAX_INFLIGHT_WORKER_REQUESTS,
+    maskBootstrapStats: maskBootstrapStats,
     MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS: MAX_GLOBAL_INFLIGHT_WORKER_REQUESTS,
     MAX_GLOBAL_PENDING_WORKER_REQUESTS: MAX_GLOBAL_PENDING_WORKER_REQUESTS,
     MAX_PENDING_WORKER_REQUESTS_PER_WORKER: MAX_PENDING_WORKER_REQUESTS_PER_WORKER,
@@ -1473,6 +1477,40 @@
 
   let maskBootstrapCache = null;
 
+  const maskShareStats = {
+    shared: false,
+    maskBytes: 0,
+    bootsServed: 0,
+    fallbackCopies: 0
+  };
+
+  function resetMaskShareStats() {
+    maskShareStats.shared = false;
+    maskShareStats.maskBytes = 0;
+    maskShareStats.bootsServed = 0;
+    maskShareStats.fallbackCopies = 0;
+  }
+
+  function maskBootstrapStats() {
+    const maxMaskBytes = MAX_INDEX_RECORDS * 2 * 16;
+    return Object.freeze({
+      shared: maskShareStats.shared,
+      maskBytes: maskShareStats.maskBytes,
+      maxMaskBytes: maxMaskBytes,
+      maxTheoreticalAggregateBytes: maxMaskBytes * MAX_INTERCEPTED_WORKERS,
+      bootsServed: maskShareStats.bootsServed,
+      fallbackCopies: maskShareStats.fallbackCopies,
+      aggregateMaskBytesAllocated: maskShareStats.maskBytes === 0 ? 0 :
+        maskShareStats.shared
+          ? maskShareStats.maskBytes
+          : maskShareStats.maskBytes * (maskShareStats.fallbackCopies + 1)
+    });
+  }
+
+  function isSharedMaskBuffer(buffer) {
+    return typeof SharedArrayBuffer === "function" && buffer instanceof SharedArrayBuffer;
+  }
+
   function currentWorkerBundle() {
     try {
       const bridge = global[BRIDGE_KEY];
@@ -1539,7 +1577,11 @@
             for (let i = 0; i < enabledFolders.length; i += 1) {
               folderIndexes.set(enabledFolders[i].toLowerCase(), i);
             }
-            const compact = new Uint32Array(parsed.records.length * 4);
+            const compact = new Uint32Array(
+              typeof SharedArrayBuffer === "function"
+                ? new SharedArrayBuffer(parsed.records.length * 16)
+                : new ArrayBuffer(parsed.records.length * 16)
+            );
             for (let i = 0; i < parsed.records.length; i += 1) {
               const record = parsed.records[i];
               const folder = record.path.slice(ADDON_PREFIX.length).split("/")[0].toLowerCase();
@@ -1689,15 +1731,25 @@
     const sendBoot = function (maskData) {
       if (entry.tornDown || entry.bootSent) return;
       entry.bootSent = true;
+      const shared = isSharedMaskBuffer(maskData.maskBuffer);
       const bootData = Object.assign({}, {
-        maskBuffer: maskData.maskBuffer.slice(0),
+        maskBuffer: shared ? maskData.maskBuffer : maskData.maskBuffer.slice(0),
         indexSize: maskData.indexSize,
         enabledFolders: maskData.enabledFolders,
         manifestEntries: maskData.manifestEntries || [],
         maskError: maskData.error
       });
       Object.defineProperty(bootData, BOOT_KEY, { value: true, enumerable: true });
-      try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
+      maskShareStats.shared = shared;
+      maskShareStats.maskBytes = bootData.maskBuffer.byteLength;
+      maskShareStats.bootsServed += 1;
+      if (!shared) {
+        maskShareStats.fallbackCopies += 1;
+      }
+      try {
+        instance.postMessage(bootData,
+          shared ? [channel.port2] : [channel.port2, bootData.maskBuffer]);
+      }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
     // Bind reads to boot revision.
@@ -1712,6 +1764,7 @@
         }
         if (!maskBootstrapCache || maskBootstrapCache.bundle !== payload) {
           maskBootstrapCache = { bundle: payload, data: readMaskBootstrapData(global, core, payload) };
+          resetMaskShareStats();
         }
         const maskData = await maskBootstrapCache.data;
         if (entry.tornDown) return;
