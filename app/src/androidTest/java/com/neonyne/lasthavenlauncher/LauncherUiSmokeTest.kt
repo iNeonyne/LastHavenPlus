@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -151,6 +152,81 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
+  }
+
+  @Test
+  fun settingsSearchFindsServerAndDropdownConfirmsBeforeChangingSession() {
+    var selectedUrl: String? = null
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = { selectedUrl = it },
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Search settings").performTextInput("server")
+    compose.onNodeWithText("Game server").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performClick()
+    compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
+    compose.onNodeWithText("Change game server?").assertIsDisplayed()
+    assertEquals(null, selectedUrl)
+    compose.onNodeWithText("Switch server").performClick()
+    assertEquals(ALTERNATE_GAME_URL, selectedUrl)
+  }
+
+  @Test
+  fun themeSelectionInvokesPersistableThemeAndAccentCallbacks() {
+    val themes = mutableListOf<String>()
+    val accents = mutableListOf<String>()
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            themeId = LauncherThemes.DEFAULT_THEME,
+            accentId = LauncherThemes.DEFAULT_ACCENT,
+            onThemeChange = { themes += it },
+            onAccentChange = { accents += it },
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Royal Gold").performClick()
+    compose.onNodeWithText("Violet").performClick()
+    assertEquals(listOf("royal-gold"), themes)
+    assertEquals(listOf("violet"), accents)
   }
 
   @Test
