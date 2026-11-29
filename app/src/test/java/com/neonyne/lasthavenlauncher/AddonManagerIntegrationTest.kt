@@ -18,7 +18,7 @@ class AddonManagerIntegrationTest {
     val managerBranch =
       main.substringAfter("Screen.AddonManager ->").substringBefore("Screen.Diagnostics ->")
     assertTrue(managerBranch.contains("addonBridgeController.refreshSnapshot()"))
-    assertTrue(managerBranch.contains("LauncherNavigationPolicy.returnToGame(navigation)"))
+    assertTrue(managerBranch.contains("LauncherNavigationPolicy.popAddonManager(navigation)"))
     assertTrue(!managerBranch.contains("startGame("))
     assertTrue(!managerBranch.contains("restoreGame("))
   }
