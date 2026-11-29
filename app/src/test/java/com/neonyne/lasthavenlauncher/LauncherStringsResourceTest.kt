@@ -175,8 +175,7 @@ class LauncherStringsResourceTest {
   fun translatedLocaleOverlaysContainOnlyKnownKeysAndPreserveFormatArguments() {
     val resourcesRoot = moduleRoot()
     val defaultStrings = loadDeclaredStrings()
-    val expectedLocales =
-      setOf("values-es", "values-fr", "values-pt-rBR", "values-ru", "values-uk")
+    val expectedLocales = setOf("values-es", "values-fr", "values-pt-rBR", "values-ru", "values-uk")
     val localeDirectories =
       resourcesRoot.listFiles().orEmpty().filter {
         it.isDirectory && it.name.startsWith("values-")
@@ -203,9 +202,8 @@ class LauncherStringsResourceTest {
         assertTrue("Blank string $name in ${directory.name}", value.isNotBlank())
         assertTrue("Stale locale key $name in ${directory.name}", name in defaultStrings)
 
-        val defaultArguments = formatArgument.findAll(defaultStrings.getValue(name)).map {
-          it.value
-        }.toList().sorted()
+        val defaultArguments =
+          formatArgument.findAll(defaultStrings.getValue(name)).map { it.value }.toList().sorted()
         val translatedArguments = formatArgument.findAll(value).map { it.value }.toList().sorted()
         assertEquals(
           "Format arguments differ for $name in ${directory.name}",
