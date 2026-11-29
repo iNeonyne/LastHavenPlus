@@ -148,7 +148,6 @@ class LauncherUiSmokeTest {
     assertEquals(1, backCalls)
   }
 
-
   private fun workerSnapshot(
     workers: List<WorkerDiagnosticsEntry> =
       listOf(WorkerDiagnosticsEntry(7L, "em-pthread", "ready", 10_000L, 20_000L)),
@@ -219,7 +218,9 @@ class LauncherUiSmokeTest {
       assertEquals(1, callbacks.size)
       callbacks[0](null)
     }
-    compose.onNodeWithText("Worker diagnostics unavailable (no active game session).").assertIsDisplayed()
+    compose
+      .onNodeWithText("Worker diagnostics unavailable (no active game session).")
+      .assertIsDisplayed()
 
     compose.onNodeWithText("Refresh").performClick()
     compose.runOnIdle {
@@ -268,9 +269,7 @@ class LauncherUiSmokeTest {
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
   }
 
-  private class TestLifecycleContext(base: Context) :
-    ContextWrapper(base),
-    LifecycleOwner {
+  private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
     val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle
       get() = registry
