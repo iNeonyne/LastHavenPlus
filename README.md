@@ -4,7 +4,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 **This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
-- **Latest stable release:** [v2.7.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.7.0)
+- **Latest stable release:** [v2.8.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.8.0)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
 - **Play:** [lasthavens.com/play](https://lasthavens.com/play)
 
@@ -16,7 +16,7 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 
 ## Compatibility
 
-| Item | Stable v2.7.0 |
+| Item | Stable v2.8.0 |
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
@@ -29,10 +29,12 @@ The application ID and established release-signing identity are preserved so exi
 ## What it does
 
 - Opens the Lasthavens game website inside an Android app.
-- Provides a native Android launcher shell and settings.
-- Uses an app-private GeckoView browser profile.
+- Provides a native Android launcher shell with searchable six-section Settings, six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
+- Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
+- Uses an app-private GeckoView browser profile with bounded navigation timeouts and limited automatic recovery after content-process termination.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
+- Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 
 The game still runs as a website. An internet connection and a Lasthavens account are required. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
 
@@ -54,3 +56,7 @@ The LastHavenPlus license does not grant rights to the Lasthavens website, game,
 The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents what the emulator job validates and what it does not.
 
 The [addon mask buffer sharing](docs/MASK_SHARING.md) notes document how the compact block-index mask is shared with pthread workers and its measured versus theoretical sizes.
+
+See [worker diagnostics](docs/WORKER_DIAGNOSTICS.md) for the debug-only diagnostics fields, lifecycle semantics, privacy boundaries and known limitations.
+
+See [GeckoView navigation recovery](docs/GECKOVIEW_NAVIGATION_RECOVERY.md) for navigation timeout, content-process recovery, correlation and privacy behavior.

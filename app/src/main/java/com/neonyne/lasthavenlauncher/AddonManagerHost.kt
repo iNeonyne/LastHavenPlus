@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
 @Composable
 fun AddonManagerHost(
   showAddonRuntimeNotice: Boolean = false,
+  confirmBeforeEnable: Boolean = true,
   onBack: (libraryChanged: Boolean) -> Unit,
 ) {
   val context = LocalContext.current
@@ -193,6 +194,7 @@ fun AddonManagerHost(
     onBack = { onBack(libraryChanged) },
     reloadRequired = libraryChanged,
     showAddonRuntimeNotice = showAddonRuntimeNotice,
+    confirmBeforeEnable = confirmBeforeEnable,
     operationLabel = operationLabel,
     replacementFolders = replacementFolders,
     onConfirmReplacement = {

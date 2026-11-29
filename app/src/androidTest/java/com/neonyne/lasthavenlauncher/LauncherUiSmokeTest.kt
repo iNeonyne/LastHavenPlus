@@ -1,9 +1,12 @@
 package com.neonyne.lasthavenlauncher
 
+import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,8 +15,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,7 +118,7 @@ class LauncherUiSmokeTest {
   }
 
   @Test
-  fun settingsNavigationShowsSeparateGameNetworkAndApplicationDestinations() {
+  fun settingsNavigationShowsSixCategoriesAndKeepsExistingAdvancedActions() {
     var backCalls = 0
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -129,17 +138,307 @@ class LauncherUiSmokeTest {
       }
     }
 
-    compose.onNodeWithText("Game server").assertIsDisplayed()
-    compose.onNodeWithText("Network & storage").assertIsDisplayed()
-    compose.onNodeWithText("Network & storage").performClick()
+    compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Launcher theme").assertIsDisplayed()
+    val contentX =
+      compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
+    val navigationX =
+      compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
+    assertTrue("Settings navigation rail must be on the right", navigationX > contentX)
+    compose.onNodeWithText("Performance").performClick()
+    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+    compose.onNodeWithText("Addon preferences").performClick()
+    compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
+    compose.onNodeWithText("Storage & data").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
-    compose.onNodeWithText("Lifetime total (tracked)").assertIsDisplayed()
-    compose.onNodeWithText("Application").performClick()
-    compose.onNodeWithText("Game engine: Mozilla GeckoView 161 Stable").assertIsDisplayed()
+    compose.onNodeWithText("Gaming mode").performClick()
+    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
+    compose.onNodeWithText("Advanced settings").performClick()
+    compose.onNodeWithText("Game server").assertIsDisplayed()
     compose.onNodeWithText("Check for updates").assertIsDisplayed()
+    compose.onNodeWithText("App diagnostics").performScrollTo()
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
-    compose.onNodeWithText("Back").performClick()
+    compose.onNodeWithText("Back").performScrollTo().performClick()
     assertEquals(1, backCalls)
+  }
+
+  @Test
+  fun settingsAddonPreferencesOpensManagerAndReturnsToSameSection() {
+    val selectedCategory = mutableStateOf("appearance")
+    val managerVisible = mutableStateOf(false)
+
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          if (managerVisible.value) {
+            TextButton(onClick = { managerVisible.value = false }) {
+              androidx.compose.material3.Text("Back")
+            }
+          } else {
+            SettingsScreen(
+              usageMeter = remember { AppUsageMeter(activityContext) },
+              isCheckingUpdate = false,
+              gameUrl = DEFAULT_GAME_URL,
+              selectedCategory = selectedCategory.value,
+              onSelectedCategoryChange = { selectedCategory.value = it },
+              onOpenAddonManager = { managerVisible.value = true },
+              onGameUrlChange = {},
+              onBack = {},
+              onOpenDiagnostics = {},
+              onOpenUpdates = {},
+              onCheckUpdates = {},
+            )
+          }
+        }
+      }
+    }
+
+    compose.onNodeWithText("Addon preferences").performClick()
+    compose.onNodeWithText("Manage addons").performClick()
+    assertEquals(true, managerVisible.value)
+    compose.onNodeWithText("Back").performClick()
+    assertEquals("addons", selectedCategory.value)
+    compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
+  }
+
+  @Test
+  fun settingsSearchFindsServerAndDropdownConfirmsBeforeChangingSession() {
+    var selectedUrl: String? = null
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            onGameUrlChange = { selectedUrl = it },
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Search settings").performTextInput("server")
+    compose.onNodeWithText("Game server").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performClick()
+    compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
+    compose.onNodeWithText("Change game server?").assertIsDisplayed()
+    assertEquals(null, selectedUrl)
+    compose.onNodeWithText("Switch server").performClick()
+    assertEquals(ALTERNATE_GAME_URL, selectedUrl)
+  }
+
+  @Test
+  fun themeSelectionInvokesPersistableThemeAndAccentCallbacks() {
+    val themes = mutableListOf<String>()
+    val accents = mutableListOf<String>()
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            themeId = LauncherThemes.DEFAULT_THEME,
+            accentId = LauncherThemes.DEFAULT_ACCENT,
+            onThemeChange = { themes += it },
+            onAccentChange = { accents += it },
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Royal Gold").performClick()
+    compose.onNodeWithText("Violet").performScrollTo()
+    compose.onNodeWithText("Violet").performClick()
+    assertEquals(listOf("royal-gold"), themes)
+    assertEquals(listOf("violet"), accents)
+  }
+
+  @Test
+  fun addonManagerCanRequireConfirmationBeforeEnabling() {
+    val toggles = mutableListOf<Pair<String, Boolean>>()
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        AddonManagerScreen(
+          snapshot =
+            AddonLibrarySnapshot(
+              revision = "test",
+              addons = listOf(addon(title = "Safe Addon", folder = "SafeAddon", enabled = false)),
+            ),
+          busy = false,
+          message = null,
+          onImport = {},
+          onToggle = { folder, enabled -> toggles += folder to enabled },
+          onExport = {},
+          onRemove = {},
+          onBack = {},
+          confirmBeforeEnable = true,
+        )
+      }
+    }
+
+    compose.onNodeWithContentDescription("Toggle Safe Addon").performClick()
+    compose.onNodeWithText("Enable addon?").assertIsDisplayed()
+    assertEquals(emptyList<Pair<String, Boolean>>(), toggles)
+    compose.onNodeWithText("Enable addon").performClick()
+    assertEquals(listOf("SafeAddon" to true), toggles)
+  }
+
+  private fun workerSnapshot(
+    workers: List<WorkerDiagnosticsEntry> =
+      listOf(WorkerDiagnosticsEntry(7L, "em-pthread", "ready", 10_000L, 20_000L)),
+  ): WorkerDiagnosticsSnapshot =
+    WorkerDiagnosticsSnapshot(
+      liveWorkers = workers.size.toLong(),
+      maxWorkers = 512L,
+      bootedTotal = 2L,
+      failedTotal = 1L,
+      terminatedTotal = 0L,
+      hardwareConcurrency = 4,
+      requestGranted = 1L,
+      requestPeakGranted = 2L,
+      requestQueued = 0L,
+      requestPeakQueued = 1L,
+      maxInflightRequests = 16L,
+      maxPendingRequests = 32L,
+      maskShared = true,
+      maskBytes = 64L,
+      maxMaskBytes = 128L,
+      maskBootsServed = 3L,
+      maskFallbackCopies = 0L,
+      maskAggregateBytes = 64L,
+      workers = workers,
+      capturedAtMs = 50_000L,
+    )
+
+  @Test
+  fun workerDiagnosticsRendersSnapshotRowsAndManualRefresh() {
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        WorkerDiagnosticsSection(provider)
+      }
+    }
+
+    compose.onNodeWithText("Reading worker diagnostics…").assertIsDisplayed()
+    compose.runOnIdle {
+      assertEquals(1, callbacks.size)
+      callbacks.single()(workerSnapshot())
+    }
+    compose.onNodeWithText("Live workers: 1 of 512").assertIsDisplayed()
+    compose.onNodeWithText("Lifecycle totals (booted/failed/terminated): 2/1/0").assertIsDisplayed()
+    compose.onNodeWithText("#7 · em-pthread · ready · up 40s · changed 30s ago").assertIsDisplayed()
+    compose.onNodeWithText("Emscripten pthread occupancy: unknown").assertIsDisplayed()
+
+    compose.onNodeWithText("Refresh").performClick()
+    compose.runOnIdle {
+      assertEquals(2, callbacks.size)
+      callbacks[1](workerSnapshot())
+    }
+  }
+
+  @Test
+  fun workerDiagnosticsShowsUnavailableAndEmptyStates() {
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        WorkerDiagnosticsSection(provider)
+      }
+    }
+
+    compose.runOnIdle {
+      assertEquals(1, callbacks.size)
+      callbacks[0](null)
+    }
+    compose
+      .onNodeWithText("Worker diagnostics unavailable (no active game session).")
+      .assertIsDisplayed()
+
+    compose.onNodeWithText("Refresh").performClick()
+    compose.runOnIdle {
+      assertEquals(2, callbacks.size)
+      callbacks[1](workerSnapshot(emptyList()))
+    }
+    compose.onNodeWithText("Live workers: 0 of 512").assertIsDisplayed()
+    compose.onNodeWithText("No live intercepted workers.").assertIsDisplayed()
+  }
+
+  @Test
+  fun workerDiagnosticsPollingStopsWhenBackgroundedAndWhenSectionIsRemoved() {
+    val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+    val visible = mutableStateOf(true)
+    val lifecycleContext = TestLifecycleContext(compose.activity)
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        CompositionLocalProvider(LocalContext provides lifecycleContext) {
+          if (visible.value) WorkerDiagnosticsSection(provider, pollIntervalMs = 50L)
+        }
+      }
+    }
+
+    compose.waitUntil(2_000) { callbacks.isNotEmpty() }
+    compose.runOnIdle { callbacks.first()(workerSnapshot()) }
+    compose.waitUntil(2_000) { callbacks.size >= 2 }
+    compose.runOnIdle {
+      callbacks[1](workerSnapshot())
+      lifecycleContext.registry.currentState = Lifecycle.State.CREATED
+    }
+    val callbacksWhenBackgrounded = callbacks.size
+    Thread.sleep(180)
+    compose.runOnIdle { assertEquals(callbacksWhenBackgrounded, callbacks.size) }
+
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
+    compose.waitUntil(2_000) { callbacks.size > callbacksWhenBackgrounded }
+    compose.runOnIdle {
+      callbacks.last()(workerSnapshot())
+      visible.value = false
+    }
+    val callbacksWhenHidden = callbacks.size
+    Thread.sleep(180)
+    compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
+  }
+
+  private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
+    val registry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle
+      get() = registry
   }
 
   private fun addon(

@@ -43,7 +43,14 @@ class GameSessionController {
   private val callbackGate = GameSessionCallbackGate()
   private val handler = Handler(Looper.getMainLooper())
   private var reloadAttempt by mutableStateOf<GameReloadAttempt?>(null)
+  private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
+  private var lastNavigationAttemptId: String? = null
   private var reloadTimeout: Runnable? = null
+  private var navigationTimeout: Runnable? = null
+  private var ignoreLateNavigationCallbacks = false
+  private var processRecoveryTimeout: Runnable? = null
+  private var processRecoveryAction: (() -> Unit)? = null
+  private var processRecoveryAttempts = 0
   private var onReloadSuccess: (() -> Unit)? = null
   private var isLoading by mutableStateOf(false)
   private var pageLoadFailed by mutableStateOf(false)
@@ -62,21 +69,19 @@ class GameSessionController {
     gameUrl: String,
     onSessionReady: (GeckoSession) -> Unit = {},
   ) {
-    if (reloadAttempt != null) return
+    if (reloadAttempt != null || navigationAttempt != null) return
     when (val decision = GameSessionActions.decideStart(uiState)) {
       GameSessionStartDecision.CreateNewSession -> {
         val gameSession = createSession(context)
         onSessionReady(gameSession)
-        gameSession.loadUri(gameUrl)
-        transition(GameSessionActions::onLoadRequested)
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       is GameSessionStartDecision.ReopenExisting -> {
         val gameSession = session ?: return
         gameSession.open(obtainRuntime(context))
         onSessionReady(gameSession)
         if (decision.loadUri) {
-          gameSession.loadUri(gameUrl)
-          transition(GameSessionActions::onLoadRequested)
+          beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
         }
       }
       GameSessionStartDecision.KeepExisting -> Unit
@@ -91,7 +96,9 @@ class GameSessionController {
     onSessionReady: (GeckoSession) -> Unit,
     onSuccess: (Boolean) -> Unit,
   ) {
-    if (reloadAttempt != null) return
+    processRecoveryTimeout?.let(handler::removeCallbacks)
+    processRecoveryTimeout = null
+    if (reloadAttempt != null || navigationAttempt != null) return
     val attempt = GameReloadAttempt(gameUrl)
     reloadAttempt = attempt
 
@@ -118,7 +125,11 @@ class GameSessionController {
     onSuccess: () -> Unit,
   ) {
     // Bridge installation and snapshot work can outlive a timeout, URL change or disposal.
-    if (reloadAttempt !== attempt || attempt.navigationRequested) return
+    if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) {
+      return
+    }
+    reloadTimeout?.let(handler::removeCallbacks)
+    reloadTimeout = null
     try {
       val decision = GameSessionActions.decideReload(uiState)
       val gameSession =
@@ -131,34 +142,110 @@ class GameSessionController {
       onSessionReady(gameSession)
       onReloadSuccess = onSuccess
       attempt.requestNavigation(callbackGate.generation)
-      scheduleReloadTimeout { failReload(context, "navigation timed out") }
-      // Stop any earlier document load before queuing an explicit navigation in the same window.
+      // Stop an earlier document load only for an explicit reload; timeout never destroys a
+      // session.
       if (decision == GameSessionReloadDecision.ReloadInPlace) gameSession.stop()
-      gameSession.load(
-        GeckoSession.Loader()
-          .uri(attempt.url)
-          .flags(GeckoSession.LOAD_FLAGS_BYPASS_CACHE or GeckoSession.LOAD_FLAGS_REPLACE_HISTORY),
-      )
-      transition(GameSessionActions::onLoadRequested)
+      beginNavigation(context, attempt.url) {
+        gameSession.load(
+          GeckoSession.Loader()
+            .uri(attempt.url)
+            .flags(GeckoSession.LOAD_FLAGS_BYPASS_CACHE or GeckoSession.LOAD_FLAGS_REPLACE_HISTORY),
+        )
+      }
       Diagnostics.info(context, TAG, "GeckoView reload requested")
     } catch (error: RuntimeException) {
       failReload(context, "could not request navigation (${error.javaClass.simpleName})")
     }
   }
 
-  internal fun cancelReload() {
+  internal fun cancelReload(markFailure: Boolean = true) {
+    val cancelledNavigation = navigationAttempt
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
+    navigationTimeout?.let(handler::removeCallbacks)
+    navigationTimeout = null
+    if (cancelledNavigation != null) ignoreLateNavigationCallbacks = true
+    cancelledNavigation?.cancel()
+    navigationAttempt = null
     onReloadSuccess = null
     reloadAttempt = null
+    if (cancelledNavigation != null && markFailure) {
+      transition { GameSessionActions.onPageStop(it, success = false) }
+    }
+  }
+
+  internal fun setProcessRecoveryAction(action: () -> Unit) {
+    processRecoveryAction = action
+  }
+
+  internal fun dispose() {
+    cancelReload()
+    processRecoveryTimeout?.let(handler::removeCallbacks)
+    processRecoveryTimeout = null
+    processRecoveryAction = null
+  }
+
+  private fun beginNavigation(
+    context: Context,
+    gameUrl: String,
+    request: () -> Unit,
+  ) {
+    val attempt = GameNavigationAttempt(gameUrl, callbackGate.generation)
+    ignoreLateNavigationCallbacks = false
+    navigationAttempt = attempt
+    lastNavigationAttemptId = attempt.id
+    val timeout = Runnable {
+      if (navigationAttempt === attempt && attempt.timeout()) {
+        navigationAttempt = null
+        navigationTimeout = null
+        ignoreLateNavigationCallbacks = true
+        reloadTimeout?.let(handler::removeCallbacks)
+        reloadTimeout = null
+        reloadAttempt = null
+        onReloadSuccess = null
+        transition { GameSessionActions.onPageStop(it, success = false) }
+        Diagnostics.warn(context, TAG, attempt.diagnostic("navigation timed out"))
+      }
+    }
+    navigationTimeout?.let(handler::removeCallbacks)
+    navigationTimeout = timeout
+    handler.postDelayed(timeout, RELOAD_TIMEOUT_MS)
+    try {
+      request()
+      transition(GameSessionActions::onLoadRequested)
+      Diagnostics.info(context, TAG, attempt.diagnostic("navigation requested"))
+    } catch (error: RuntimeException) {
+      if (attempt.fail()) {
+        handler.removeCallbacks(timeout)
+        navigationTimeout = null
+        navigationAttempt = null
+        ignoreLateNavigationCallbacks = true
+        if (reloadAttempt != null) {
+          reloadTimeout?.let(handler::removeCallbacks)
+          reloadTimeout = null
+          reloadAttempt = null
+          onReloadSuccess = null
+        }
+        transition { GameSessionActions.onPageStop(it, success = false) }
+        Diagnostics.warn(
+          context,
+          TAG,
+          attempt.diagnostic("navigation request failed (" + error.javaClass.simpleName + ")"),
+        )
+      }
+    }
   }
 
   private fun failReload(context: Context, reason: String) {
-    val navigationRequested = reloadAttempt?.navigationRequested == true
+    val attempt = navigationAttempt
+    attempt?.fail()
     cancelReload()
-    if (navigationRequested) session?.takeIf { it.isOpen() }?.stop()
     transition { GameSessionActions.onPageStop(it, success = false) }
-    Diagnostics.warn(context, TAG, "GeckoView reload failed: $reason")
+    Diagnostics.warn(
+      context,
+      TAG,
+      attempt?.diagnostic("reload failed: $reason") ?: "GeckoView reload failed: $reason",
+    )
   }
 
   /** Navigate the existing GeckoSession to a newly selected game server without replacing it. */
@@ -166,17 +253,18 @@ class GameSessionController {
     // Restore will use the new selection when it replaces the crashed session.
     if (sessionCrashed) return
     val gameSession = session ?: return
+    if (reloadAttempt != null || navigationAttempt != null) return
     when (GameSessionActions.decideGameUrlChange(uiState)) {
       GameSessionUrlChangeDecision.LoadInPlace -> {
         transition(GameSessionActions::onReloadCleared)
-        gameSession.loadUri(gameUrl)
-        transition(GameSessionActions::onLoadRequested)
+        gameSession.stop()
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.ReopenAndLoad -> {
         gameSession.open(obtainRuntime(context))
         transition(GameSessionActions::onReloadCleared)
-        gameSession.loadUri(gameUrl)
-        transition(GameSessionActions::onLoadRequested)
+        gameSession.stop()
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.Noop -> Unit
     }
@@ -186,6 +274,7 @@ class GameSessionController {
     val gameRuntime = obtainRuntime(context)
     val gameSession = GeckoSession()
     val callbackGeneration = callbackGate.advance()
+    lastNavigationAttemptId = null
     setupGeckoDelegates(gameSession, context, callbackGeneration)
     gameSession.open(gameRuntime)
     session = gameSession
@@ -205,7 +294,7 @@ class GameSessionController {
       sessionCrashed = sessionCrashed,
       hasLoadedGame = hasLoadedGame,
       hasCompletedLoad = hasCompletedLoad,
-      reloadInProgress = reloadAttempt != null,
+      reloadInProgress = reloadAttempt != null || navigationAttempt != null,
       showAddonRuntimeNotice = showAddonRuntimeNotice,
       loadErrorCategory = loadErrorCategory,
       loadErrorCode = loadErrorCode,
@@ -224,12 +313,45 @@ class GameSessionController {
   }
 
   private fun handleProcessFailure(context: Context, message: String) {
-    if (reloadAttempt?.navigationRequested == true) {
-      cancelReload()
-      Diagnostics.warn(context, TAG, "GeckoView reload interrupted by content process failure")
-    }
+    if (sessionCrashed) return
+    val activeAttempt = navigationAttempt
+    activeAttempt?.fail()
+    if (reloadAttempt != null || activeAttempt != null) cancelReload()
+    val navigationContext = activeAttempt?.id ?: lastNavigationAttemptId
+    val navigationPrefix = navigationContext?.let { "Navigation $it | " }.orEmpty()
+    Diagnostics.warn(
+      context,
+      TAG,
+      activeAttempt?.diagnostic("content process failure")
+        ?: navigationPrefix + "GeckoView content process failure",
+    )
     transition(GameSessionActions::onProcessFailure)
-    Diagnostics.error(context, TAG, message)
+    Diagnostics.error(
+      context,
+      TAG,
+      activeAttempt?.diagnostic(message) ?: navigationPrefix + message,
+    )
+    scheduleProcessRecovery(context)
+  }
+
+  private fun scheduleProcessRecovery(context: Context) {
+    val nextAttempt = processRecoveryAttempts + 1
+    val delayMillis = GameProcessRecoveryPolicy.delayMillis(nextAttempt) ?: return
+    if (processRecoveryAction == null) return
+    processRecoveryAttempts = nextAttempt
+    val timeout = Runnable {
+      processRecoveryTimeout = null
+      if (!sessionCrashed) return@Runnable
+      val recover = processRecoveryAction ?: return@Runnable
+      Diagnostics.warn(
+        context,
+        TAG,
+        "GeckoView automatic recovery attempt $processRecoveryAttempts",
+      )
+      recover()
+    }
+    processRecoveryTimeout = timeout
+    handler.postDelayed(timeout, delayMillis)
   }
 
   private fun setupGeckoDelegates(
@@ -243,25 +365,42 @@ class GameSessionController {
       object : GeckoSession.ProgressDelegate {
         override fun onPageStart(session: GeckoSession, url: String) {
           if (isStaleSessionCallback() || sessionCrashed || url == "about:blank") return
-          reloadAttempt?.onPageStart(callbackGeneration, url)
+          val attempt = navigationAttempt
+          if (attempt == null && ignoreLateNavigationCallbacks) return
+          val matchedAttempt = attempt?.onPageStart(callbackGeneration, url) == true
           transition(GameSessionActions::onPageStart)
           startup.begin()
-          Diagnostics.info(context, TAG, startup.event("Page started"))
+          Diagnostics.info(
+            context,
+            TAG,
+            attempt?.takeIf { matchedAttempt }?.diagnostic("page started")
+              ?: startup.event("Page started"),
+          )
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
           if (isStaleSessionCallback() || sessionCrashed) return
-          val attempt = reloadAttempt
-          if (attempt?.navigationRequested == true) {
-            val reloadSucceeded = attempt.onPageStop(callbackGeneration, success) ?: return
+          val attempt = navigationAttempt
+          if (attempt == null && ignoreLateNavigationCallbacks) return
+          if (attempt != null) {
+            val navigationSucceeded = attempt.onPageStop(callbackGeneration, success) ?: return
+            navigationTimeout?.let(handler::removeCallbacks)
+            navigationTimeout = null
+            navigationAttempt = null
+            if (!navigationSucceeded) ignoreLateNavigationCallbacks = true
             val completed = onReloadSuccess
-            cancelReload()
-            transition { GameSessionActions.onPageStop(it, reloadSucceeded) }
-            if (reloadSucceeded) {
-              Diagnostics.info(context, TAG, startup.event("Reload completed"))
+            reloadTimeout?.let(handler::removeCallbacks)
+            reloadTimeout = null
+            reloadAttempt = null
+            onReloadSuccess = null
+            transition { GameSessionActions.onPageStop(it, navigationSucceeded) }
+            if (navigationSucceeded) {
+              processRecoveryAttempts = 0
+              ignoreLateNavigationCallbacks = false
+              Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
               completed?.invoke()
             } else {
-              Diagnostics.warn(context, TAG, startup.event("Reload failed"))
+              Diagnostics.warn(context, TAG, attempt.diagnostic("navigation failed"))
             }
             return
           }
@@ -319,7 +458,12 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed) return null
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
-          Diagnostics.warn(context, TAG, startup.event("Load error $category (code ${error.code})"))
+          Diagnostics.warn(
+            context,
+            TAG,
+            navigationAttempt?.diagnostic("load error $category (code " + error.code + ")")
+              ?: startup.event("Load error $category (code " + error.code + ")"),
+          )
           return null
         }
 

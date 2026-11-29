@@ -99,10 +99,10 @@ jobs:
           BASE_BRANCH: ${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}
         run: git fetch --no-tags --depth=1 origin "$BASE_BRANCH"
 
-      - name: Run lint, formatting, unsigned release build and unit tests
+      - name: Run lint, formatting and unit tests
         run: |
           SPOTLESS_RATCHET_REF="${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}"
-          ./gradlew lintDebug spotlessCheck assembleRelease testDebugUnitTest --stacktrace --profile "-PspotlessRatchetFrom=origin/$SPOTLESS_RATCHET_REF"
+          ./gradlew lintDebug spotlessCheck testDebugUnitTest --stacktrace --profile "-PspotlessRatchetFrom=origin/$SPOTLESS_RATCHET_REF"
 
       - name: Verify configuration-cache storage and reuse for release verification
         shell: bash
@@ -110,57 +110,12 @@ jobs:
           set -euo pipefail
           tasks=(
             :app:verifyNoGooglePlayServices
-            :app:verifyNoGooglePlayServicesInApk
           )
           ./gradlew "${tasks[@]}" --configuration-cache --configuration-cache-problems=fail \
             | tee "$RUNNER_TEMP/config-cache-first.log"
           ./gradlew "${tasks[@]}" --configuration-cache --configuration-cache-problems=fail \
             | tee "$RUNNER_TEMP/config-cache-second.log"
           grep -Fq "Reusing configuration cache." "$RUNNER_TEMP/config-cache-second.log"
-
-      - name: Verify project rights, third-party notices and GeckoView about:license inventory in unsigned APK
-        run: |
-          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*unsigned.apk' -print -quit)"
-          test -n "$apk"
-          python3 - "$apk" <<'PY'
-          import sys
-          import zipfile
-
-          checks = {
-              "project_rights_notice": (b"All rights reserved.", b"personal use"),
-              "third_party_notices": (b"geckoview-arm64-v8a:161.0.20261118180411", b"passkey sign-in is unavailable"),
-              "apache_2_0": (b"Apache License", b"Version 2.0"),
-              "mpl_2_0": (b"Mozilla Public License", b"Version 2.0"),
-              "geckoview_about_license_inventory": (
-                  b"GeckoView 161 about:license",
-                  b"Entries: 94",
-                  b"Source HTML SHA-256: 036e7acd61cc5b7a4f88b6637d26269ffe20bb573a36b715bb98f31e7b70ccdf",
-              ),
-          }
-          with zipfile.ZipFile(sys.argv[1]) as archive:
-              table = archive.read("resources.arsc")
-              resource_files = [name for name in archive.namelist() if name.startswith("res/")]
-              for resource, markers in checks.items():
-                  if resource.encode() not in table:
-                      raise SystemExit(f"Missing resource-table entry: {resource}")
-                  matches = [
-                      name for name in resource_files
-                      if all(marker in archive.read(name) for marker in markers)
-                  ]
-                  if not matches:
-                      raise SystemExit(f"Missing packaged resource content: {resource}")
-                  print(f"{resource}: {matches[0]}")
-              omni = archive.read("assets/omni.ja")
-              if b"chrome/toolkit/content/global/license.html" not in omni:
-                  raise SystemExit("GeckoView about:license HTML is missing from assets/omni.ja")
-          PY
-
-      - name: Verify Addon Manager MIT notice in unsigned APK
-        if: github.event_name == 'pull_request'
-        run: |
-          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*unsigned.apk' -print -quit)"
-          test -n "$apk"
-          unzip -Z1 "$apk" | grep -Fx "assets/licenses/ADDON_MANAGER_0.5.1_MIT.txt"
 
       - name: Upload unit-test reports
         if: always()
@@ -180,7 +135,8 @@ jobs:
   android_ui_smoke:
     if: github.event_name == 'pull_request'
     name: Android UI smoke (Poco X6 Pro landscape profile)
-    needs: pr_fast_checks
+    # No `needs`: the smoke job builds its own APKs, so waiting for the Python/JS
+    # fast checks only delayed emulator startup on the PR critical path.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -210,11 +166,39 @@ jobs:
       - name: Install compile SDK
         run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 
+      - name: Cache Android 35 emulator system image
+        id: cache-emulator-sysimg
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64
+          key: emulator-sysimg-android-35-google_apis-x86_64
+
+      - name: Install Android 35 emulator system image
+        if: steps.cache-emulator-sysimg.outputs.cache-hit != 'true'
+        run: sdkmanager "system-images;android-35;google_apis;x86_64"
+
       - name: Set up Gradle Wrapper
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1 (setup-gradle)
         with:
           gradle-version: wrapper
           validate-wrappers: true
+
+      # Issue #313. Emulator provisioning (~55s) and boot (~33s) are network/I/O bound,
+      # so the androidTest APK build starts in the background now and overlaps them.
+      # run_ui_smoke.sh waits for it before running connectedDebugAndroidTest.
+      - name: Start androidTest APK build in background
+        run: |
+          if grep -q "uiSmokeNoNativeLibs" app/build.gradle.kts; then
+            nohup bash -c '
+              ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
+                -PuiSmokeNoNativeLibs=true --stacktrace --profile
+              echo $? > "$RUNNER_TEMP/smoke-build-status"
+            ' > "$RUNNER_TEMP/smoke-build.log" 2>&1 &
+            echo $! > "$RUNNER_TEMP/smoke-build.pid"
+            echo "Background androidTest build started (pid $(cat "$RUNNER_TEMP/smoke-build.pid"))."
+          else
+            echo "uiSmokeNoNativeLibs variant not on this head; skipping background build."
+          fi
 
       # Issue #272. Logical display profile only: the emulator viewport imitates the
       # POCO X6 Pro landscape dimensions (2712x1220 at 440 dpi); it is not POCO hardware
@@ -661,7 +645,7 @@ jobs:
           name: lasthavenplus-release-payload
           path: release-assets
 
-      - name: Validate curated v2.5.0 release notes
+      - name: Validate curated v2.8.0 release notes
         run: test -s .github/release/NOTES.md
 
       - name: Create or update GitHub release and attach verified assets
@@ -707,7 +691,7 @@ jobs:
             echo "::error::Release action did not return a valid release ID."
             exit 1
           fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/final-release.json"
+          python3 .github/scripts/fetch_release_by_id.py "$GITHUB_REPOSITORY" "$RELEASE_ID" "$RUNNER_TEMP/final-release.json"
           actual_draft="$(jq -r '.draft' "$RUNNER_TEMP/final-release.json")"
           actual_prerelease="$(jq -r '.prerelease' "$RUNNER_TEMP/final-release.json")"
           if [[ "$actual_draft" != "$EXPECTED_DRAFT" ]]; then

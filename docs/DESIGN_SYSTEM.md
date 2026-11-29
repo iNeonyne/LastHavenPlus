@@ -4,9 +4,10 @@ Launcher-owned Compose surfaces only. Gameplay is fullscreen and unobstructed; t
 
 ## Palette
 
-Dark-fantasy base retained from the v2.3.0 unification; the accent family moved from gold to the icy blue that matches the #133 launcher-icon direction (deep navy + icy-blue moon/glow, no gold portal).
+The launcher now supports six selectable palettes. Arctic Blue remains the default and preserves the original deep-navy / icy-blue identity; the other palettes add distinct fantasy atmospheres. All palettes apply only to launcher-owned Compose surfaces, never to the hosted game website.
+The launcher UI keeps its icy-blue accent family (deep navy + frost highlights). The launcher icon is a separate brand mark: a metallic-gold L+ over a detailed blue-black dragon with electric icy-blue highlights. The owner selected this dragon-and-gold direction on 2026-11-29, superseding the earlier pixel-art castle icon concept.
 
-### Dark scheme (shipped render target)
+### Arctic Blue (default dark palette)
 
 | Token | Value | Used for |
 |---|---|---|
@@ -24,9 +25,11 @@ Dark-fantasy base retained from the v2.3.0 unification; the accent family moved 
 | `textSecondary` | `#AAB7C9` | Supporting copy |
 | `error` | `#ED8796` | M3 error role (unused by screens so far) |
 
-### Light scheme (non-persisted token variant, preview-only)
+### Selectable themes and Silver Frost
 
-Supplied as `DesignTokens.colorScheme(darkTheme = false)` and `homeGradient(darkTheme = false)`. **The app currently renders the dark scheme everywhere; no preference control or persistence exists (that belongs to #6).** The screens still consume the fixed dark token constants; full light rendering of real screens is a follow-up adoption step, so the light values are demonstrated by previews, not by the running app.
+`LauncherTheme.kt` defines the persisted theme palettes: Arctic Blue (default), Royal Gold, Arcane Purple, Emerald Forest, Dragonfire, and Silver Frost. Silver Frost is the light palette and is applied to the same launcher screens as the dark palettes. The selected theme and accent preset are stored in the existing Activity SharedPreferences store.
+
+The Appearance section previews each palette by applying it immediately. Accent presets can be selected independently of the theme; the “Theme default” option restores that palette's own accent. The palette is provided through `LocalLauncherPalette` and the matching Material 3 `ColorScheme`, so home, game status overlays, settings, diagnostics, updates, the game menu and Addon Manager share the active launcher theme.
 
 | Token | Value | Pairing |
 |---|---|---|
@@ -71,7 +74,9 @@ The utility pairs are unit-tested in `DesignTokensTest`; the light-scheme rows t
 - **Back overlay** (`GameMenuScreen`): `panelOverlay` panel over `scrim`, `labelSmall` frost eyebrow, primary button on Reload.
 - **Game states** (`GameScreen`): frost progress and Retry/Restore primary buttons.
 - **Home** (`HomeScreen`): gradient, brand block (`PLUS` in frost), card and badge shapes unified to `shapes.medium`, haptic on Play only.
-- **Settings / Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` (ink page, eyebrow header), shared `PageSection` (panel card, frost `titleSmall` heading).
+- **Settings** (`SettingsDialogs`): six destinations — Appearance, Performance, Addon preferences, Storage & data, Gaming mode, and Advanced settings. Content stays on the left; the scrollable category rail and settings search are on the right. The title is “Settings”. Theme and accent selections, reduce motion, haptics, addon activation confirmation, keep-screen-awake, and selected category are persisted in Activity SharedPreferences. The server is a two-option dropdown limited to the approved game endpoints and requires confirmation before reloading the session. Storage reports app cache and addon directory sizes separately; cache clearing is confirmed and restricted to `cacheDir`. Performance reports launcher JVM heap only, not GeckoView native memory or FPS.
+- **Addon Manager** (`AddonManagerHost`): opened from Settings → Addon preferences as a separate page. Back returns to Addon preferences; the current GeckoSession remains alive. The Game Menu no longer exposes Addon Manager.
+- **Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` and `PageSection`; surfaces consume the active launcher palette.
 
 ## Verification checklist
 
@@ -84,6 +89,6 @@ Repeatable, tooling-based checks shipped in this change:
 
 ## Verification and limits
 
-- `DesignTokensTest` runs in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
-- Compose previews are tooling artifacts; they do not prove physical ARM64 rendering, haptic behavior, or real-mask icon legibility, and no physical-device testing has been performed. Light-scheme rendering of the real screens is not implemented (screens consume fixed dark token constants); the light variant is token+preview only, with persistence/control deferred to #6.
-- Launcher icon artwork is owned by #133 (merged via PR #135; issue open with `agent:owner` for mask/physical signoff) and is out of scope here.
+- `DesignTokensTest`, `LauncherThemeTest`, `SettingsPreferencePolicyTest`, `LauncherStringsResourceTest`, `LauncherNavigationPolicyTest`, `AddonManagerIntegrationTest`, and `LauncherUiSmokeTest` cover palette contrast, six theme choices, accent fallback, persisted preferences, right-side navigation, search, server confirmation, Addon Manager return navigation, and addon confirmation. They run in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
+- Compose previews and emulator smoke tests are tooling artifacts; they do not prove physical ARM64 rendering, haptic hardware behavior, or real-mask icon legibility, and no physical-device testing has been performed. Silver Frost exercises the light palette in launcher Compose screens; the light variant remains token+preview only for the fixed dark token constants, with persistence/control deferred to #6. The hosted game website remains unchanged.
+- The launcher icon artwork is the gold L+ over a dark dragon emblem in `app/src/main/res/drawable-nodpi/lasthavenplus_icon.webp` (issue #133; mask/physical signoff tracked with `agent:owner`). Adaptive square and round resources share the same safely inset transparent foreground and navy background. Keep the gold icon treatment distinct from the frost-blue Compose UI palette.
