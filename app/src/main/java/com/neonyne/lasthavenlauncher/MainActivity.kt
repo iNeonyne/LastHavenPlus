@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -382,6 +383,7 @@ private fun LastHavenApp(
   onBackupStatusConsumed: () -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = LocalResources.current
   val usageMeter = remember { AppUsageMeter(context) }
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
 
@@ -578,7 +580,7 @@ private fun LastHavenApp(
           .getOrDefault(false)
       }
     onBackupStatus(
-      context.getString(
+      resources.getString(
         if (saved) R.string.settings_backup_export_done else R.string.settings_backup_export_failed,
       ),
     )
@@ -598,12 +600,12 @@ private fun LastHavenApp(
       }
     when (val result = text?.let(SettingsBackupPolicy::decode)) {
       null -> {
-        onBackupStatus(context.getString(R.string.settings_backup_import_failed))
+        onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
         onImportSettingsConsumed()
       }
       is SettingsBackupPolicy.ImportResult.Valid -> pendingSettingsImport = result
       is SettingsBackupPolicy.ImportResult.Invalid -> {
-        onBackupStatus(context.getString(R.string.settings_backup_invalid))
+        onBackupStatus(resources.getString(R.string.settings_backup_invalid))
         onImportSettingsConsumed()
       }
     }
@@ -637,9 +639,9 @@ private fun LastHavenApp(
         gameUrl = importedUrl
         loadGameUrl(importedUrl)
       }
-      onBackupStatus(context.getString(R.string.settings_backup_imported))
+      onBackupStatus(resources.getString(R.string.settings_backup_imported))
     } else {
-      onBackupStatus(context.getString(R.string.settings_backup_import_failed))
+      onBackupStatus(resources.getString(R.string.settings_backup_import_failed))
     }
   }
 
