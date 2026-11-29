@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -27,11 +27,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -247,7 +247,10 @@ fun SettingsScreen(
                 color = LocalLauncherPalette.current.textPrimary,
               )
               if (accentId == accent.id) {
-                Text(stringResource(R.string.settings_theme_selected), color = MaterialTheme.colorScheme.primary)
+                Text(
+                  stringResource(R.string.settings_theme_selected),
+                  color = MaterialTheme.colorScheme.primary,
+                )
               }
             }
           }
@@ -672,39 +675,39 @@ private fun SettingsNavigationFrame(
           )
           if (searchQuery.isBlank()) {
             SettingsDestination.entries.forEach { destination ->
-            val isSelected = destination == selected
-            Row(
-              modifier =
-                Modifier.fillMaxWidth()
-                  .clip(MaterialTheme.shapes.medium)
-                  .background(
-                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                    else androidx.compose.ui.graphics.Color.Transparent,
-                  )
-                  .clickable { onSelect(destination) }
-                  .semantics { this.selected = isSelected }
-                  .padding(horizontal = 8.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Icon(
-                painter = painterResource(destination.iconRes),
-                contentDescription = null,
-                tint =
-                  if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                  else LocalLauncherPalette.current.textSecondary,
-                modifier = Modifier.width(18.dp),
-              )
-              Text(
-                stringResource(destination.titleRes),
-                color =
-                  if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                  else LocalLauncherPalette.current.textSecondary,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-              )
+              val isSelected = destination == selected
+              Row(
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                      if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                      else androidx.compose.ui.graphics.Color.Transparent,
+                    )
+                    .clickable { onSelect(destination) }
+                    .semantics { this.selected = isSelected }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Icon(
+                  painter = painterResource(destination.iconRes),
+                  contentDescription = null,
+                  tint =
+                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else LocalLauncherPalette.current.textSecondary,
+                  modifier = Modifier.width(18.dp),
+                )
+                Text(
+                  stringResource(destination.titleRes),
+                  color =
+                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else LocalLauncherPalette.current.textSecondary,
+                  style = MaterialTheme.typography.labelMedium,
+                  maxLines = 2,
+                )
+              }
             }
-          }
           } else {
             val query = searchQuery.trim().lowercase()
             val results =
