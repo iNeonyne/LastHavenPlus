@@ -533,7 +533,10 @@ private fun LastHavenApp(
   }
 
   val appWindowUiState =
-    AppWindowPolicy.fromNavigation(LauncherNavigationPolicy.isGameplay(navigation.screen))
+    AppWindowPolicy.fromNavigation(
+      LauncherNavigationPolicy.isGameplay(navigation.screen) &&
+        GameLoadPolicy.keepsScreenAwake(gameSessionController.uiState.presentation),
+    )
   SideEffect { onAppWindowUiChanged(appWindowUiState.copy(keepScreenAwake = keepScreenAwake)) }
   DisposableEffect(Unit) {
     onDispose { onAppWindowUiChanged(AppWindowUiState.Launcher) }
