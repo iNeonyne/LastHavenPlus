@@ -309,8 +309,10 @@ class GameSessionController {
   }
 
   private fun scheduleProcessRecovery(context: Context) {
-    if (processRecoveryAttempts >= 1 || processRecoveryAction == null) return
-    processRecoveryAttempts += 1
+    val nextAttempt = processRecoveryAttempts + 1
+    val delayMillis = GameProcessRecoveryPolicy.delayMillis(nextAttempt) ?: return
+    if (processRecoveryAction == null) return
+    processRecoveryAttempts = nextAttempt
     val timeout = Runnable {
       processRecoveryTimeout = null
       if (!sessionCrashed) return@Runnable
@@ -319,7 +321,7 @@ class GameSessionController {
       recover()
     }
     processRecoveryTimeout = timeout
-    handler.postDelayed(timeout, 1_000L)
+    handler.postDelayed(timeout, delayMillis)
   }
 
   private fun setupGeckoDelegates(
