@@ -155,8 +155,8 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Advanced settings").performClick()
     compose.onNodeWithText("App runtime heap").assertIsDisplayed()
     compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
-    compose.onNodeWithText("Game server").assertIsDisplayed()
-    compose.onNodeWithText("Check for updates").assertIsDisplayed()
+    compose.onNodeWithText("Game server").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Check for updates").performScrollTo().assertIsDisplayed()
     compose.onNodeWithText("App diagnostics").performScrollTo().assertIsDisplayed()
 
     compose.onNodeWithText("Search settings").assertIsDisplayed()
@@ -240,7 +240,6 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
-    compose.onNodeWithText("Default — lasthavens.com").performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)
