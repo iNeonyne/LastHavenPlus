@@ -35,7 +35,8 @@ object GameplayUiPolicy {
 
   fun orientation(state: GameplayUiState): Int = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
-  fun keepScreenOn(state: GameplayUiState): Boolean = state.gameplay
+  fun keepScreenOn(state: GameplayUiState, enabled: Boolean = true): Boolean =
+    SettingsPreferencePolicy.keepScreenAwake(state.gameplay, enabled)
 
   fun decorFitsSystemWindows(state: GameplayUiState): Boolean = !state.gameplay
 
