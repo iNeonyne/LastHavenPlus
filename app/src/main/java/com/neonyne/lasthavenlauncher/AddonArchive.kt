@@ -385,8 +385,7 @@ object AddonArchive {
       require(match != null && match.groupValues[1].isNotBlank()) { "Malformed TOC metadata." }
       values[match.groupValues[1].trim().lowercase(Locale.ROOT)] = match.groupValues[2].trim()
     }
-    fun clean(value: String?): String =
-      value.orEmpty().replace(TOC_COLOR_CODE_PATTERN, "")
+    fun clean(value: String?): String = value.orEmpty().replace(TOC_COLOR_CODE_PATTERN, "")
 
     fun boundedField(key: String, maximum: Int, cleanColors: Boolean = true): String {
       val value = if (cleanColors) clean(values[key]) else values[key].orEmpty()
