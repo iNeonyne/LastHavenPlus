@@ -636,15 +636,19 @@ test("terminate override cleans up and still terminates natively", () => {
   assert.equal(state.objectUrlsRevoked.length, 1);
 });
 
-test("worker count cap deterministically rejects the ninth intercepted worker", () => {
-  const { context } = createPageContext();
+test("worker count cap allows sixteen intercepted workers and rejects the seventeenth", () => {
+  const { context, core, constructed } = createPageContext();
+  assert.equal(core.MAX_INTERCEPTED_WORKERS, 16);
+  vm.runInContext(`
+    for (let i = 0; i < 16; i += 1) {
+      new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
+    }
+  `, context);
+  assert.equal(constructed.length, 16);
   assert.throws(() => {
-    vm.runInContext(`
-      for (let i = 0; i < 9; i += 1) {
-        new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
-      }
-    `, context);
+    new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });
   }, /lh-worker-cap-reached/);
+  assert.equal(constructed.length, 16, "the rejected worker must not reach the native constructor");
 });
 
 test("native workers do not consume intercepted worker slots", () => {
