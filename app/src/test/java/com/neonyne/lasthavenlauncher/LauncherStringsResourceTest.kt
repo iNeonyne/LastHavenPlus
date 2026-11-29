@@ -220,5 +220,4 @@ class LauncherStringsResourceTest {
       assertTrue("No translated strings found in ${directory.name}", translated.isNotEmpty())
     }
   }
-
 }
