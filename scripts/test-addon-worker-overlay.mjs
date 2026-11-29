@@ -26,6 +26,7 @@ class FakePort {
     this.listeners = new Map();
     this.onmessage = null;
     this.posted = [];
+    this.transfers = [];
     this.closed = false;
     this.started = false;
   }
@@ -39,8 +40,9 @@ class FakePort {
     const index = list.indexOf(callback);
     if (index !== -1) list.splice(index, 1);
   }
-  postMessage(data) {
+  postMessage(data, transfer) {
     this.posted.push(data);
+    this.transfers.push(transfer || []);
   }
   start() {
     this.started = true;
@@ -108,6 +110,13 @@ FakeNativeWorker.constructed = [];
 
 function base64Of(text) {
   return Buffer.from(text, "utf8").toString("base64");
+}
+
+function bytesBuffer(text) {
+  const view = new TextEncoder().encode(text);
+  const buffer = new ArrayBuffer(view.length);
+  new Uint8Array(buffer).set(view);
+  return buffer;
 }
 
 function indexBytes(text) {
@@ -689,7 +698,33 @@ test("page serves addon GET file requests from the bridge payload", () => {
   assert.equal(response.status, 200);
   assert.ok(response.headers.toLowerCase().includes("content-type: text/plain"));
   assert.match(response.headers, /content-length: 11/i);
-  assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "hello addon");
+  assert.ok(response.bytes instanceof ArrayBuffer);
+  assert.equal(Buffer.from(response.bytes).toString("utf8"), "hello addon");
+});
+
+test("worker file responses transfer binary buffers instead of base64 strings", () => {
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
+  const fileBytes = "x".repeat(3072);
+  setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of(fileBytes) } }] });
+  const first = core.serveWorkerFileRequest(
+    getPayload(),
+    { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
+    xhrCore,
+  );
+  const second = core.serveWorkerFileRequest(
+    getPayload(),
+    { requestId: "r2", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
+    xhrCore,
+  );
+  assert.ok(first.bytes instanceof ArrayBuffer);
+  assert.equal(first.bytes.byteLength, 3072);
+  assert.equal(Buffer.from(first.bytes).toString("utf8"), fileBytes);
+  assert.notEqual(first.bytes, second.bytes, "each response must own a fresh transferable buffer");
+  assert.equal(new TextDecoder().decode(second.bytes), fileBytes);
+  const encodedLength = Buffer.from(fileBytes, "utf8").toString("base64").length;
+  assert.equal(encodedLength, 4096);
+  assert.ok(first.bytes.byteLength < encodedLength, "binary transfer must beat base64 on wire size");
 });
 
 test("page serves HEAD without body", () => {
@@ -702,7 +737,7 @@ test("page serves HEAD without body", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.equal(response.base64, null);
+  assert.equal(response.bytes, null);
   assert.match(response.headers, /content-length: 5/i);
 });
 
@@ -794,7 +829,7 @@ test("page reuses the xhr overlay core resolveRoute when available", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "toc");
+  assert.equal(Buffer.from(response.bytes).toString("utf8"), "toc");
 });
 
 test("bootstrap installs the forwarder, imports the original url, signals ready", () => {
@@ -904,12 +939,54 @@ test("worker XHR forwarder intercepts addon routes and serves page responses", (
     status: 200,
     statusText: "OK",
     headers: "Content-Type: text/plain\r\nContent-Length: 5",
-    base64: base64Of("hello"),
+    byteLength: 5,
+    bytes: bytesBuffer("hello"),
   });
   assert.equal(xhr.readyState, 4);
   assert.equal(xhr.status, 200);
   assert.equal(xhr.responseText, "hello");
   assert.equal(xhr.getResponseHeader("Content-Type"), "text/plain");
+});
+
+test("worker XHR fail-closes on malformed, oversized or metadata-mismatched binary responses", () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const exchange = (respondWith) => {
+    const xhr = vm.runInContext(`
+      (function () {
+        var request = new self.XMLHttpRequest();
+        request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+        request.send();
+        return request;
+      })()
+    `, context);
+    grantAdmission(workerPort);
+    const request = workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").at(-1);
+    assert.ok(request, "request must be forwarded");
+    workerPort.dispatch(Object.assign({
+      type: "lhAddonResponse",
+      requestId: request.requestId,
+      status: 200,
+      statusText: "OK",
+      headers: "content-type: text/plain",
+    }, respondWith));
+    return xhr;
+  };
+  const malformed = exchange({ byteLength: 5, bytes: "not a buffer" });
+  assert.equal(malformed.status, 404);
+  assert.equal(malformed.responseText, "");
+  const oversized = exchange({ byteLength: 8 * 1024 * 1024 + 1, bytes: new ArrayBuffer(8 * 1024 * 1024 + 1) });
+  assert.equal(oversized.status, 404);
+  const mismatched = exchange({ byteLength: 4, bytes: bytesBuffer("hello") });
+  assert.equal(mismatched.status, 404);
+  const exactLimit = exchange({ byteLength: 8 * 1024 * 1024, bytes: new ArrayBuffer(8 * 1024 * 1024) });
+  assert.equal(exactLimit.status, 200);
 });
 
 test("worker XHR forwarder passes non-addon routes through to the native worker XHR", () => {
@@ -1622,7 +1699,8 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     status: 206,
     statusText: "Partial Content",
     headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\r\n"),
-    base64: Buffer.from("2345").toString("base64"),
+    byteLength: 4,
+    bytes: bytesBuffer("2345"),
   });
   const response = await pending;
   assert.equal(response.status, 206);
@@ -1655,7 +1733,8 @@ test("pthread worker fetch supports HEAD with headers and an empty body", async 
     status: 200,
     statusText: "OK",
     headers: ["content-type: text/plain", "content-length: 11"].join("\r\n"),
-    base64: null,
+    byteLength: 0,
+    bytes: null,
   });
   const response = await pending;
   assert.equal(response.status, 200);
@@ -1688,13 +1767,13 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
   });
   const single = core.serveWorkerFileRequest(payload, request("bytes=2-5"), xhrCore);
   assert.equal(single.status, 206);
-  assert.equal(Buffer.from(single.base64, "base64").toString(), "2345");
+  assert.equal(Buffer.from(single.bytes).toString(), "2345");
   assert.match(single.headers, /content-range: bytes 2-5\/10/i);
 
   const multiple = core.serveWorkerFileRequest(payload, request("bytes=0-1,8-9"), xhrCore);
   assert.equal(multiple.status, 206);
   assert.match(multiple.headers, /multipart\/byteranges/i);
-  const multipart = Buffer.from(multiple.base64, "base64").toString("latin1");
+  const multipart = Buffer.from(multiple.bytes).toString("latin1");
   assert.match(multipart, /01/);
   assert.match(multipart, /89/);
 
@@ -1774,7 +1853,8 @@ test("pthread worker fetch resolves relative addon URLs against the original wor
     status: 200,
     statusText: "OK",
     headers: "content-type: text/plain",
-    base64: Buffer.from("relative").toString("base64"),
+    byteLength: 8,
+    bytes: bytesBuffer("relative"),
   });
   const response = await pending;
   assert.equal(await response.text(), "relative");
@@ -1815,11 +1895,11 @@ test("worker boots with the current manifest and serves WebVFS blocks only for t
   const firstPort = page.channels[0].port1;
   const block = requestBlock(firstPort, "Foo");
   assert.equal(block.status, 206);
-  assert.equal(Buffer.from(block.base64, "base64").toString(), "Foo");
+  assert.equal(Buffer.from(block.bytes).toString(), "Foo");
 
   page.setPayload(bundle("b", "Bar"));
   assert.equal(requestBlock(firstPort, "Foo").status, 404);
-  assert.equal(requestBlock(firstPort, "Bar").base64, null);
+  assert.equal(requestBlock(firstPort, "Bar").bytes, null);
   const second = startWorker();
   await new Promise(setImmediate);
   assert.deepEqual(Array.from(second.posted[0].data.enabledFolders), ["Bar"]);
@@ -1859,7 +1939,7 @@ test("a rejected worker manifest cannot serve even its individually valid file",
     path: "/game/Interface/AddOns/Foo/main.lua",
   });
   assert.equal(port.posted.at(-1).status, 404);
-  assert.equal(port.posted.at(-1).base64, null);
+  assert.equal(port.posted.at(-1).bytes, null);
 });
 
 test("aggregate admission budget grants, queues and denies worker requests across workers", () => {
@@ -1999,6 +2079,39 @@ test("unsolicited file requests without a granted admission fail closed with 404
   assert.equal(response.type, "lhAddonResponse");
   assert.equal(response.requestId, "ungranted");
   assert.equal(response.status, 404);
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+});
+
+test("granted responses transfer the exact body buffer and never carry base64", async () => {
+  const page = createPageContext();
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const port = page.channels[0].port1;
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "t1" });
+  const grant = port.posted.at(-1);
+  assert.equal(grant.type, "lhAddonAdmission");
+  assert.equal(grant.granted, true);
+  port.dispatch({
+    type: "lhAddonRequest",
+    requestId: "t1",
+    method: "GET",
+    path: "/game/Interface/AddOns/Foo/main.lua",
+  });
+  const response = port.posted.at(-1);
+  assert.equal(response.type, "lhAddonResponse");
+  assert.equal(response.status, 200);
+  assert.equal(response.base64, undefined, "binary responses must not carry a base64 field");
+  assert.ok(response.bytes instanceof ArrayBuffer);
+  assert.equal(Buffer.from(response.bytes).toString(), "hello");
+  assert.equal(response.byteLength, 5);
+  const transfer = port.transfers.at(-1);
+  assert.equal(transfer.length, 1);
+  assert.equal(transfer[0], response.bytes, "the body buffer must be transferred, not copied");
+  assert.equal(page.core.workerRequestPressure().granted, 0, "slot released after the response");
+  port.dispatch({ type: "lhAddonRequestComplete", requestId: "t1" });
   assert.equal(page.core.workerRequestPressure().granted, 0);
 });
 
