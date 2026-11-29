@@ -80,7 +80,7 @@ class GameSessionController {
         gameSession.open(obtainRuntime(context))
         onSessionReady(gameSession)
         if (decision.loadUri) {
-          beginNavigation(context, gameSession, gameUrl) { gameSession.loadUri(gameUrl) }
+          beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
         }
       }
       GameSessionStartDecision.KeepExisting -> Unit
@@ -237,12 +237,12 @@ class GameSessionController {
     when (GameSessionActions.decideGameUrlChange(uiState)) {
       GameSessionUrlChangeDecision.LoadInPlace -> {
         transition(GameSessionActions::onReloadCleared)
-        beginNavigation(context, gameSession, gameUrl) { gameSession.loadUri(gameUrl) }
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.ReopenAndLoad -> {
         gameSession.open(obtainRuntime(context))
         transition(GameSessionActions::onReloadCleared)
-        beginNavigation(context, gameSession, gameUrl) { gameSession.loadUri(gameUrl) }
+        beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.Noop -> Unit
     }
