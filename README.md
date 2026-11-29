@@ -30,7 +30,7 @@ The application ID and established release-signing identity are preserved so exi
 
 - Opens the Lasthavens game website inside an Android app.
 - Provides a native Android launcher shell and settings.
-- Uses an app-private GeckoView browser profile.
+- Uses an app-private GeckoView browser profile, bounded navigation timeouts and limited automatic recovery after content-process termination.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
 - Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
