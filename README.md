@@ -4,7 +4,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 **This is not a full World of Warcraft client.** LastHavenPlus is essentially an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
-- **Latest stable release:** [v2.4.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.4.0)
+- **Latest stable release:** [v2.5.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.5.0)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
 - **Play:** [lasthavens.com/play](https://lasthavens.com/play)
 
@@ -16,11 +16,11 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 
 ## Compatibility
 
-| Item | Stable v2.4.0 |
+| Item | Stable v2.5.0 |
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
-| Browser engine | Mozilla GeckoView 160 Stable |
+| Browser engine | Mozilla GeckoView 161 Stable |
 | UI | Kotlin and Jetpack Compose |
 | Application ID | `com.neonyne.lasthavenlauncher` |
 
@@ -32,7 +32,7 @@ The application ID and established release-signing identity are preserved so exi
 - Provides a native Android launcher shell and settings.
 - Uses an app-private GeckoView browser profile.
 - Provides user-initiated app update checks and Android package installer handoff.
-- Includes local addon ZIP import, export and library management. Addons are not activated inside the game in stable v2.4.0.
+- Includes local addon ZIP import, export and library management. Addons are not activated inside the game in stable v2.5.0.
 
 The game still runs as a website. An internet connection and a Lasthavens account are required. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine.
 
