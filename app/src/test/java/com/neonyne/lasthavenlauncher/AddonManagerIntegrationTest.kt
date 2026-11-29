@@ -50,6 +50,10 @@ class AddonManagerIntegrationTest {
         .substringBefore("else")
         .contains("completed?.invoke()"),
     )
+    val cancellation =
+      controller.substringAfter("internal fun cancelNavigation").substringBefore("internal fun setProcessRecoveryAction")
+    assertTrue(cancellation.contains("cancelReload()"))
+    assertTrue(cancellation.contains("session?.stop()"))
   }
 
   @Test
