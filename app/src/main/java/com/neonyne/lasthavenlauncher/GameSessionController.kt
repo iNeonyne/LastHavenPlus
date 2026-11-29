@@ -14,7 +14,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebRequestError
 
 private const val TAG = "LastHavenLauncher"
-private const val RELOAD_TIMEOUT_MS = 30_000L
+private const val BRIDGE_PREPARATION_TIMEOUT_MS = 30_000L
 
 /**
  * Owns the GeckoView game session lifecycle: lazy runtime acquisition, session creation/open,
@@ -46,7 +46,6 @@ class GameSessionController {
   private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
   private var lastNavigationAttemptId: String? = null
   private var reloadTimeout: Runnable? = null
-  private var navigationTimeout: Runnable? = null
   private var ignoreLateNavigationCallbacks = false
   private var processRecoveryTimeout: Runnable? = null
   private var processRecoveryAction: (() -> Unit)? = null
@@ -115,7 +114,7 @@ class GameSessionController {
     reloadTimeout?.let(handler::removeCallbacks)
     val timeout = Runnable { action() }
     reloadTimeout = timeout
-    handler.postDelayed(timeout, RELOAD_TIMEOUT_MS)
+    handler.postDelayed(timeout, BRIDGE_PREPARATION_TIMEOUT_MS)
   }
 
   private fun navigateReload(
@@ -124,7 +123,8 @@ class GameSessionController {
     onSessionReady: (GeckoSession) -> Unit,
     onSuccess: () -> Unit,
   ) {
-    // Bridge installation and snapshot work can outlive a timeout, URL change or disposal.
+    // Bridge installation and snapshot work can outlive its preparation deadline, URL change or
+    // disposal.
     if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) {
       return
     }
@@ -142,8 +142,8 @@ class GameSessionController {
       onSessionReady(gameSession)
       onReloadSuccess = onSuccess
       attempt.requestNavigation(callbackGate.generation)
-      // Stop an earlier document load only for an explicit reload; timeout never destroys a
-      // session.
+      // Stop an earlier document load only for an explicit reload; navigation itself has no
+      // fixed deadline and never destroys a healthy session.
       if (decision == GameSessionReloadDecision.ReloadInPlace) gameSession.stop()
       beginNavigation(context, attempt.url) {
         gameSession.load(
@@ -162,8 +162,6 @@ class GameSessionController {
     val cancelledNavigation = navigationAttempt
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
-    navigationTimeout?.let(handler::removeCallbacks)
-    navigationTimeout = null
     if (cancelledNavigation != null) ignoreLateNavigationCallbacks = true
     cancelledNavigation?.cancel()
     navigationAttempt = null
@@ -172,6 +170,13 @@ class GameSessionController {
     if (cancelledNavigation != null && markFailure) {
       transition { GameSessionActions.onPageStop(it, success = false) }
     }
+  }
+
+  /** Cancels the active load in GeckoView as well as clearing its app-side attempt state. */
+  internal fun cancelNavigation() {
+    val stopActiveLoad = navigationAttempt != null
+    cancelReload()
+    if (stopActiveLoad) runCatching { session?.stop() }
   }
 
   internal fun setProcessRecoveryAction(action: () -> Unit) {
@@ -194,30 +199,12 @@ class GameSessionController {
     ignoreLateNavigationCallbacks = false
     navigationAttempt = attempt
     lastNavigationAttemptId = attempt.id
-    val timeout = Runnable {
-      if (navigationAttempt === attempt && attempt.timeout()) {
-        navigationAttempt = null
-        navigationTimeout = null
-        ignoreLateNavigationCallbacks = true
-        reloadTimeout?.let(handler::removeCallbacks)
-        reloadTimeout = null
-        reloadAttempt = null
-        onReloadSuccess = null
-        transition { GameSessionActions.onPageStop(it, success = false) }
-        Diagnostics.warn(context, TAG, attempt.diagnostic("navigation timed out"))
-      }
-    }
-    navigationTimeout?.let(handler::removeCallbacks)
-    navigationTimeout = timeout
-    handler.postDelayed(timeout, RELOAD_TIMEOUT_MS)
     try {
       request()
       transition(GameSessionActions::onLoadRequested)
       Diagnostics.info(context, TAG, attempt.diagnostic("navigation requested"))
     } catch (error: RuntimeException) {
       if (attempt.fail()) {
-        handler.removeCallbacks(timeout)
-        navigationTimeout = null
         navigationAttempt = null
         ignoreLateNavigationCallbacks = true
         if (reloadAttempt != null) {
@@ -233,6 +220,30 @@ class GameSessionController {
           attempt.diagnostic("navigation request failed (" + error.javaClass.simpleName + ")"),
         )
       }
+    }
+  }
+
+  /** Terminates the active navigation attempt and clears every reload bookkeeping field. */
+  private fun completeNavigation(
+    context: Context,
+    attempt: GameNavigationAttempt,
+    succeeded: Boolean,
+  ) {
+    navigationAttempt = null
+    if (!succeeded) ignoreLateNavigationCallbacks = true
+    val completed = onReloadSuccess
+    reloadTimeout?.let(handler::removeCallbacks)
+    reloadTimeout = null
+    reloadAttempt = null
+    onReloadSuccess = null
+    transition { GameSessionActions.onPageStop(it, succeeded) }
+    if (succeeded) {
+      processRecoveryAttempts = 0
+      ignoreLateNavigationCallbacks = false
+      Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
+      completed?.invoke()
+    } else {
+      Diagnostics.warn(context, TAG, attempt.diagnostic("navigation failed"))
     }
   }
 
@@ -383,25 +394,16 @@ class GameSessionController {
           val attempt = navigationAttempt
           if (attempt == null && ignoreLateNavigationCallbacks) return
           if (attempt != null) {
-            val navigationSucceeded = attempt.onPageStop(callbackGeneration, success) ?: return
-            navigationTimeout?.let(handler::removeCallbacks)
-            navigationTimeout = null
-            navigationAttempt = null
-            if (!navigationSucceeded) ignoreLateNavigationCallbacks = true
-            val completed = onReloadSuccess
-            reloadTimeout?.let(handler::removeCallbacks)
-            reloadTimeout = null
-            reloadAttempt = null
-            onReloadSuccess = null
-            transition { GameSessionActions.onPageStop(it, navigationSucceeded) }
-            if (navigationSucceeded) {
-              processRecoveryAttempts = 0
-              ignoreLateNavigationCallbacks = false
-              Diagnostics.info(context, TAG, attempt.diagnostic("navigation completed"))
-              completed?.invoke()
-            } else {
-              Diagnostics.warn(context, TAG, attempt.diagnostic("navigation failed"))
+            val navigationSucceeded = attempt.onPageStop(callbackGeneration, success)
+            if (navigationSucceeded == null) {
+              // A stop without a matched page start cannot complete the requested load; a
+              // failed stop fails the attempt instead of wedging it until the timeout.
+              if (attempt.onUnmatchedPageStop(success) == false) {
+                completeNavigation(context, attempt, succeeded = false)
+              }
+              return
             }
+            completeNavigation(context, attempt, navigationSucceeded)
             return
           }
           if (!isLoading) return
@@ -458,12 +460,14 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed) return null
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
-          Diagnostics.warn(
-            context,
-            TAG,
-            navigationAttempt?.diagnostic("load error $category (code " + error.code + ")")
-              ?: startup.event("Load error $category (code " + error.code + ")"),
-          )
+          val attempt = navigationAttempt
+          val diagnostic =
+            attempt?.diagnostic("load error $category (code " + error.code + ")")
+              ?: startup.event("Load error $category (code " + error.code + ")")
+          if (attempt != null && attempt.fail()) {
+            completeNavigation(context, attempt, succeeded = false)
+          }
+          Diagnostics.warn(context, TAG, diagnostic)
           return null
         }
 
