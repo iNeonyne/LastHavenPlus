@@ -109,3 +109,8 @@ internal object WorkerDiagnosticsParser {
   private fun safeState(value: Any?): String =
     if (value is String && value in KNOWN_STATES) value else UNKNOWN_STATE
 }
+
+/** Read-only request seam so diagnostics UI states can be exercised without GeckoView. */
+internal fun interface WorkerDiagnosticsProvider {
+  fun requestWorkerDiagnostics(onResult: (WorkerDiagnosticsSnapshot?) -> Unit)
+}
