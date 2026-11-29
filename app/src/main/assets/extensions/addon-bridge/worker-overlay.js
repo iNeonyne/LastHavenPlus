@@ -1755,7 +1755,6 @@
     }, BOOT_TIMEOUT_MS);
     const sendBoot = function (maskData) {
       if (entry.tornDown || entry.bootSent) return;
-      entry.bootSent = true;
       const shared = isSharedMaskBuffer(maskData.maskBuffer);
       const bootData = Object.assign({}, {
         maskBuffer: shared ? maskData.maskBuffer : maskData.maskBuffer.slice(0),
@@ -1774,6 +1773,7 @@
       try {
         instance.postMessage(bootData,
           shared ? [channel.port2] : [channel.port2, bootData.maskBuffer]);
+        entry.bootSent = true;
       }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
