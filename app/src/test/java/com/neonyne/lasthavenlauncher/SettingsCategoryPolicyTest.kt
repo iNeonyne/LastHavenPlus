@@ -50,7 +50,10 @@ class SettingsCategoryPolicyTest {
       }
 
     assertEquals(SettingsDestination.APPEARANCE.key, persisted)
-    assertEquals(SettingsDestination.APPEARANCE.key, preferences[SettingsCategoryPolicy.PREFERENCE_KEY])
+    assertEquals(
+      SettingsDestination.APPEARANCE.key,
+      preferences[SettingsCategoryPolicy.PREFERENCE_KEY],
+    )
   }
 
   @Test
