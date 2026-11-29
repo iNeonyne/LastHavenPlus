@@ -33,6 +33,12 @@ class GameSessionController {
   var session: GeckoSession? by mutableStateOf(null)
     private set
 
+  private val startup = StartupDiagnostics(android.os.SystemClock::elapsedRealtime)
+
+  internal fun recordDiagnostic(context: Context, detail: String) {
+    startup.pageDetail(detail)?.let { Diagnostics.error(context, TAG, it) }
+  }
+
   private var runtime: GeckoRuntime? = null
   private val callbackGate = GameSessionCallbackGate()
   private val handler = Handler(Looper.getMainLooper())
@@ -239,7 +245,8 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed || url == "about:blank") return
           reloadAttempt?.onPageStart(callbackGeneration, url)
           transition(GameSessionActions::onPageStart)
-          Diagnostics.info(context, TAG, "GeckoView page started")
+          startup.begin()
+          Diagnostics.info(context, TAG, startup.event("Page started"))
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
@@ -251,17 +258,19 @@ class GameSessionController {
             cancelReload()
             transition { GameSessionActions.onPageStop(it, reloadSucceeded) }
             if (reloadSucceeded) {
-              Diagnostics.info(context, TAG, "GeckoView reload completed")
+              Diagnostics.info(context, TAG, startup.event("Reload completed"))
               completed?.invoke()
             } else {
-              Diagnostics.warn(context, TAG, "GeckoView reload failed: page load unsuccessful")
+              Diagnostics.warn(context, TAG, startup.event("Reload failed"))
             }
             return
           }
           if (!isLoading) return
           transition { GameSessionActions.onPageStop(it, success) }
           if (!success) {
-            Diagnostics.warn(context, TAG, "GeckoView page load failed")
+            Diagnostics.warn(context, TAG, startup.event("Page failed"))
+          } else {
+            Diagnostics.info(context, TAG, startup.event("Page loaded"))
           }
         }
       },
@@ -310,7 +319,7 @@ class GameSessionController {
           if (isStaleSessionCallback() || sessionCrashed) return null
           val category = GameLoadErrorPolicy.categorize(error.category)
           transition { GameSessionActions.onLoadError(it, category, error.code) }
-          Diagnostics.warn(context, TAG, "GeckoView load error: $category (code ${error.code})")
+          Diagnostics.warn(context, TAG, startup.event("Load error $category (code ${error.code})"))
           return null
         }
 
