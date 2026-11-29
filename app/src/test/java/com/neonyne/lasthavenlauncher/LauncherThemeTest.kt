@@ -1,6 +1,7 @@
 package com.neonyne.lasthavenlauncher
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +34,16 @@ class LauncherThemeTest {
     assertEquals(Color(0xFF9BDCF5), customized.accent)
     assertEquals(Color(0xFF0A1621), customized.onAccent)
     assertEquals(base.background, customized.background)
+  }
+
+  @Test
+  fun lightThemeUsesHighContrastAccentVariants() {
+    LauncherThemes.accents.filter { it.id != LauncherThemes.DEFAULT_ACCENT }.forEach { accent ->
+      val palette = LauncherThemes.palette("silver-frost", accent.id)
+      val foreground = palette.accent.toArgb().toLong() and 0x00FFFFFF
+      val background = palette.panel.toArgb().toLong() and 0x00FFFFFF
+      assertTrue(contrastRatio(foreground, background) >= 4.5)
+    }
   }
 
   @Test
