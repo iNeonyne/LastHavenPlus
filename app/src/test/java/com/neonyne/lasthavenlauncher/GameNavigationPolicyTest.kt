@@ -22,7 +22,10 @@ class GameNavigationPolicyTest {
       )
 
     destinations.forEach { destination ->
-      assertTrue("Application policy unexpectedly blocked: $destination", GameNavigationPolicy.allows(destination))
+      assertTrue(
+        "Application policy unexpectedly blocked: $destination",
+        GameNavigationPolicy.allows(destination),
+      )
     }
   }
 
