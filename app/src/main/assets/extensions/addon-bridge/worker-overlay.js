@@ -1103,7 +1103,7 @@
     return workerFileResponse(404, "Not Found", "", null);
   }
 
-  function serveWorkerFileRequest(bridgePayload, request, xhrCore) {
+  function serveWorkerFileRequest(bridgePayload, request, xhrCore, enabledFolders) {
     if (!request || typeof request !== "object") return notFoundWorkerResponse();
     const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
     if (method !== "GET" && method !== "HEAD") {
@@ -1142,10 +1142,20 @@
         requestHeaders.push([name, value]);
       }
     }
+    const href = origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath);
+    if (enabledFolders) {
+      const route = xhrCore.resolveRoute(method, href, origin);
+      const folder = route.kind === "file" ? route.payloadPath.split("/")[2] : route.folder;
+      if (folder && !enabledFolders.has(folder)) {
+        return route.kind === "bundleMask"
+          ? workerFileResponse(0, "LH Native Passthrough", "", null)
+          : notFoundWorkerResponse();
+      }
+    }
     const result = xhrCore.servePayloadRequest(
       bridgePayload,
       method,
-      origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
+      href,
       origin + "/play",
       requestHeaders
     );
@@ -1258,7 +1268,16 @@
 
   let maskBootstrapCache = null;
 
-  function readMaskBootstrapData(global, core) {
+  function currentWorkerBundle() {
+    try {
+      const bridge = global[BRIDGE_KEY];
+      return bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function readMaskBootstrapData(global, core, payload) {
     const failed = (stage, enabledFolders, manifestEntries) => ({
       maskBuffer: new ArrayBuffer(0),
       indexSize: 0,
@@ -1266,13 +1285,6 @@
       manifestEntries: manifestEntries || [],
       error: stage
     });
-    let payload = null;
-    try {
-      const bridge = global[BRIDGE_KEY];
-      payload = bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
-    } catch (error) {
-      return failed("bundle-unavailable");
-    }
     if (!payload || !Array.isArray(payload.addons) || payload.addons.length > 128) {
       return failed("bundle-unavailable");
     }
@@ -1358,6 +1370,8 @@
       onMessage: null,
       onError: null,
       tornDown: false,
+      revision: null,
+      enabledFolders: new Set(),
       bootSent: false
     };
     entry.onMessage = function (event) {
@@ -1390,14 +1404,10 @@
         if (entry.tornDown || typeof data.requestId !== "string" || data.requestId.length > 64) {
           return;
         }
-        let payload = null;
-        try {
-          const bridge = global[BRIDGE_KEY];
-          payload = bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
-        } catch (error) {
-          payload = null;
-        }
-        const response = core.serveWorkerFileRequest(payload, data, global[XHR_CORE_KEY] || null);
+        const payload = currentWorkerBundle();
+        const response = payload && typeof entry.revision === "string" && payload.revision === entry.revision
+          ? core.serveWorkerFileRequest(payload, data, global[XHR_CORE_KEY], entry.enabledFolders)
+          : notFoundWorkerResponse();
         try {
           entry.port.postMessage({
             type: RESPONSE_SIGNAL,
@@ -1443,30 +1453,34 @@
       try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
-    try {
-      let maskData = maskBootstrapCache;
-      if (maskData === null) {
-        maskData = readMaskBootstrapData(global, core);
-        if (maskData && typeof maskData.then === "function") {
-          maskBootstrapCache = maskData.then((result) => {
-            if (result.error === "bundle-unavailable") {
-              maskBootstrapCache = null;
-            }
-            return result;
-          });
-          maskData = maskBootstrapCache;
-        } else if (maskData.error !== "bundle-unavailable") {
-          maskBootstrapCache = maskData;
+    // The bridge publishes one immutable page clone per revision. Bind boot metadata
+    // and file reads to that clone without copying the addon library into the worker.
+    const prepareBoot = async function () {
+      if (entry.tornDown) return;
+      try {
+        const payload = currentWorkerBundle();
+        const bridge = global[BRIDGE_KEY];
+        if (!payload && (!bridge || (bridge.getState && !bridge.getState().ready))) {
+          global.setTimeout(prepareBoot, 50);
+          return;
         }
+        if (!maskBootstrapCache || maskBootstrapCache.bundle !== payload) {
+          maskBootstrapCache = { bundle: payload, data: readMaskBootstrapData(global, core, payload) };
+        }
+        const maskData = await maskBootstrapCache.data;
+        if (entry.tornDown) return;
+        if (currentWorkerBundle() !== payload) {
+          global.setTimeout(prepareBoot, 0);
+          return;
+        }
+        entry.revision = payload ? payload.revision : null;
+        entry.enabledFolders = new Set(maskData.enabledFolders);
+        sendBoot(maskData);
+      } catch (error) {
+        sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
       }
-      if (maskData && typeof maskData.then === "function") {
-        maskData.then(sendBoot).catch(() => sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "opfs-read" }));
-      } else {
-        sendBoot(maskData || { maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
-      }
-    } catch (error) {
-      sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
-    }
+    };
+    prepareBoot();
     const nativeTerminate = instance.terminate.bind(instance);
     instance.terminate = function () {
       teardownEntry(entry, "terminated");
