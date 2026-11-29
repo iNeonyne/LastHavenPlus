@@ -257,6 +257,49 @@ class AddonBridgeProtocolTest {
   }
 
   @Test
+  fun `file chunk rejects unsafe identifiers before manifest lookup`() {
+    val file = java.io.File.createTempFile("addon-bridge", ".lua")
+    try {
+      val descriptor =
+        AddonRuntimePayloadProvider.FileDescriptor(
+          folder = "unit-frame",
+          path = "init.lua",
+          sizeBytes = 3,
+          file = file,
+          canonicalPath = file.canonicalPath,
+          lastModified = file.lastModified(),
+        )
+      val lookupMustNotRun =
+        object : Map<String, AddonRuntimePayloadProvider.FileDescriptor> by emptyMap() {
+          override fun get(key: String): AddonRuntimePayloadProvider.FileDescriptor? =
+            error("unsafe folder/path must be rejected before descriptor lookup")
+        }
+      val manifest =
+        AddonRuntimePayloadProvider.Manifest(
+          revision = "a".repeat(64),
+          sourceRevision = "rev1",
+          addonFolders = listOf("unit-frame"),
+          files = listOf(descriptor),
+          filesByKey = lookupMustNotRun,
+          totalBytes = 3,
+        )
+
+      assertNull(
+        AddonBridgeProtocol.fileChunk(
+          "chunk-1", manifest, "../unit-frame", "init.lua", 0, byteArrayOf(1, 2, 3),
+        ),
+      )
+      assertNull(
+        AddonBridgeProtocol.fileChunk(
+          "chunk-1", manifest, "unit-frame", "../escape.lua", 0, byteArrayOf(1, 2, 3),
+        ),
+      )
+    } finally {
+      file.delete()
+    }
+  }
+
+  @Test
   fun `ack and error builders validate input`() {
     assertEquals("ack", AddonBridgeProtocol.ack("r-1")!!.toFields()["type"])
     assertNull(AddonBridgeProtocol.ack("bad id!"))
