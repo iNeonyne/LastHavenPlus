@@ -95,6 +95,8 @@ class GameSessionController {
     onSessionReady: (GeckoSession) -> Unit,
     onSuccess: (Boolean) -> Unit,
   ) {
+    processRecoveryTimeout?.let(handler::removeCallbacks)
+    processRecoveryTimeout = null
     if (reloadAttempt != null || navigationAttempt != null) return
     val attempt = GameReloadAttempt(gameUrl)
     reloadAttempt = attempt
@@ -157,6 +159,7 @@ class GameSessionController {
     reloadTimeout = null
     navigationTimeout?.let(handler::removeCallbacks)
     navigationTimeout = null
+    if (navigationAttempt != null) ignoreLateNavigationCallbacks = true
     navigationAttempt?.cancel()
     navigationAttempt = null
     onReloadSuccess = null
