@@ -1,7 +1,6 @@
 package com.neonyne.lasthavenlauncher
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -196,8 +195,7 @@ class WorkerDiagnosticsParserTest {
     val workers = (1L..600L).map { id -> entryMap(id, "em-pthread", "ready", 0L, 0L) }
     val parsed = WorkerDiagnosticsParser.parse(snapshot(workers = workers))!!
     assertEquals(WorkerDiagnosticsParser.MAX_WORKERS, parsed.workers.size)
-    assertEquals(512, parsed.workers.size)
-    assertEquals(511L, parsed.workers.last().id)
-    assertNotNull(parsed)
+    assertEquals(512L, parsed.workers.last().id)
+    assertEquals(1L, parsed.workers.first().id)
   }
 }
