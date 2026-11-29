@@ -15,9 +15,9 @@ internal object UpdateManifestPolicy {
   }
 
   /**
-   * New clients prefer the versioned asset while keeping [legacyName] at the
-   * historical fixed filename so v2.5.0 clients can still read the manifest.
-   * Older manifests without [versionedName] remain supported.
+   * New clients prefer the versioned asset while keeping [legacyName] at the historical fixed
+   * filename so v2.5.0 clients can still read the manifest. Older manifests without
+   * [versionedName] remain supported.
    */
   fun resolveApkAssetName(
     legacyName: String,
