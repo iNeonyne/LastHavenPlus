@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,8 +34,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.LifecycleOwner
 import java.io.File
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
 internal const val ALTERNATE_GAME_URL = "https://alt.lasthavens.com/play"
@@ -61,7 +66,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-    pendingUpdateUri = preferences.getString(KEY_PENDING_UPDATE_URI, null)?.let(Uri::parse)
+    pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
     WindowCompat.setDecorFitsSystemWindows(window, true)
     setContent {
@@ -112,37 +117,110 @@ class MainActivity : ComponentActivity() {
     GameplayUiPolicy.onWindowFocus(appliedUiState, hasFocus)?.let(::applyGameplayUi)
   }
 
+  private fun loadPendingUpdateUri(preferences: SharedPreferences): Uri? {
+    val store =
+      object : PendingInstallerStateStore {
+        override fun getString(key: String): String? = preferences.getString(key, null)
+
+        override fun remove(key: String): Boolean = UpdateInstallerStatePolicy.commitSafely {
+          preferences.edit().remove(key).commit()
+        }
+      }
+    val rawUri =
+      UpdateInstallerStatePolicy.loadPendingUri(
+        store,
+        packageName,
+        File(filesDir, "updates"),
+        onInvalid = {
+          Diagnostics.warn(this, "Updater", "Discarded invalid pending installer state")
+        },
+        onClearFailure = {
+          Diagnostics.error(this, "Updater", "Could not clear invalid pending installer state")
+        },
+      )
+    return rawUri?.let(Uri::parse)
+  }
+
   private fun installUpdate(uri: Uri) {
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+    val validatedUri =
+      UpdateInstallerStatePolicy.validatedPendingUri(
+        uri.toString(),
+        packageName,
+        File(filesDir, "updates"),
+      )
+    val handoffApkName = validatedUri?.let { value ->
+      UpdateFileCleanup.managedApkName(Uri.parse(value), packageName)
+    }
+    if (handoffApkName == null) {
+      pendingUpdateUri = null
+      val cleared = UpdateInstallerStatePolicy.commitSafely {
+        preferences
+          .edit()
+          .remove(KEY_PENDING_UPDATE_URI)
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .commit()
+      }
+      Diagnostics.warn(this, "Updater", "Discarded invalid or missing update installer APK")
+      if (!cleared) {
+        Diagnostics.error(this, "Updater", "Could not clear invalid update installer state")
+      }
+      return
+    }
     if (!packageManager.canRequestPackageInstalls()) {
       pendingUpdateUri = uri
-      check(preferences.edit().putString(KEY_PENDING_UPDATE_URI, uri.toString()).commit()) {
-        "Could not save the pending update installer request"
+      if (
+        !UpdateInstallerStatePolicy.commitSafely {
+          preferences.edit().putString(KEY_PENDING_UPDATE_URI, uri.toString()).commit()
+        }
+      ) {
+        Diagnostics.error(this, "Updater", "Could not persist pending installer permission state")
+        return
       }
-      startActivity(
-        Intent(
-          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-          Uri.parse("package:$packageName"),
-        ),
-      )
+      try {
+        startActivity(
+          Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:$packageName"),
+          ),
+        )
+      } catch (_: Exception) {
+        Diagnostics.error(this, "Updater", "Could not open installer permission settings")
+      }
       return
     }
 
-    val handoffApkName =
-      UpdateFileCleanup.managedApkName(uri, packageName)
-        ?: error("Update installer URI does not reference a managed APK")
-    val previousHandoff = preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null)
+    val previousHandoff = runCatching {
+      preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null)
+    }
+      .getOrNull()
+    val candidateState =
+      UpdateInstallerStatePolicy.prepareCandidate(previousHandoff, handoffApkName)
 
     // Persist a candidate before handing the URI to Android. If the process dies between the
     // launch and promotion, cleanup protects both the previous handoff and this candidate.
-    check(
-      preferences
-        .edit()
-        .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, handoffApkName)
-        .remove(KEY_PENDING_UPDATE_URI)
-        .commit(),
+    if (
+      !UpdateInstallerStatePolicy.commitSafely {
+        preferences
+          .edit()
+          .putString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, candidateState.candidateApkName)
+          .remove(KEY_PENDING_UPDATE_URI)
+          .commit()
+      }
     ) {
-      "Could not protect the APK before installer handoff"
+      pendingUpdateUri = uri
+      val restored = UpdateInstallerStatePolicy.commitSafely {
+        preferences
+          .edit()
+          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+          .putString(KEY_PENDING_UPDATE_URI, uri.toString())
+          .commit()
+      }
+      Diagnostics.error(this, "Updater", "Could not persist installer handoff state")
+      if (!restored) {
+        Diagnostics.error(this, "Updater", "Could not restore pending installer state")
+      }
+      return
     }
 
     try {
@@ -152,33 +230,46 @@ class MainActivity : ComponentActivity() {
           addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         },
       )
-    } catch (error: Exception) {
-      val rollback =
-        preferences
-          .edit()
-          .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
-          .putString(KEY_PENDING_UPDATE_URI, uri.toString())
-      if (previousHandoff == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
-      else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, previousHandoff)
-      if (!rollback.commit()) {
+    } catch (_: Exception) {
+      val restored = runCatching {
+        val rollbackState =
+          UpdateInstallerStatePolicy.restoreAfterLaunchFailure(
+            candidateState,
+            uri.toString(),
+            previousHandoff,
+          )
+        val rollback =
+          preferences
+            .edit()
+            .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
+            .putString(KEY_PENDING_UPDATE_URI, rollbackState.pendingUri)
+        if (rollbackState.handoffApkName == null) rollback.remove(KEY_INSTALLER_HANDOFF_APK_NAME)
+        else rollback.putString(KEY_INSTALLER_HANDOFF_APK_NAME, rollbackState.handoffApkName)
+        rollback.commit()
+      }
+        .getOrDefault(false)
+      if (!restored) {
         Diagnostics.error(this, "Updater", "Could not restore installer handoff state")
       }
       pendingUpdateUri = uri
       Diagnostics.error(
         this,
         "Updater",
-        "Could not open Android package installer: ${error.message}",
+        "Could not open Android package installer; pending update retained",
       )
       return
     }
 
-    val promote =
+    val promotedState = UpdateInstallerStatePolicy.promoteAfterLaunch(candidateState)
+    val promoted = UpdateInstallerStatePolicy.commitSafely {
       preferences
         .edit()
-        .putString(KEY_INSTALLER_HANDOFF_APK_NAME, handoffApkName)
+        .putString(KEY_INSTALLER_HANDOFF_APK_NAME, promotedState.handoffApkName)
         .remove(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME)
         .remove(KEY_PENDING_UPDATE_URI)
-    if (!promote.commit()) {
+        .commit()
+    }
+    if (!promoted) {
       // The candidate was committed before launch and remains protected if promotion fails.
       Diagnostics.warn(this, "Updater", "Installer opened, but handoff state promotion failed")
     }
@@ -189,14 +280,16 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
     if (pendingUpdateUri == null) {
-      pendingUpdateUri =
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-          .getString(KEY_PENDING_UPDATE_URI, null)
-          ?.let(Uri::parse)
+      pendingUpdateUri = loadPendingUpdateUri(getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE))
     }
     val uri = pendingUpdateUri
-    if (uri != null && packageManager.canRequestPackageInstalls()) {
-      installUpdate(uri)
+    if (
+      UpdateInstallerStatePolicy.shouldResumeInstaller(
+        packageManager.canRequestPackageInstalls(),
+        uri?.toString(),
+      )
+    ) {
+      uri?.let(::installUpdate)
     }
   }
 }
@@ -213,6 +306,20 @@ private fun LastHavenApp(
 ) {
   val context = LocalContext.current
   val usageMeter = remember { AppUsageMeter(context) }
+  val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
+
+  // Sample app-wide traffic while the app is active so tracked totals do not depend on
+  // the user visiting Settings. The visible settings page refreshes at a shorter cadence.
+  LaunchedEffect(usageMeter, activityStarted) {
+    if (activityStarted) {
+      while (true) {
+        withContext(Dispatchers.IO) {
+          runCatching { usageMeter.networkSnapshot() }
+        }
+        delay(60_000L)
+      }
+    }
+  }
   var gameUrl by remember {
     mutableStateOf(
       GameLaunchUrlPolicy.normalize(preferences.getString(KEY_GAME_URL, DEFAULT_GAME_URL)),
@@ -230,6 +337,8 @@ private fun LastHavenApp(
 
   val gameSessionController = remember { GameSessionController() }
   var addonReloadRequired by remember { mutableStateOf(false) }
+  var addonRevision by remember { mutableIntStateOf(0) }
+  var gameUrlRevision by remember { mutableIntStateOf(0) }
   val addonLibraryRepository =
     remember(context) { AddonLibraryRepository(File(context.filesDir, "addons")) }
   val addonBridgeExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -247,6 +356,7 @@ private fun LastHavenApp(
   // The bridge reuses the process-scoped runtime and never creates a second GeckoSession.
   DisposableEffect(addonBridgeController, addonBridgeExecutor) {
     onDispose {
+      gameSessionController.cancelReload()
       addonBridgeController.teardown()
       addonBridgeExecutor.shutdown()
     }
@@ -262,22 +372,37 @@ private fun LastHavenApp(
   }
 
   val reloadGame: () -> Unit = {
-    addonBridgeController.ensureInstalled(context) { installed ->
-      if (installed) {
-        addonBridgeController.refreshSnapshot { refreshed ->
-          gameSessionController.reloadGame(context, gameUrl)
-          if (refreshed) addonReloadRequired = false
+    val requestedAddonRevision = addonRevision
+    gameSessionController.reloadGame(
+      context,
+      gameUrl,
+      prepareBridge = { onComplete ->
+        addonBridgeController.ensureInstalled(context) { installed ->
+          if (installed) {
+            addonBridgeController.refreshSnapshot(requireFresh = true) { refreshed ->
+              if (!refreshed)
+                Diagnostics.warn(context, "AddonBridge", "Reload snapshot unavailable")
+              onComplete(refreshed)
+            }
+          } else {
+            onComplete(false)
+          }
         }
-      } else {
-        gameSessionController.reloadGame(context, gameUrl)
-      }
+      },
+      onSessionReady = addonBridgeController::setGameSession,
+    ) { refreshed ->
+      if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false
     }
   }
 
   val loadGameUrl: (String) -> Unit = { selectedUrl ->
+    gameSessionController.cancelReload()
+    val selection = ++gameUrlRevision
     addonBridgeController.ensureInstalled(context) {
       addonBridgeController.refreshSnapshot {
-        gameSessionController.loadGameUrl(context, selectedUrl)
+        if (selection == gameUrlRevision && !gameSessionController.uiState.reloadInProgress) {
+          gameSessionController.loadGameUrl(context, selectedUrl)
+        }
       }
     }
   }
@@ -288,16 +413,6 @@ private fun LastHavenApp(
         addonBridgeController.setGameSession(session)
       }
       navigate(LauncherNavigationPolicy.startGame(navigation))
-    }
-  }
-
-  val restoreGame: () -> Unit = {
-    addonBridgeController.ensureInstalled(context) {
-      addonBridgeController.refreshSnapshot {
-        gameSessionController.restoreGame(context, gameUrl) { session ->
-          addonBridgeController.setGameSession(session)
-        }
-      }
     }
   }
 
@@ -385,13 +500,13 @@ private fun LastHavenApp(
           )
           onDispose { resolver.unregisterContentObserver(listener) }
         }
-        val gamePresentation = gameSessionController.uiState.presentation
+        val gameUiState = gameSessionController.uiState
         Box(modifier = Modifier.fillMaxSize()) {
           GameScreen(
             session = gameSessionController.session,
-            presentation = gamePresentation,
+            presentation = gameUiState.presentation,
             onRetry = reloadGame,
-            onRestore = restoreGame,
+            onRestore = reloadGame,
           )
           AnimatedVisibility(
             visible = navigation.menuVisible,
@@ -416,6 +531,7 @@ private fun LastHavenApp(
                 navigate(LauncherNavigationPolicy.openAddonManager(navigation))
               },
               addonReloadRequired = addonReloadRequired,
+              showAddonRuntimeNotice = gameUiState.showAddonRuntimeNotice,
               onReturnToGame = {
                 navigate(LauncherNavigationPolicy.returnToGame(navigation))
               },
@@ -426,7 +542,6 @@ private fun LastHavenApp(
 
       Screen.Settings ->
         SettingsScreen(
-          context = context,
           usageMeter = usageMeter,
           gameUrl = gameUrl,
           onGameUrlChange = { selectedUrl ->
@@ -451,8 +566,10 @@ private fun LastHavenApp(
 
       Screen.AddonManager ->
         AddonManagerHost(
+          showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
           onBack = { libraryChanged ->
             if (libraryChanged) {
+              addonRevision += 1
               addonReloadRequired = true
               addonBridgeController.refreshSnapshot()
             }

@@ -5,7 +5,9 @@
     <string name="addon_manager_local_addons">Local addons</string>
     <string name="addon_manager_back">Back</string>
     <string name="addon_manager_import_description">Import local WoW 3.3.5a addon ZIP files. New imports start disabled and stay on this device.</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_import_trust_warning">Addons run inside the game page with access to game data such as cookies and saved data. Only install addons from sources you trust.</string>
     <string name="addon_manager_runtime_unavailable">Addon runtime loading is not available yet. Imported files are stored locally only.</string>
+    <string name="addon_runtime_inactive" tools:ignore="MissingTranslation">Addons are inactive on this page. Open /play on the default or alternate game server to use addons.</string>
     <string name="addon_manager_runtime_status" tools:ignore="MissingTranslation">Enabled state is saved locally. Saving an addon does not confirm that it is active in the game.</string>
     <string name="addon_manager_reload_required" tools:ignore="MissingTranslation">Changes are saved. Reload the game to apply addon changes.</string>
     <string name="addon_manager_loading" tools:ignore="MissingTranslation">Reading addon library…</string>
@@ -53,6 +55,7 @@
     <string tools:ignore="MissingTranslation" name="updates_checking">Checking the stable release channel…</string>
     <string tools:ignore="MissingTranslation" name="updates_available">LastHavenPlus %1$s is available.</string>
     <string tools:ignore="MissingTranslation" name="updates_delta_available">A smaller differential package is available (%1$s MiB).</string>
+    <string name="updates_release_notes_truncated">Only the beginning of the release notes is shown.</string>
     <string tools:ignore="MissingTranslation" name="updates_downloading_delta">Downloading differential update…</string>
     <string tools:ignore="MissingTranslation" name="updates_downloading_full">Downloading full APK…</string>
     <string tools:ignore="MissingTranslation" name="updates_download_smaller">Download smaller update</string>
@@ -111,13 +114,10 @@
 
     <string tools:ignore="MissingTranslation" name="settings_title">Settings &amp; usage</string>
     <string tools:ignore="MissingTranslation" name="settings_storage_section">Storage</string>
-    <string tools:ignore="MissingTranslation" name="settings_installed_apk">Installed APK</string>
-    <string tools:ignore="MissingTranslation" name="settings_persistent_data">Persistent app data</string>
-    <string tools:ignore="MissingTranslation" name="settings_storage_hint">Includes app-private files and GeckoView data; it is not a profile-only measurement.</string>
-    <string tools:ignore="MissingTranslation" name="settings_app_cache">App cache</string>
+    <string tools:ignore="MissingTranslation" name="settings_game_data_size">Game data size</string>
+    <string tools:ignore="MissingTranslation" name="settings_storage_hint">The launcher cannot read a storage estimate from the active game page.</string>
     <string tools:ignore="MissingTranslation" name="settings_refreshing">Refreshing…</string>
-    <string tools:ignore="MissingTranslation" name="settings_refresh_storage">Refresh storage</string>
-    <string tools:ignore="MissingTranslation" name="settings_value_measuring">Measuring…</string>
+    <string tools:ignore="MissingTranslation" name="settings_refresh_network">Refresh network usage</string>
     <string tools:ignore="MissingTranslation" name="settings_network_section">Network usage</string>
     <string tools:ignore="MissingTranslation" name="settings_received_since_boot">Received since device boot</string>
     <string tools:ignore="MissingTranslation" name="settings_sent_since_boot">Sent since device boot</string>
@@ -141,9 +141,31 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_title">App diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_log_section">Local diagnostic log</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_privacy_hint">Logs are stored on this device. Review them before sharing.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_loading">Loading diagnostic logs…</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clearing">Clearing diagnostic logs…</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_read_failed">Couldn’t read diagnostic logs.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_failed">Couldn’t clear all diagnostic logs.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_cleared">Logs cleared.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_clear">Clear logs</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_game">Game</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_network_storage">Network &amp; storage</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_application">Application</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_received">Tracked download total</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_sent">Tracked upload total</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_this_session">This app session</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_period">Lifetime total (tracked)</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_auto_refresh">Usage updates automatically while this page is open.</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_hint">Local app-wide totals include game and updater traffic. Tracking starts with the first available counter sample and cannot recover unobserved traffic.</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_last_updated">Last updated %1$s</string>
+    <string name="addon_manager_status_blocked">Blocked</string>
+    <string name="addon_manager_status_enabled">Enabled</string>
+    <string name="addon_manager_status_disabled">Disabled</string>
+    <string name="addon_manager_warnings_count">%1$d warnings</string>
+    <string name="addon_manager_toggle">Toggle %1$s</string>
+    <string name="addon_manager_more_actions">More actions for %1$s</string>
+    <string name="addon_manager_details">Details</string>
+    <string name="addon_manager_details_close">Close</string>
 </resources>

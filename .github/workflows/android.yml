@@ -598,4 +598,5 @@ jobs:
             echo "::error::Stable release must not be marked as a prerelease."
             exit 1
           fi
-          python3 .github/scripts/verify_release_assets.py "$RUNNER_TEMP/final-release.json" "$RELEASE_TAG"
+          python3 .github/scripts/verify_release_assets.py "$RUNNER_TEMP/final-release.json" "$RELEASE_TAG" \
+            release-assets/lasthavenplus-update.json

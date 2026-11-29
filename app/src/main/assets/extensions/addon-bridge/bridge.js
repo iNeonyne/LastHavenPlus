@@ -157,6 +157,8 @@
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
+    // Each native chunk is independently padded base64; decode, validate and reassemble bytes
+    // before encoding the complete file once for the page-side bundle contract.
     return encodeBase64(bytes);
   }
 
@@ -237,6 +239,7 @@
   const BOOTSTRAP_BLOCKED_REASONS = new Set([
     "missingDependencies",
     "dependencyCycle",
+    "invalidToc",
     "payloadTooLarge"
   ]);
 

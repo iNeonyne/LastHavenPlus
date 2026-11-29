@@ -193,6 +193,10 @@ function loadWrapper({ payload, bridgeState, dateNow, nativeXhr, atobImpl } = {}
   const overrides = {
     XMLHttpRequest: nativeXhr || MockNativeXHR,
     atob: atobImpl || atob,
+    Request,
+    Response,
+    Headers,
+    fetch: async () => new Response("native"),
   };
   if (dateNow) {
     overrides.Date = { now: dateNow, parse: Date.parse, UTC: Date.UTC };
@@ -1537,4 +1541,143 @@ test("large-bundle regression: repeated big-file requests decode and clone once"
   }
   assert.equal(counts.getBundle, 1, "one clone for the whole revision");
   assert.equal(decodeCalls, 1, "one base64 decode for the repeated large file");
+});
+
+
+test("page fetch serves addon files through the validated XHR overlay", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "fetch-content" });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "fetch-content");
+  assert.match(response.headers.get("content-type"), /text\/plain/);
+});
+
+test("page fetch preserves Request headers and applies byte ranges", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "0123456789" });
+  const { context } = loadWrapper({ payload });
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { headers: { range: "bytes=2-5", "x-test": "preserved" } },
+  );
+  const response = await context.fetch(request);
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 2-5/10");
+  assert.equal(await response.text(), "2345");
+});
+
+test("page fetch returns 404 for missing addon files and passes unrelated URLs through", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "present" });
+  const { context } = loadWrapper({ payload });
+  const missing = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/missing.lua",
+  );
+  assert.equal(missing.status, 404);
+  const native = await context.fetch("https://lasthavens.com/game/ordinary.txt");
+  assert.equal(native.status, 200);
+  assert.equal(await native.text(), "native");
+});
+
+test("page fetch masks built-in blocks for installed addons and leaves cross-origin fetch native", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "present" });
+  const { context } = loadWrapper({ payload });
+  const masked = await context.fetch(
+    "https://lasthavens.com/blocks/Interface/AddOns/Foo/bundle-9.bin",
+  );
+  assert.equal(masked.status, 404);
+  const crossOrigin = await context.fetch(
+    "https://cdn.example.com/game/Interface/AddOns/Foo/bar.lua",
+  );
+  assert.equal(crossOrigin.status, 200);
+  assert.equal(await crossOrigin.text(), "native");
+});
+
+test("page fetch serves upstream WebVFS block-segment URLs from addon payloads", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "a".repeat(8192) });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/blocks/Interface/AddOns/Foo/bar.lua/140000-1-4k.bin",
+  );
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 4096-8191/8192");
+  assert.equal(await response.text(), "a".repeat(4096));
+});
+
+test("page fetch supports HEAD without exposing a response body", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "head-content" });
+  const { context } = loadWrapper({ payload });
+  const response = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { method: "HEAD" },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "");
+});
+
+
+test("page fetch honors Request AbortSignal and stops the intercepted request", async () => {
+  const payload = makePayloadWithFiles({ "bar.lua": "abort-content" });
+  const { context } = loadWrapper({ payload });
+  const controller = new AbortController();
+  const reason = new Error("cancelled by caller");
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/bar.lua",
+    { signal: controller.signal },
+  );
+  const pending = context.fetch(request);
+  controller.abort(reason);
+  await assert.rejects(pending, (error) => error === reason);
+});
+
+test("encoded addon prefixes with malformed suffixes fail closed", () => {
+  const core = loadCore();
+  const route = core.resolveRoute(
+    "GET",
+    "https://lasthavens.com/game/Interface%2FAddOns%2FFoo%ZZ/main.lua",
+    BASE_HREF,
+  );
+  assert.equal(route.kind, "notFound");
+});
+
+
+test("page fetch applies init overrides to Request inputs and serves empty files", async () => {
+  const payload = makePayloadWithFiles({ "empty.lua": "" , "range.lua": "0123456789" });
+  const { context } = loadWrapper({ payload });
+  const request = new Request(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/range.lua",
+    { headers: { range: "bytes=0-1" } },
+  );
+  const response = await context.fetch(request, {
+    headers: { range: "bytes=8-9" },
+  });
+  assert.equal(response.status, 206);
+  assert.equal(await response.text(), "89");
+
+  const empty = await context.fetch(
+    "https://lasthavens.com/game/Interface/AddOns/Foo/empty.lua",
+  );
+  assert.equal(empty.status, 200);
+  assert.equal(await empty.text(), "");
+});
+
+test("page manifest XHR publishes nested resources with upstream size and path records", () => {
+  const manifestURL = "https://lasthavens.com/game-manifest.txt";
+  const original = "5\tInterface/AddOns/BuiltIn/core.lua\n";
+  class ManifestXHR extends MockNativeXHR {
+    send() { this._deliver({ bodyText: original, url: manifestURL }); }
+  }
+  const payload = makePayload([
+    makeAddon("Builtin", { "conflict.lua": btoa("bad") }),
+    makeAddon("Sample", { "Sample.toc": btoa("UI/Panel.xml"), "UI/Panel.xml": btoa("<Ui/>") }),
+  ]);
+  const { context, XHR } = loadWrapper({ payload, nativeXhr: ManifestXHR });
+  vm.runInContext(readFileSync(new URL("worker-overlay.js", overlayPath), "utf8"), context);
+  const xhr = new XHR();
+  xhr.open("GET", "/game-manifest.txt", false);
+  xhr.send();
+  assert.equal(xhr.responseText, original +
+    "12\tInterface/AddOns/Sample/Sample.toc\n5\tInterface/AddOns/Sample/UI/Panel.xml\n");
+  assert.equal(xhr.response, xhr.responseText);
 });

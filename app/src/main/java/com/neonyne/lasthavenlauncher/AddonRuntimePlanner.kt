@@ -46,7 +46,7 @@ object AddonRuntimePlanner {
       }
       require(
         (addon.dependencies + addon.optionalDependencies).all {
-          it.length <= AddonArchive.MAX_DEPENDENCY_NAME_CHARS && it.matches(Regex("[A-Za-z0-9_-]+"))
+          AddonArchive.isValidDependencyName(it)
         },
       ) {
         "Addon contains an invalid dependency name."
@@ -178,7 +178,7 @@ object AddonRuntimePlanner {
     for (rawLine in tocContent.lineSequence()) {
       val line = rawLine.trim().trimStart('\uFEFF')
       if (line.isEmpty() || line.startsWith("#")) continue
-      val path = runCatching { AddonArchive.validateEntryPath(line) }.getOrNull() ?: continue
+      val path = AddonArchive.validateEntryPath(line)
       if (seen.add(path.lowercase(Locale.ROOT))) {
         require(files.size < AddonArchive.MAX_ENTRIES) {
           "Addon TOC contains too many load entries."

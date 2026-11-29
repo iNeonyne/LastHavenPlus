@@ -46,7 +46,16 @@ object AddonArchive {
   const val MAX_ADDONS_PER_ARCHIVE = 256
   const val MAX_LIBRARY_BYTES = AddonLimits.MAX_LIBRARY_BYTES
 
-  private data class TocMetadata(
+  private val DRIVE_PREFIX_PATTERN = Regex("^[A-Za-z]:")
+  private val ADDON_FOLDER_PATTERN = Regex("[A-Za-z0-9_-]+")
+  private val VCS_DIRECTORY_PATTERN = Regex("(^|/)\\.(git|svn)(/|$)")
+  private val INTERFACE_VERSION_SEPARATOR_PATTERN = Regex("[,\\s]+")
+  private val TOC_HEADER_PATTERN = Regex("^##\\s*([^:]+):\\s*(.*)$")
+  private val TOC_COLOR_CODE_PATTERN = Regex("\\|c[0-9a-f]{8}|\\|r", RegexOption.IGNORE_CASE)
+  private val DEPENDENCY_SEPARATOR_PATTERN = Regex("[,\\s]+")
+  private val DEPENDENCY_NAME_PATTERN = Regex("[A-Za-z0-9_-]+")
+
+  internal data class TocMetadata(
     val title: String,
     val version: String,
     val interfaceVersion: String,
@@ -226,13 +235,16 @@ object AddonArchive {
     }
   }
 
+  internal fun isValidDependencyName(value: String): Boolean =
+    value.length <= MAX_DEPENDENCY_NAME_CHARS && DEPENDENCY_NAME_PATTERN.matches(value)
+
   internal fun validateEntryPath(name: String): String {
     val path = name.replace('\\', '/')
     val segments = path.split('/')
     require(
       path.isNotEmpty() &&
         !path.startsWith('/') &&
-        !Regex("^[A-Za-z]:").containsMatchIn(path) &&
+        !DRIVE_PREFIX_PATTERN.containsMatchIn(path) &&
         !path.contains(':') &&
         !path.any { it.code in 0..31 } &&
         segments.dropLast(if (path.endsWith('/')) 1 else 0).none {
@@ -275,7 +287,7 @@ object AddonArchive {
     val seenFolders = mutableSetOf<String>()
     return topRoots.map { root ->
       require(
-        root.folder.matches(Regex("[A-Za-z0-9_-]+")) &&
+        ADDON_FOLDER_PATTERN.matches(root.folder) &&
           !root.folder.startsWith("blizzard_", ignoreCase = true),
       ) {
         "Invalid or reserved addon folder: ${root.folder}"
@@ -290,7 +302,7 @@ object AddonArchive {
             val inRoot = if (root.path.isEmpty()) true else path.startsWith(root.path + "/")
             inRoot &&
               path.split('/').none { it.equals("__MACOSX", ignoreCase = true) } &&
-              !Regex("(^|/)\\.(git|svn)(/|$)").containsMatchIn(path)
+              !VCS_DIRECTORY_PATTERN.containsMatchIn(path)
           }
           .mapKeys { (path, _) ->
             if (root.path.isEmpty()) path else path.removePrefix(root.path + "/")
@@ -306,7 +318,7 @@ object AddonArchive {
       val warnings = buildList {
         if (
           metadata.interfaceVersion.isNotBlank() &&
-            "30300" !in metadata.interfaceVersion.split(Regex("[,\\s]+"))
+            "30300" !in metadata.interfaceVersion.split(INTERFACE_VERSION_SEPARATOR_PATTERN)
         ) {
           add("The TOC does not declare Interface 30300. Compatibility is unverified.")
         }
@@ -364,14 +376,16 @@ object AddonArchive {
     }
   }
 
-  private fun parseToc(text: String): TocMetadata {
+  internal fun parseToc(text: String): TocMetadata {
     val values = mutableMapOf<String, String>()
     for (line in text.lineSequence()) {
-      val match = Regex("^##\\s*([^:]+):\\s*(.*)$").find(line) ?: continue
+      val header = line.trim().removePrefix("\uFEFF").trimStart()
+      if (!header.startsWith("##")) continue
+      val match = TOC_HEADER_PATTERN.find(header)
+      require(match != null && match.groupValues[1].isNotBlank()) { "Malformed TOC metadata." }
       values[match.groupValues[1].trim().lowercase(Locale.ROOT)] = match.groupValues[2].trim()
     }
-    fun clean(value: String?): String =
-      value.orEmpty().replace(Regex("\\|c[0-9a-f]{8}|\\|r", RegexOption.IGNORE_CASE), "")
+    fun clean(value: String?): String = value.orEmpty().replace(TOC_COLOR_CODE_PATTERN, "")
 
     fun boundedField(key: String, maximum: Int, cleanColors: Boolean = true): String {
       val value = if (cleanColors) clean(values[key]) else values[key].orEmpty()
@@ -380,13 +394,13 @@ object AddonArchive {
     }
 
     fun dependencyList(raw: String): List<String> {
-      val dependencies = raw.split(Regex("[,\\s]+")).filter(String::isNotBlank)
+      val dependencies = raw.split(DEPENDENCY_SEPARATOR_PATTERN).filter(String::isNotBlank)
       require(dependencies.size <= MAX_DEPENDENCIES) {
         "TOC contains more than $MAX_DEPENDENCIES dependencies."
       }
       require(
         dependencies.all {
-          it.length <= MAX_DEPENDENCY_NAME_CHARS && it.matches(Regex("[A-Za-z0-9_-]+"))
+          isValidDependencyName(it)
         },
       ) {
         "TOC contains an invalid dependency name."

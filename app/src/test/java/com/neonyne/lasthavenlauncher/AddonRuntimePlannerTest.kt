@@ -94,13 +94,16 @@ class AddonRuntimePlannerTest {
         # Comment
         Core\Init.lua
         Core/Init.lua
-        ../escape.lua
-        /absolute.lua
         UI/Panel.xml
         """
           .trimIndent(),
       )
     assertEquals(listOf("Core/Init.lua", "UI/Panel.xml"), files)
+    for (unsafe in listOf("../escape.lua", "/absolute.lua")) {
+      org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+        AddonRuntimePlanner.parseTocLoadFiles("init.js\n$unsafe")
+      }
+    }
   }
 
   @Test

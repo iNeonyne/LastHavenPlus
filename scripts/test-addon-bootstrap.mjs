@@ -269,18 +269,24 @@ test("blocked and absent addons never execute but reasons are published", async 
   assert.deepEqual(Array.from(marker.blocked), ["Broken:missingDependencies"]);
 });
 
-test("unsupported entry types are skipped with a reason and others still apply", async () => {
+test("game resources and unsupported TOC types remain outside page injection", async () => {
   const context = createContext();
   const bundle = fixtureBundle();
   bundle.addons[1].files["notes.lua"] = b64("-- lua content");
+  bundle.addons[1].files["UI/Panel.xml"] = b64("<Ui/>");
+  bundle.addons[1].files["unknown.xyz"] = b64("fixture");
   const plan = fixturePlan();
-  plan.addons[1].loadFiles = ["init.js", "skin.css", "notes.lua"];
+  plan.addons[1].loadFiles = ["init.js", "skin.css", "notes.lua", "UI/Panel.xml", "unknown.xyz"];
   const { bridge } = makeBridge({ bundle, plan });
   const marker = await install(context, { bridge });
 
   assert.equal(
     JSON.stringify(Array.from(marker.skipped)),
-    JSON.stringify([{ folder: "UnitFrame", path: "notes.lua", reason: "unsupportedType" }]),
+    JSON.stringify([
+      { folder: "UnitFrame", path: "notes.lua", reason: "gameResource" },
+      { folder: "UnitFrame", path: "UI/Panel.xml", reason: "gameResource" },
+      { folder: "UnitFrame", path: "unknown.xyz", reason: "unsupportedType" },
+    ]),
   );
   assert.equal(marker.applied.length, 3);
   assert.deepEqual(context.__LH_HOOKS, ["DepCore:core.js", "UnitFrame:init.js"]);
