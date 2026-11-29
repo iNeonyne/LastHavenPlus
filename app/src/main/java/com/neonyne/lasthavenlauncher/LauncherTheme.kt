@@ -237,7 +237,8 @@ object LauncherThemes {
       ),
     )
 
-  val defaultPalette: LauncherPalette get() = themes.first()
+  val defaultPalette: LauncherPalette
+    get() = themes.first()
 
   fun palette(themeId: String, accentId: String = DEFAULT_ACCENT): LauncherPalette {
     val base = themes.firstOrNull { it.id == themeId } ?: defaultPalette

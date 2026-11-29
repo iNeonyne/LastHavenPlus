@@ -127,7 +127,7 @@ fun HomeScreen(
           onClick = {
             showExitDialog = false
             onExit()
-          }
+          },
         ) {
           Text(stringResource(R.string.home_exit_confirm))
         }
