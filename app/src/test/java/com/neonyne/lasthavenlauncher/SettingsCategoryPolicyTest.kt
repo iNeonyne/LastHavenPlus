@@ -40,6 +40,20 @@ class SettingsCategoryPolicyTest {
   }
 
   @Test
+  fun `invalid selections persist the Appearance fallback`() {
+    val preferences = mutableMapOf<String, String>()
+
+    val persisted =
+      SettingsCategoryPolicy.persist("unknown-category") { key, value ->
+        preferences[key] = value
+        true
+      }
+
+    assertEquals(SettingsDestination.APPEARANCE.key, persisted)
+    assertEquals(SettingsDestination.APPEARANCE.key, preferences[SettingsCategoryPolicy.PREFERENCE_KEY])
+  }
+
+  @Test
   fun `failed preference writes do not report a persisted category`() {
     assertNull(SettingsCategoryPolicy.persist(SettingsDestination.ADVANCED.key) { _, _ -> false })
   }
