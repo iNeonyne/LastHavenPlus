@@ -26,7 +26,7 @@ Dark-fantasy base retained from the v2.3.0 unification; the accent family moved 
 
 ### Light scheme (non-persisted token variant, preview-only)
 
-Supplied as `DesignTokens.colorScheme(darkTheme = false)` and `homeGradient(darkTheme = false)`. **The app currently renders the dark scheme everywhere; no preference control or persistence exists (that belongs to #6).** The screens still consume the fixed dark token constants; full light rendering of real screens is a follow-up adoption step, so the light values are demonstrated by previews, not by the running app.
+Supplied as `DesignTokens.colorScheme(darkTheme = false)` and `homeGradient(darkTheme = false)`. **The app currently renders the dark scheme everywhere; a user-selectable theme preference and persistence are not implemented yet. The Appearance section currently provides a persisted reduce-motion preference.** The screens still consume the fixed dark token constants; full light rendering of real screens is a follow-up adoption step, so the light values are demonstrated by previews, not by the running app.
 
 | Token | Value | Pairing |
 |---|---|---|
