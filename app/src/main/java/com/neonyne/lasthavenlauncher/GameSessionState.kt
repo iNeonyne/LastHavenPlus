@@ -239,7 +239,7 @@ internal class GameNavigationAttempt(
    * Terminal decision for a page stop that was never matched by [onPageStart]: a failed stop cannot
    * be followed by a started load, so the attempt fails instead of waiting for its timeout; a
    * successful stop stays pending so a late stop from a previous navigation cannot falsely complete
-   * this attempt. Returns null when the attempt must keep waiting.
+   * this attempt. Returns null when the attempt must keep waiting for a GeckoView callback.
    */
   fun onUnmatchedPageStop(success: Boolean): Boolean? =
     if (success) null else if (finish(GameNavigationStatus.Failed)) false else null
