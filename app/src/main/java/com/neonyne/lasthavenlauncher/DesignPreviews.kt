@@ -103,7 +103,6 @@ private fun GameMenuNarrowPreview() {
   GameMenuScreen(
     onReload = {},
     onSettings = {},
-    onAddonManager = {},
     onReturnToGame = {},
   )
 }
