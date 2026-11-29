@@ -26,6 +26,7 @@ class FakePort {
     this.listeners = new Map();
     this.onmessage = null;
     this.posted = [];
+    this.transfers = [];
     this.closed = false;
     this.started = false;
   }
@@ -39,8 +40,9 @@ class FakePort {
     const index = list.indexOf(callback);
     if (index !== -1) list.splice(index, 1);
   }
-  postMessage(data) {
+  postMessage(data, transfer) {
     this.posted.push(data);
+    this.transfers.push(transfer || []);
   }
   start() {
     this.started = true;
@@ -57,6 +59,10 @@ class FakePort {
 
 class FakeMessageChannel {
   constructor() {
+    if (FakeMessageChannel.failConstruction) {
+      FakeMessageChannel.failConstruction = false;
+      throw new Error("message channel construction failed");
+    }
     this.port1 = new FakePort("port1");
     this.port2 = new FakePort("port2");
     FakeMessageChannel.instances.push(this);
@@ -73,6 +79,10 @@ class FakeBlob {
 
 class FakeNativeWorker {
   constructor(url, options) {
+    if (FakeNativeWorker.failConstruction) {
+      FakeNativeWorker.failConstruction = false;
+      throw new Error("native construction failed");
+    }
     FakeNativeWorker.constructed.push(this);
     this.url = url;
     this.options = options;
@@ -81,6 +91,10 @@ class FakeNativeWorker {
     this.terminated = false;
   }
   addEventListener(type, callback) {
+    if (FakeNativeWorker.failListeners) {
+      FakeNativeWorker.failListeners = false;
+      throw new Error("listener registration failed");
+    }
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(callback);
   }
@@ -91,6 +105,10 @@ class FakeNativeWorker {
     if (index !== -1) list.splice(index, 1);
   }
   postMessage(data, transfer) {
+    if (FakeNativeWorker.failPostMessage) {
+      FakeNativeWorker.failPostMessage = false;
+      throw new Error("worker boot transfer failed");
+    }
     this.posted.push({ data: data, transfer: transfer });
   }
   terminate() {
@@ -105,9 +123,19 @@ class FakeNativeWorker {
   }
 }
 FakeNativeWorker.constructed = [];
+FakeNativeWorker.failConstruction = false;
+FakeNativeWorker.failListeners = false;
+FakeNativeWorker.failPostMessage = false;
 
 function base64Of(text) {
   return Buffer.from(text, "utf8").toString("base64");
+}
+
+function bytesBuffer(text) {
+  const view = new TextEncoder().encode(text);
+  const buffer = new ArrayBuffer(view.length);
+  new Uint8Array(buffer).set(view);
+  return buffer;
 }
 
 function indexBytes(text) {
@@ -123,7 +151,7 @@ function maskBufferFor(records) {
   return buffer.buffer;
 }
 
-function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) } = {}) {
+function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0), sharedBuffers = false } = {}) {
   const state = {
     timers: [],
     timerId: 0,
@@ -177,6 +205,7 @@ function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) }
     Uint8Array,
     Uint32Array,
     ArrayBuffer,
+    SharedArrayBuffer: sharedBuffers ? SharedArrayBuffer : undefined,
     __bridge: bridge,
     navigator: {
       storage: {
@@ -212,6 +241,19 @@ function createPageContext({ withXhrCore = true, opfsBytes = new Uint8Array(0) }
 }
 
 const VALID_CONFIG = { baseHref: BASE_HREF };
+
+function grantAdmission(workerPort) {
+  for (const data of workerPort.posted) {
+    if (data && data.type === "lhAddonAdmissionRequest") {
+      const alreadyGranted = workerPort.posted.some(
+        (entry) => entry && entry.type === "lhAddonAdmission" && entry.requestId === data.requestId,
+      );
+      if (!alreadyGranted) {
+        workerPort.dispatch({ type: "lhAddonAdmission", requestId: data.requestId, granted: true });
+      }
+    }
+  }
+}
 
 function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
   const scope = {
@@ -283,6 +325,7 @@ function createWorkerScopeContext({ importScriptsImpl, nativeXHR } = {}) {
     Uint8Array,
     Uint32Array,
     ArrayBuffer,
+    SharedArrayBuffer,
     decodeURIComponent,
     console,
   });
@@ -580,6 +623,96 @@ test("intercepted worker bootstraps through a Blob with the exact original url",
   assert.ok(bootMessage.transfer[1] instanceof ArrayBuffer);
 });
 
+test("native Worker constructor failure cleans up the blob url, both ports and leaves no slot", () => {
+  const page = createPageContext();
+  FakeNativeWorker.failConstruction = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original constructor exception must propagate");
+  assert.equal(thrown.message, "native construction failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 0, "no native worker must remain");
+  assert.equal(page.channels.length, 1);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "no boot timer may remain");
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+  const next = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed.length, 1, "a later worker must still construct and keep its slot");
+  assert.ok(next);
+});
+
+test("listener registration failure tears down, closes both ports and terminates the worker", () => {
+  const page = createPageContext();
+  FakeNativeWorker.failListeners = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original listener-registration exception must propagate");
+  assert.equal(thrown.message, "listener registration failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 1);
+  assert.equal(page.constructed[0].terminated, true);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "no boot timer may remain");
+  const next = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed.length, 2, "a later worker must still construct and keep its slot");
+  assert.ok(next);
+});
+
+test("MessageChannel construction failure revokes the blob url and propagates the exception", () => {
+  const page = createPageContext();
+  FakeMessageChannel.failConstruction = true;
+  let thrown = null;
+  try {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown, "the original MessageChannel exception must propagate");
+  assert.equal(thrown.message, "message channel construction failed");
+  assert.equal(page.state.objectUrlsCreated.length, 1);
+  assert.equal(page.state.objectUrlsRevoked.length, 1, "the blob url must be revoked exactly once");
+  assert.equal(page.constructed.length, 0);
+  assert.equal(page.channels.length, 0);
+});
+
+test("boot timeout closes the undelivered far port alongside the near port", () => {
+  const page = createPageContext();
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  assert.equal(page.constructed[0].posted.length, 0, "no boot message must have been transferred yet");
+  page.state.timers.find((timer) => timer.ms === 20000).fn();
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true, "the undelivered far port must be closed");
+  assert.equal(page.state.objectUrlsRevoked.length, 1);
+});
+
+test("boot postMessage failure closes both ports because the far port was never transferred", async () => {
+  const page = createPageContext();
+  FakeNativeWorker.failPostMessage = true;
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(page.constructed.length, 1);
+  assert.equal(page.constructed[0].posted.length, 0);
+  assert.equal(page.constructed[0].terminated, true);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.equal(page.state.objectUrlsRevoked.length, 1);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "boot timer must be cleared");
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+});
+
 test("boot timeout terminates the worker, revokes the url and frees the registry slot", () => {
   const { context, constructed, state } = createPageContext();
   vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, context);
@@ -674,7 +807,33 @@ test("page serves addon GET file requests from the bridge payload", () => {
   assert.equal(response.status, 200);
   assert.ok(response.headers.toLowerCase().includes("content-type: text/plain"));
   assert.match(response.headers, /content-length: 11/i);
-  assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "hello addon");
+  assert.ok(response.bytes instanceof ArrayBuffer);
+  assert.equal(Buffer.from(response.bytes).toString("utf8"), "hello addon");
+});
+
+test("worker file responses transfer binary buffers instead of base64 strings", () => {
+  const { context, core, getPayload, setPayload } = createPageContext();
+  const xhrCore = vm.runInContext("globalThis.__LHAddonXhrOverlayCore", context);
+  const fileBytes = "x".repeat(3072);
+  setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of(fileBytes) } }] });
+  const first = core.serveWorkerFileRequest(
+    getPayload(),
+    { requestId: "r1", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
+    xhrCore,
+  );
+  const second = core.serveWorkerFileRequest(
+    getPayload(),
+    { requestId: "r2", method: "GET", path: "/game/Interface/AddOns/Foo/main.lua" },
+    xhrCore,
+  );
+  assert.ok(first.bytes instanceof ArrayBuffer);
+  assert.equal(first.bytes.byteLength, 3072);
+  assert.equal(Buffer.from(first.bytes).toString("utf8"), fileBytes);
+  assert.notEqual(first.bytes, second.bytes, "each response must own a fresh transferable buffer");
+  assert.equal(new TextDecoder().decode(second.bytes), fileBytes);
+  const encodedLength = Buffer.from(fileBytes, "utf8").toString("base64").length;
+  assert.equal(encodedLength, 4096);
+  assert.ok(first.bytes.byteLength < encodedLength, "binary transfer must beat base64 on wire size");
 });
 
 test("page serves HEAD without body", () => {
@@ -687,7 +846,7 @@ test("page serves HEAD without body", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.equal(response.base64, null);
+  assert.equal(response.bytes, null);
   assert.match(response.headers, /content-length: 5/i);
 });
 
@@ -779,7 +938,7 @@ test("page reuses the xhr overlay core resolveRoute when available", () => {
     xhrCore,
   );
   assert.equal(response.status, 200);
-  assert.equal(Buffer.from(response.base64, "base64").toString("utf8"), "toc");
+  assert.equal(Buffer.from(response.bytes).toString("utf8"), "toc");
 });
 
 test("bootstrap installs the forwarder, imports the original url, signals ready", () => {
@@ -878,6 +1037,7 @@ test("worker XHR forwarder intercepts addon routes and serves page responses", (
       return request;
     })()
   `, context);
+  grantAdmission(workerPort);
   const requestPosted = workerPort.posted.find((data) => data && data.type === "lhAddonRequest");
   assert.ok(requestPosted, "request forwarded to page");
   assert.equal(requestPosted.path, "game/Interface/AddOns/Foo/main.lua");
@@ -888,12 +1048,58 @@ test("worker XHR forwarder intercepts addon routes and serves page responses", (
     status: 200,
     statusText: "OK",
     headers: "Content-Type: text/plain\r\nContent-Length: 5",
-    base64: base64Of("hello"),
+    byteLength: 5,
+    bytes: bytesBuffer("hello"),
   });
   assert.equal(xhr.readyState, 4);
   assert.equal(xhr.status, 200);
   assert.equal(xhr.responseText, "hello");
   assert.equal(xhr.getResponseHeader("Content-Type"), "text/plain");
+});
+
+test("worker XHR fail-closes on malformed, oversized or metadata-mismatched binary responses", () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const exchange = (respondWith) => {
+    const xhr = vm.runInContext(`
+      (function () {
+        var request = new self.XMLHttpRequest();
+        request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+        request.send();
+        return request;
+      })()
+    `, context);
+    grantAdmission(workerPort);
+    const request = workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").at(-1);
+    assert.ok(request, "request must be forwarded");
+    workerPort.dispatch(Object.assign({
+      type: "lhAddonResponse",
+      requestId: request.requestId,
+      status: 200,
+      statusText: "OK",
+      headers: "content-type: text/plain",
+    }, respondWith));
+    return xhr;
+  };
+  const malformed = exchange({ byteLength: 5, bytes: "not a buffer" });
+  assert.equal(malformed.status, 404);
+  assert.equal(malformed.responseText, "");
+  const oversized = exchange({ byteLength: 8 * 1024 * 1024 + 1, bytes: new ArrayBuffer(8 * 1024 * 1024 + 1) });
+  assert.equal(oversized.status, 404);
+  const mismatched = exchange({ byteLength: 4, bytes: bytesBuffer("hello") });
+  assert.equal(mismatched.status, 404);
+  const missingLength = exchange({ bytes: bytesBuffer("hello") });
+  assert.equal(missingLength.status, 404);
+  const mismatchedEmpty = exchange({ byteLength: 1, bytes: null });
+  assert.equal(mismatchedEmpty.status, 404);
+  const exactLimit = exchange({ byteLength: 8 * 1024 * 1024, bytes: new ArrayBuffer(8 * 1024 * 1024) });
+  assert.equal(exactLimit.status, 200);
 });
 
 test("worker XHR forwarder passes non-addon routes through to the native worker XHR", () => {
@@ -988,7 +1194,7 @@ test("worker XHR forwarder bounds concurrent inflight requests", () => {
   `, context);
   assert.equal(statuses.filter((status) => status === 0).length, 4);
   assert.equal(statuses[4], 503);
-  assert.equal(workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length, 4);
+  assert.equal(workerPort.posted.filter((data) => data && data.type === "lhAddonAdmissionRequest").length, 4);
 });
 
 test("bootstrap wraps the loader's global wasmImports assignment and masks only guarded reads", () => {
@@ -1276,6 +1482,218 @@ test("worker rejects malformed mask records as a whole", () => {
   assert.ok(vm.runInContext("Array.from(self.wasmImports.HEAPU8).every((value) => value === 0)", context));
 });
 
+test("mask data is shared as one immutable buffer across workers when SharedArrayBuffer is available", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  for (let i = 0; i < 2; i += 1) {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  }
+  for (let attempt = 0; attempt < 100 && page.constructed.some((worker) => worker.posted.length === 0); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed.length, 2);
+  assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "both workers must boot");
+  const first = page.constructed[0].posted[0];
+  const second = page.constructed[1].posted[0];
+  assert.ok(first.data.maskBuffer instanceof SharedArrayBuffer);
+  assert.equal(first.data.maskBuffer, second.data.maskBuffer,
+    "both workers must observe the same immutable mask buffer");
+  assert.equal(first.transfer.length, 1, "a shared buffer must never appear in the transfer list");
+  assert.ok(first.transfer[0] instanceof FakePort);
+  const digitStart = new TextEncoder().encode("file\t").length;
+  const spans = Array.from(new Uint32Array(first.data.maskBuffer));
+  assert.equal(spans.length, 8);
+  assert.equal(spans[0], digitStart);
+  assert.equal(first.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, true);
+  assert.equal(stats.maskBytes, 32);
+  assert.equal(stats.maxMaskBytes, 1024 * 1024);
+  assert.equal(stats.maxTheoreticalAggregateBytes, 1024 * 1024 * 512);
+  assert.equal(stats.bootsServed, 2);
+  assert.equal(stats.fallbackCopies, 0);
+  assert.equal(stats.aggregateMaskBytesAllocated, 32);
+});
+
+test("mask data falls back when SharedArrayBuffer construction is denied", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.context.SharedArrayBuffer = class {
+    constructor() {
+      throw new Error("shared memory is unavailable in this page");
+    }
+  };
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed[0].posted.length, 1, "worker must boot using the fallback");
+  const boot = page.constructed[0].posted[0];
+  assert.ok(boot.data.maskBuffer instanceof ArrayBuffer);
+  assert.equal(boot.transfer.length, 2);
+  assert.ok(boot.transfer[1] instanceof ArrayBuffer);
+  assert.equal(boot.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, false);
+  assert.equal(stats.fallbackCopies, 1);
+  assert.equal(stats.aggregateMaskBytesAllocated, 64);
+});
+
+test("mask data falls back to a per-worker copy without SharedArrayBuffer", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  for (let i = 0; i < 2; i += 1) {
+    vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  }
+  for (let attempt = 0; attempt < 100 && page.constructed.some((worker) => worker.posted.length === 0); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed.length, 2);
+  assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "both workers must boot");
+  const first = page.constructed[0].posted[0];
+  const second = page.constructed[1].posted[0];
+  assert.ok(first.data.maskBuffer instanceof ArrayBuffer);
+  assert.notEqual(first.data.maskBuffer, second.data.maskBuffer, "each worker must own its mask copy");
+  assert.equal(first.transfer.length, 2);
+  assert.ok(first.transfer[0] instanceof FakePort);
+  assert.ok(first.transfer[1] instanceof ArrayBuffer);
+  assert.equal(first.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, false);
+  assert.equal(stats.maskBytes, 32);
+  assert.equal(stats.bootsServed, 2);
+  assert.equal(stats.fallbackCopies, 2);
+  assert.equal(stats.aggregateMaskBytesAllocated, 96);
+});
+
+test("shared masks reduce aggregate allocation across a synthetic 16-worker workload", async () => {
+  const folders = ["Foo", "Bar", "Baz", "Qux", "Aux", "Toy", "Zip", "Lum"];
+  const text = folders
+    .map((folder) => "file\t123\tkind\tmeta\tInterface/AddOns/" + folder + "/a.lua\n")
+    .join("");
+  const addons = folders.map((folder) => ({ folder: folder, files: { "a.lua": base64Of("x") } }));
+  const bootWorkers = async (sharedBuffers) => {
+    const page = createPageContext({ opfsBytes: indexBytes(text), sharedBuffers });
+    page.setPayload({ revision: "a".repeat(64), addons });
+    for (let i = 0; i < 16; i += 1) {
+      vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+    }
+    for (
+      let attempt = 0;
+      attempt < 200 && page.constructed.some((worker) => worker.posted.length === 0);
+      attempt += 1
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.ok(page.constructed.every((worker) => worker.posted.length === 1), "all 16 workers must boot");
+    return page.core.maskBootstrapStats();
+  };
+  const sharedStats = await bootWorkers(true);
+  const fallbackStats = await bootWorkers(false);
+  const maskBytes = sharedStats.maskBytes;
+  assert.equal(maskBytes, folders.length * 2 * 16);
+  assert.equal(sharedStats.shared, true);
+  assert.equal(sharedStats.fallbackCopies, 0);
+  assert.equal(sharedStats.aggregateMaskBytesAllocated, maskBytes);
+  assert.equal(fallbackStats.shared, false);
+  assert.equal(fallbackStats.fallbackCopies, 16);
+  assert.equal(fallbackStats.aggregateMaskBytesAllocated, maskBytes * 17);
+  assert.ok(sharedStats.aggregateMaskBytesAllocated < fallbackStats.aggregateMaskBytesAllocated);
+});
+
+test("replacing the addon bundle rebuilds the mask and resets boot stats", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed[0].posted[0].data.enabledFolders[0], "Foo");
+  assert.equal(page.core.maskBootstrapStats().bootsServed, 1);
+  page.setPayload({ revision: "b".repeat(64), addons: [{ folder: "Bar", files: { "b.lua": base64Of("y") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[1].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const boot = page.constructed[1].posted[0];
+  assert.equal(boot.data.enabledFolders[0], "Bar");
+  assert.equal(boot.data.maskError, null);
+  assert.equal(Array.from(new Uint32Array(boot.data.maskBuffer)).length, 0);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.bootsServed, 1, "bundle replacement must reset boot stats");
+  assert.equal(stats.maskBytes, 0);
+});
+
+test("worker masking accepts a shared mask buffer and masks guarded reads", () => {
+  const { core } = createPageContext();
+  const { scope, context, dispatchBoot } = bootWorkerScope(core, {
+    importScriptsImpl: (url) => {
+      scope.imported.push(url);
+      scope.assignCalls = 0;
+      scope.reads = [];
+      scope.assignWasmImports = function () {
+        scope.assignCalls += 1;
+        scope.wasmImports = {
+          WebVfsStoreIo: function (file, write, offset, count) {
+            scope.reads.push({ file: file, write: write, offset: offset, count: count });
+          },
+          HEAPU8: scope.heap || (scope.heap = new Uint8Array(16)),
+        };
+      };
+    },
+  });
+  const sharedMask = new SharedArrayBuffer(32);
+  new Uint32Array(sharedMask).set([2, 4, 48, 0, 8, 9, 35, 0]);
+  dispatchBoot(undefined, {
+    indexSize: 16,
+    enabledFolders: ["Foo"],
+    maskBuffer: sharedMask,
+  });
+  vm.runInContext(`
+    (function () {
+      self.assignWasmImports();
+      var imports = self.wasmImports;
+      imports.WebVfsStoreIo(1, false, 0, 12);
+      imports.WebVfsStoreIo(1, true, 0, 12);
+      imports.WebVfsStoreIo(2, false, 0, 12);
+    })()
+  `, context);
+  assert.equal(vm.runInContext("self.assignCalls", context), 1);
+  assert.equal(vm.runInContext("self.reads.length", context), 3);
+  const heap = vm.runInContext("Array.from(self.heap)", context);
+  assert.equal(heap[2], 48);
+  assert.equal(heap[3], 48);
+  assert.equal(heap[8], 35);
+  assert.equal(heap[0], 0);
+  assert.equal(heap[4], 0);
+});
+
+test("worker rejects malformed shared mask records as a whole", () => {
+  const { core } = createPageContext();
+  const { scope, context, dispatchBoot } = bootWorkerScope(core, {
+    importScriptsImpl: () => {
+      scope.wasmImports = { HEAPU8: new Uint8Array(16), WebVfsStoreIo: function () {} };
+      scope.assignWasmImports = function () {};
+    },
+  });
+  const sharedMask = new SharedArrayBuffer(32);
+  new Uint32Array(sharedMask).set([
+    2, 4, 48, 0,
+    4, 5, 35, 1,
+  ]);
+  dispatchBoot(undefined, {
+    indexSize: 16,
+    enabledFolders: ["Foo"],
+    maskBuffer: sharedMask,
+  });
+  vm.runInContext("self.assignWasmImports(); self.wasmImports.WebVfsStoreIo(1, false, 0, 16)", context);
+  assert.ok(vm.runInContext("Array.from(self.wasmImports.HEAPU8).every((value) => value === 0)", context));
+});
+
 test("canonicalUnsigned accepts canonical decimal only", () => {
   const { core } = createPageContext();
   assert.equal(core.canonicalUnsigned("0"), 0);
@@ -1382,6 +1800,7 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
   );
   await Promise.resolve();
   await Promise.resolve();
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "addon fetch must use the existing worker bridge");
   assert.equal(request.method, "GET");
@@ -1393,7 +1812,8 @@ test("pthread worker fetch forwards addon requests through the bounded bridge", 
     status: 206,
     statusText: "Partial Content",
     headers: ["content-type: text/plain", "content-range: bytes 2-5/10"].join("\r\n"),
-    base64: Buffer.from("2345").toString("base64"),
+    byteLength: 4,
+    bytes: bytesBuffer("2345"),
   });
   const response = await pending;
   assert.equal(response.status, 206);
@@ -1416,6 +1836,7 @@ test("pthread worker fetch supports HEAD with headers and an empty body", async 
   );
   await Promise.resolve();
   await Promise.resolve();
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "HEAD fetch must use the existing worker bridge");
   assert.equal(request.method, "HEAD");
@@ -1425,7 +1846,8 @@ test("pthread worker fetch supports HEAD with headers and an empty body", async 
     status: 200,
     statusText: "OK",
     headers: ["content-type: text/plain", "content-length: 11"].join("\r\n"),
-    base64: null,
+    byteLength: 0,
+    bytes: null,
   });
   const response = await pending;
   assert.equal(response.status, 200);
@@ -1458,13 +1880,13 @@ test("worker file bridge serves single, multiple and unsatisfiable fetch ranges"
   });
   const single = core.serveWorkerFileRequest(payload, request("bytes=2-5"), xhrCore);
   assert.equal(single.status, 206);
-  assert.equal(Buffer.from(single.base64, "base64").toString(), "2345");
+  assert.equal(Buffer.from(single.bytes).toString(), "2345");
   assert.match(single.headers, /content-range: bytes 2-5\/10/i);
 
   const multiple = core.serveWorkerFileRequest(payload, request("bytes=0-1,8-9"), xhrCore);
   assert.equal(multiple.status, 206);
   assert.match(multiple.headers, /multipart\/byteranges/i);
-  const multipart = Buffer.from(multiple.base64, "base64").toString("latin1");
+  const multipart = Buffer.from(multiple.bytes).toString("latin1");
   assert.match(multipart, /01/);
   assert.match(multipart, /89/);
 
@@ -1534,6 +1956,7 @@ test("pthread worker fetch resolves relative addon URLs against the original wor
   });
   dispatchBoot();
   const pending = context.self.fetch("/game/Interface/AddOns/Foo/main.lua");
+  grantAdmission(workerPort);
   const request = workerPort.posted.find((entry) => entry && entry.type === "lhAddonRequest");
   assert.ok(request, "relative addon URL must use the bridge");
   assert.equal(request.path, "game/Interface/AddOns/Foo/main.lua");
@@ -1543,7 +1966,8 @@ test("pthread worker fetch resolves relative addon URLs against the original wor
     status: 200,
     statusText: "OK",
     headers: "content-type: text/plain",
-    base64: Buffer.from("relative").toString("base64"),
+    byteLength: 8,
+    bytes: bytesBuffer("relative"),
   });
   const response = await pending;
   assert.equal(await response.text(), "relative");
@@ -1557,6 +1981,13 @@ test("worker boots with the current manifest and serves WebVFS blocks only for t
   });
   const startWorker = () => new page.context.Worker(WORKER_URL, { name: "em-pthread" });
   const requestBlock = (port, folder) => {
+    port.dispatch({
+      type: "lhAddonAdmissionRequest",
+      requestId: "block",
+    });
+    const grant = port.posted.at(-1);
+    assert.equal(grant.type, "lhAddonAdmission");
+    assert.equal(grant.granted, true);
     port.dispatch({
       type: "lhAddonRequest",
       requestId: "block",
@@ -1577,11 +2008,11 @@ test("worker boots with the current manifest and serves WebVFS blocks only for t
   const firstPort = page.channels[0].port1;
   const block = requestBlock(firstPort, "Foo");
   assert.equal(block.status, 206);
-  assert.equal(Buffer.from(block.base64, "base64").toString(), "Foo");
+  assert.equal(Buffer.from(block.bytes).toString(), "Foo");
 
   page.setPayload(bundle("b", "Bar"));
   assert.equal(requestBlock(firstPort, "Foo").status, 404);
-  assert.equal(requestBlock(firstPort, "Bar").base64, null);
+  assert.equal(requestBlock(firstPort, "Bar").bytes, null);
   const second = startWorker();
   await new Promise(setImmediate);
   assert.deepEqual(Array.from(second.posted[0].data.enabledFolders), ["Bar"]);
@@ -1621,5 +2052,264 @@ test("a rejected worker manifest cannot serve even its individually valid file",
     path: "/game/Interface/AddOns/Foo/main.lua",
   });
   assert.equal(port.posted.at(-1).status, 404);
-  assert.equal(port.posted.at(-1).base64, null);
+  assert.equal(port.posted.at(-1).bytes, null);
+});
+
+test("aggregate admission budget grants, queues and denies worker requests across workers", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 8; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  const limits = core.workerRequestPressure();
+  assert.equal(limits.maxInflight, 16);
+  assert.equal(limits.maxPending, 32);
+
+  const dispatchAdmission = (workerIndex, requestId) => {
+    page.channels[workerIndex].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId });
+  };
+  const grantedDecisions = (workerIndex) =>
+    page.channels[workerIndex].port1.posted.filter(
+      (data) => data && data.type === "lhAddonAdmission" && data.granted === true,
+    );
+  const deniedDecisions = (workerIndex) =>
+    page.channels[workerIndex].port1.posted.filter(
+      (data) => data && data.type === "lhAddonAdmission" && data.granted === false,
+    );
+
+  for (let i = 0; i < 48; i += 1) {
+    dispatchAdmission(i % 8, "r" + i);
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.peakGranted, 16);
+  assert.equal(pressure.queued, 32);
+  assert.equal(pressure.peakQueued, 32);
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal(grantedDecisions(i).length, 2);
+    assert.equal(deniedDecisions(i).length, 0);
+  }
+
+  for (let i = 0; i < 8; i += 1) {
+    dispatchAdmission(i, "x" + i);
+  }
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 32);
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal(deniedDecisions(i).length, 1, "worker " + i + " denied when queue and budget full");
+  }
+});
+
+test("released admission slots pump the pending queue round-robin so no worker starves", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 3; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "g" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[1].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w1-" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[2].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w2-" + i });
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 8);
+
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonRequestComplete", requestId: "g" + i });
+  }
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 8);
+  assert.equal(pressure.queued, 0);
+
+  const grantsFor = (workerIndex) =>
+    page.channels[workerIndex].port1.posted
+      .filter((data) => data && data.type === "lhAddonAdmission" && data.granted === true)
+      .map((data) => data.requestId);
+  const firstWorkerGrants = grantsFor(1);
+  const secondWorkerGrants = grantsFor(2);
+  assert.deepEqual(firstWorkerGrants, ["w1-0", "w1-1", "w1-2", "w1-3"]);
+  assert.deepEqual(secondWorkerGrants, ["w2-0", "w2-1", "w2-2", "w2-3"]);
+  assert.ok(
+    firstWorkerGrants.indexOf("w1-1") > secondWorkerGrants.indexOf("w2-0"),
+    "round-robin must interleave workers instead of draining one first",
+  );
+});
+
+test("request completion and worker teardown release granted and queued slots", () => {
+  const page = createPageContext();
+  const workers = [];
+  for (let i = 0; i < 3; i += 1) {
+    workers.push(new page.context.Worker(WORKER_URL, { name: "em-pthread" }));
+  }
+  const core = page.core;
+  for (let i = 0; i < 16; i += 1) {
+    page.channels[0].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "g" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[1].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w1-" + i });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    page.channels[2].port1.dispatch({ type: "lhAddonAdmissionRequest", requestId: "w2-" + i });
+  }
+  let pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 16);
+  assert.equal(pressure.queued, 8);
+
+  page.channels[1].port1.dispatch({ type: "lhAddonRequestComplete", requestId: "w1-1" });
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.queued, 7, "completion removes a queued request");
+
+  workers[0].terminate();
+  pressure = core.workerRequestPressure();
+  assert.equal(pressure.granted, 7, "teardown releases the worker's granted slots and pumps others in");
+  assert.equal(pressure.queued, 0, "teardown drops the worker's own queued requests and pumps the rest");
+  const grantsForThird = page.channels[2].port1.posted.filter(
+    (data) => data && data.type === "lhAddonAdmission" && data.granted === true,
+  );
+  assert.equal(grantsForThird.length, 4, "freed capacity is pumped to other workers");
+});
+
+test("unsolicited file requests without a granted admission fail closed with 404", () => {
+  const page = createPageContext();
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  const port = page.channels[0].port1;
+  port.dispatch({
+    type: "lhAddonRequest",
+    requestId: "ungranted",
+    method: "GET",
+    path: "/game/Interface/AddOns/Foo/main.lua",
+  });
+  const response = port.posted.at(-1);
+  assert.equal(response.type, "lhAddonResponse");
+  assert.equal(response.requestId, "ungranted");
+  assert.equal(response.status, 404);
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+});
+
+test("granted responses transfer the exact body buffer and never carry base64", async () => {
+  const page = createPageContext();
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "main.lua": base64Of("hello") } }] });
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const port = page.channels[0].port1;
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "t1" });
+  const grant = port.posted.at(-1);
+  assert.equal(grant.type, "lhAddonAdmission");
+  assert.equal(grant.granted, true);
+  port.dispatch({
+    type: "lhAddonRequest",
+    requestId: "t1",
+    method: "GET",
+    path: "/game/Interface/AddOns/Foo/main.lua",
+  });
+  const response = port.posted.at(-1);
+  assert.equal(response.type, "lhAddonResponse");
+  assert.equal(response.status, 200);
+  assert.equal(response.base64, undefined, "binary responses must not carry a base64 field");
+  assert.ok(response.bytes instanceof ArrayBuffer);
+  assert.equal(Buffer.from(response.bytes).toString(), "hello");
+  assert.equal(response.byteLength, 5);
+  const transfer = port.transfers.at(-1);
+  assert.equal(transfer.length, 1);
+  assert.equal(transfer[0], response.bytes, "the body buffer must be transferred, not copied");
+  assert.equal(page.core.workerRequestPressure().granted, 0, "slot released after the response");
+  port.dispatch({ type: "lhAddonRequestComplete", requestId: "t1" });
+  assert.equal(page.core.workerRequestPressure().granted, 0);
+});
+
+test("denied admission completes the worker XHR with 503 and never posts the file request", () => {
+  const { core } = createPageContext();
+  const { context, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const xhr = vm.runInContext(`
+    (function () {
+      var request = new self.XMLHttpRequest();
+      request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+      var events = [];
+      request.onload = function () { events.push("load"); };
+      request.onloadend = function () { events.push("loadend"); };
+      request.send();
+      return { request: request, events: events };
+    })()
+  `, context);
+  const admissionRequest = workerPort.posted.find((data) => data && data.type === "lhAddonAdmissionRequest");
+  assert.ok(admissionRequest, "send must ask the page for admission");
+  workerPort.dispatch({ type: "lhAddonAdmission", requestId: admissionRequest.requestId, granted: false });
+  assert.equal(xhr.request.status, 503);
+  assert.equal(xhr.request.statusText, "Service Unavailable");
+  assert.equal(xhr.request.readyState, 4);
+  assert.equal(xhr.events.join(","), "load,loadend");
+  assert.equal(
+    workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length,
+    0,
+    "denied requests must never reach the file-serving path",
+  );
+});
+
+test("worker XHR timeout while awaiting admission releases the slot with a completion signal", () => {
+  const { core } = createPageContext();
+  const { context, scope, workerPort, dispatchBoot } = bootWorkerScope(core, {
+    nativeXHR: class NativeWorkerXHR {
+      open() {}
+      send() {}
+    },
+  });
+  dispatchBoot();
+  const xhr = vm.runInContext(`
+    (function () {
+      var request = new self.XMLHttpRequest();
+      request.open("GET", "https://lasthavens.com/game/Interface/AddOns/Foo/main.lua", true);
+      var events = [];
+      request.ontimeout = function () { events.push("timeout"); };
+      request.onloadend = function () { events.push("loadend"); };
+      request.send();
+      return { request: request, events: events };
+    })()
+  `, context);
+  const timer = scope.timers.find((entry) => entry.ms === 20000 && !entry.cleared);
+  assert.ok(timer, "the request should be bounded by the request timeout");
+  timer.fn();
+  const completion = workerPort.posted.find((data) => data && data.type === "lhAddonRequestComplete");
+  assert.ok(completion, "timeout must signal the page so the slot can be released");
+  assert.equal(xhr.request.status, 0);
+  assert.equal(xhr.events.join(","), "timeout,loadend");
+  assert.equal(
+    workerPort.posted.filter((data) => data && data.type === "lhAddonRequest").length,
+    0,
+  );
+});
+
+test("grant postMessage failure tears the worker down and releases its aggregate slots", () => {
+  const page = createPageContext();
+  const worker = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  const port = page.channels[0].port1;
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "ok" });
+  assert.equal(page.core.workerRequestPressure().granted, 1);
+  port.postMessage = function () {
+    throw new Error("port closed");
+  };
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "boom" });
+  assert.equal(page.core.workerRequestPressure().granted, 0, "teardown releases granted slots");
+  assert.equal(worker.terminated, true, "a failed grant post tears the worker down");
+  port.postMessage = function (data) {
+    this.posted.push(data);
+  };
+  port.dispatch({ type: "lhAddonAdmissionRequest", requestId: "after-teardown" });
+  assert.equal(page.core.workerRequestPressure().granted, 0, "torn-down workers are never re-admitted");
 });

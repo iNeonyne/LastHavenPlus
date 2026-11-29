@@ -15,7 +15,9 @@ internal sealed interface DiagnosticsState {
   // Each accepted request needs its own identity for the composition effect.
   class Loading(val action: DiagnosticsAction) : DiagnosticsState
 
-  data class Loaded(val content: String) : DiagnosticsState
+  data class Loaded(val content: String) : DiagnosticsState {
+    val displayText: String by lazy { formatStartupEntries(content) }
+  }
 
   data object Cleared : DiagnosticsState
 
@@ -48,3 +50,31 @@ internal class DiagnosticsLog(
       }
     }
 }
+
+private val startupLine =
+  Regex("""^([0-9 .:-]+) ([IWE])/[^:]+: Startup ([0-9a-f-]{36}) (\+[0-9]+ms) \| (.+)$""")
+
+internal fun formatStartupEntries(content: String): String = buildString {
+  var currentAttempt: String? = null
+  for (line in content.lineSequence()) {
+    val entry = startupLine.matchEntire(line)
+    if (entry == null) {
+      appendLine(line)
+      continue
+    }
+    val (timestamp, level, attempt, elapsed, detail) = entry.destructured
+    if (currentAttempt != attempt) {
+      appendLine()
+      appendLine("Startup $attempt")
+      currentAttempt = attempt
+    }
+    val severity =
+      when (level) {
+        "E" -> "Error"
+        "W" -> "Warning"
+        else -> "Info"
+      }
+    appendLine("$timestamp  $elapsed  $severity  $detail")
+  }
+}
+  .removeSuffix("\n")

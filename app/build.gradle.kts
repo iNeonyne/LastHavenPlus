@@ -1,9 +1,15 @@
-import java.util.zip.ZipFile
+import com.neonyne.build.VerifyNoGooglePlayServicesInApkTask
+import com.neonyne.build.VerifyNoGooglePlayServicesTask
 
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
 }
+
+// The emulator UI-test APK targets x86_64 and intentionally filters the ARM64-only
+// GeckoView native library. Production builds remain ARM64-only.
+val uiSmokeNoNativeLibs =
+  providers.gradleProperty("uiSmokeNoNativeLibs").map { it.toBoolean() }.getOrElse(false)
 
 val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -26,8 +32,10 @@ android {
     versionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
     versionName = providers.gradleProperty("appVersionName").orElse("0.1.0").get()
 
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
     ndk {
-      abiFilters += "arm64-v8a"
+      abiFilters.clear()
     }
   }
 
@@ -43,7 +51,16 @@ android {
   }
 
   buildTypes {
+    debug {
+      ndk {
+        abiFilters += if (uiSmokeNoNativeLibs) "x86_64" else "arm64-v8a"
+      }
+    }
+
     release {
+      ndk {
+        abiFilters += "arm64-v8a"
+      }
       isMinifyEnabled = true
       isShrinkResources = true
       if (releaseSigningConfigured) {
@@ -82,6 +99,11 @@ dependencies {
   testImplementation(libs.junit)
 
   val composeBom = platform(libs.androidx.compose.bom)
+  androidTestImplementation(composeBom)
+  androidTestImplementation("androidx.test:runner:1.7.0")
+  androidTestImplementation("androidx.test.ext:junit:1.3.0")
+  androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+  debugImplementation("androidx.compose.ui:ui-test-manifest")
   implementation(composeBom)
   implementation(libs.androidx.compose.animation)
   implementation(libs.androidx.compose.ui)
@@ -91,77 +113,34 @@ dependencies {
 }
 
 val verifyNoGooglePlayServices =
-  tasks.register("verifyNoGooglePlayServices") {
-    doLast {
-      val googleArtifacts =
-        configurations
-          .getByName("releaseRuntimeClasspath")
-          .resolvedConfiguration
-          .resolvedArtifacts
-          .filter { it.moduleVersion.id.group == "com.google.android.gms" }
-      check(googleArtifacts.isEmpty()) {
-        "Google Play services must not be present in releaseRuntimeClasspath: " +
-          googleArtifacts.joinToString { it.moduleVersion.id.toString() }
-      }
+  tasks.register<VerifyNoGooglePlayServicesTask>("verifyNoGooglePlayServices")
+
+// Use AGP's variant callback: the release runtime configuration is created only
+// after the variant model is finalized. Keep dependency resolution lazy until the
+// verification task consumes its declared input.
+androidComponents {
+  onVariants(selector().withBuildType("release")) { variant ->
+    verifyNoGooglePlayServices.configure {
+      resolvedModuleCoordinates.set(
+        providers.provider {
+          variant.runtimeConfiguration.incoming.resolutionResult.allComponents
+            .mapNotNull { component ->
+              val module =
+                component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                  ?: return@mapNotNull null
+              "${module.group}:${module.module}:${module.version}"
+            }
+            .sorted()
+        },
+      )
     }
   }
+}
 
 val verifyNoGooglePlayServicesInApk =
-  tasks.register("verifyNoGooglePlayServicesInApk") {
-    doLast {
-      val apk =
-        listOf(
-            layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk").get().asFile,
-            layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile,
-          )
-          .firstOrNull { it.isFile }
-      check(apk != null) {
-        "Release APK was not found for Google Play services verification."
-      }
-
-      fun hasGooglePlayServicesClass(dex: ByteArray): Boolean {
-        fun readUInt(offset: Int): Int {
-          check(offset >= 0 && offset + 4 <= dex.size) { "Invalid DEX table offset." }
-          return (dex[offset].toInt() and 0xff) or
-            ((dex[offset + 1].toInt() and 0xff) shl 8) or
-            ((dex[offset + 2].toInt() and 0xff) shl 16) or
-            ((dex[offset + 3].toInt() and 0xff) shl 24)
-        }
-
-        val stringIdsOffset = readUInt(60)
-        val typeIdsOffset = readUInt(68)
-        val classDefsSize = readUInt(96)
-        val classDefsOffset = readUInt(100)
-
-        for (index in 0 until classDefsSize) {
-          val classIndex = readUInt(classDefsOffset + index * 32)
-          val descriptorIndex = readUInt(typeIdsOffset + classIndex * 4)
-          var cursor = readUInt(stringIdsOffset + descriptorIndex * 4)
-          while ((dex[cursor].toInt() and 0x80) != 0) cursor++
-          cursor++
-          val start = cursor
-          while (dex[cursor].toInt() != 0) cursor++
-          val descriptor = String(dex, start, cursor - start, Charsets.UTF_8)
-          if (descriptor.startsWith("Lcom/google/android/gms/")) return true
-        }
-        return false
-      }
-
-      ZipFile(apk).use { archive ->
-        val dexEntries =
-          archive.entries().asSequence().filter {
-            it.name.matches(Regex("classes(\\d*)?\\.dex"))
-          }
-        val containsGooglePlayServices = dexEntries.any { entry ->
-          archive.getInputStream(entry).use { input ->
-            hasGooglePlayServicesClass(input.readBytes())
-          }
-        }
-        check(!containsGooglePlayServices) {
-          "Google Play services class definitions were found in the release APK."
-        }
-      }
-    }
+  tasks.register<VerifyNoGooglePlayServicesInApkTask>("verifyNoGooglePlayServicesInApk") {
+    unsignedApk.set(layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk"))
+    signedApk.set(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   }
 
 tasks.configureEach {

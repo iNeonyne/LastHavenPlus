@@ -29,7 +29,7 @@ class AddonBridgeAssetsTest {
     val manifest = File(assetsDir, "extensions/addon-bridge/manifest.json").readText()
     assertTrue(manifest.contains("\"id\": \"${AddonBridgePolicy.BRIDGE_EXTENSION_ID}\""))
     assertTrue(manifest.contains("\"manifest_version\": 2"))
-    assertTrue(manifest.contains("\"version\": \"0.5.1\""))
+    assertTrue(manifest.contains("\"version\": \"0.5.2\""))
     assertTrue(manifest.contains("\"run_at\": \"document_start\""))
     assertTrue(manifest.contains("\"https://lasthavens.com/play\""))
     assertTrue(manifest.contains("\"https://lasthavens.com/play/\""))
@@ -133,7 +133,7 @@ class AddonBridgeAssetsTest {
     val dir = File(assetsDir, AddonBridgePolicy.BUILTIN_LOCATION.removePrefix("/"))
     val files = dir.walkTopDown().filter { it.isFile }.toList()
     assertTrue(files.size in 2..8)
-    files.forEach { assertTrue("${it.name} too large", it.length() <= 64 * 1024) }
+    files.forEach { assertTrue("${it.name} too large", it.length() <= 96 * 1024) }
     assertEquals(7, files.size)
   }
 

@@ -4,7 +4,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 **This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
-- **Latest stable release:** [v2.5.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.5.0)
+- **Latest stable release:** [v2.7.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.7.0)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
 - **Play:** [lasthavens.com/play](https://lasthavens.com/play)
 
@@ -16,7 +16,7 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 
 ## Compatibility
 
-| Item | Stable v2.5.0 |
+| Item | Stable v2.7.0 |
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
@@ -50,3 +50,7 @@ Download the ARM64 APK from the [latest GitHub release](https://github.com/iNeon
 Original LastHavenPlus material is covered by [LICENSE](LICENSE). Third-party components retain their own licenses and required notices; see [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The LastHavenPlus license does not grant rights to the Lasthavens website, game, or third-party assets.
+
+The pull-request [Android UI smoke emulator CI](docs/UI_SMOKE_CI.md) documents what the emulator job validates and what it does not.
+
+The [addon mask buffer sharing](docs/MASK_SHARING.md) notes document how the compact block-index mask is shared with pthread workers and its measured versus theoretical sizes.

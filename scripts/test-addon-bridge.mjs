@@ -18,7 +18,7 @@ const manifest = JSON.parse(readFileSync(fileURLToPath(manifestPath), "utf8"));
 
 test("manifest has the exact built-in identity, permissions and game route", () => {
   assert.equal(manifest.manifest_version, 2);
-  assert.equal(manifest.version, "0.5.1");
+  assert.equal(manifest.version, "0.5.2");
   assert.equal(manifest.browser_specific_settings.gecko.id, "lasthaven-addon-bridge@neonyne");
   assert.deepEqual(manifest.background, {
     scripts: ["background.js"],
@@ -252,4 +252,75 @@ test("the overlay checks the bridge revision before cloning the payload", () => 
     true,
     "readiness checks must consult the cheap revision getter first",
   );
+});
+
+const backgroundSource = readFileSync(new URL(
+  "../app/src/main/assets/extensions/addon-bridge/background.js", import.meta.url
+), "utf8");
+
+test("game window errors reach the native port with only bounded diagnostic fields", () => {
+  const posted = [];
+  let relay;
+  const port = {
+    onMessage: { addListener() {} },
+    onDisconnect: { addListener() {} },
+    postMessage(message) { posted.push(JSON.parse(JSON.stringify(message))); },
+  };
+  const sender = { id: "extension", frameId: 0, url: "https://lasthavens.com/play" };
+  vm.runInNewContext(backgroundSource, {
+    URL, setTimeout: () => 0, clearTimeout() {},
+    browser: { runtime: { id: sender.id, connectNative: () => port,
+      onMessage: { addListener(fn) { relay = fn; } } } },
+  });
+  const listeners = {};
+  const page = { addEventListener(type, fn) { listeners[type] = fn; } };
+  let offline = false;
+  vm.runInNewContext(bridgeSource, {
+    URL, window: page, location: { href: sender.url }, __LHAddonRuntimeCore: { validatePayload() {} },
+    browser: { runtime: { sendMessage(message) {
+      if (offline) throw Error("unavailable");
+      relay(message, sender);
+      return Promise.resolve();
+    } } },
+  });
+  posted.length = 0;
+  const error = { isTrusted: true, message: "TypeError: Cookie: private addon contents",
+    filename: "https://user:password@host/game.js?token=secret", lineno: 19, colno: 1000000 };
+  listeners.error(error);
+  listeners.error(error);
+  listeners.unhandledrejection({ isTrusted: true, reason: { body: "private payload" } });
+  relay({ type: "startupDiagnostic", detail: "unhandled rejection", token: "secret" }, sender);
+  relay({ type: "startupDiagnostic", detail: "unhandled rejection" }, { ...sender, frameId: 1 });
+  relay({ type: "startupDiagnostic", detail: "uncaught error secret.js 1:1" }, sender);
+  assert.deepEqual(posted, [
+    { type: "startupDiagnostic", detail: "uncaught typeerror game.js 19:0" },
+    { type: "startupDiagnostic", detail: "unhandled rejection" },
+  ]);
+  offline = true;
+  listeners.error({ ...error, lineno: 20 });
+});
+
+test("diagnostic delivery failure leaves ordinary bundle startup operational", async () => {
+  const listeners = {};
+  const page = { addEventListener(type, fn) { listeners[type] = fn; } };
+  const context = vm.createContext({
+    URL, window: page, location: { href: "https://lasthavens.com/play" },
+    cloneInto: (value) => value, exportFunction: (fn) => fn,
+    browser: { runtime: { async sendMessage({ type }) {
+      if (type === "startupDiagnostic") throw Error("unavailable");
+      if (type === "getBundleInfo") {
+        listeners.error({ isTrusted: true, message: "uncaught exception: [object ErrorEvent]" });
+        return { type: "bundleInfo", revision: "a".repeat(64), sourceRevision: "r",
+          addons: [], fileCount: 0, totalBytes: 0, pageCount: 0, pageSize: 32, chunkBytes: 32768 };
+      }
+      return { type: "bootstrapPlan", revision: "a".repeat(64), sourceRevision: "r",
+        addons: [], blocked: [] };
+    } } },
+  });
+  vm.runInContext(validatorSource, context);
+  vm.runInContext(bridgeSource, context);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.__LASTHAVEN_ADDON_BRIDGE__.getState().ready, true);
+  assert.equal(page.__LASTHAVEN_ADDON_BRIDGE__.getState().error, null);
+  assert.equal(page.__LASTHAVEN_ADDON_BRIDGE__.getRevision(), "a".repeat(64));
 });

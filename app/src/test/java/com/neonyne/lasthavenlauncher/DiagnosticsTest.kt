@@ -26,7 +26,7 @@ class DiagnosticsTest {
     assertTrue(sanitized.contains("cookie=[REDACTED]"))
     assertTrue(sanitized.contains("token=[REDACTED]"))
     assertTrue(sanitized.contains("access_token=[REDACTED]"))
-    assertTrue(sanitized.contains("session_id=[REDACTED]"))
+    assertTrue(sanitized.contains("[URL]"))
     assertFalse(sanitized.contains("abc123"))
     assertFalse(sanitized.contains("crumbs"))
     assertFalse(sanitized.contains("hidden"))
@@ -80,7 +80,7 @@ class DiagnosticsTest {
   }
 
   @Test
-  fun redactsSensitiveQueryParametersWhileKeepingOrdinaryOnes() {
+  fun redactsAllQueryParameters() {
     val sanitized =
       Diagnostics.sanitize(
         "https://example.invalid/play?auth=query-secret&key=key-secret&code=code-secret" +
@@ -93,7 +93,7 @@ class DiagnosticsTest {
     assertFalse(sanitized.contains("refresh-secret"))
     assertFalse(sanitized.contains("password-secret"))
     assertFalse(sanitized.contains("token-secret"))
-    assertTrue(sanitized.contains("view=game"))
+    assertFalse(sanitized.contains("view=game"))
   }
 
   @Test
@@ -114,14 +114,13 @@ class DiagnosticsTest {
   }
 
   @Test
-  fun redactsUrlUserInfoWhileKeepingHostPathAndOrdinaryQueryParameters() {
+  fun redactsEntireUrlsIncludingOrdinaryQueryParameters() {
     val content =
       "Opening https://guest:password@example.invalid/play and " +
         "wss://guest%40mail:p%40ss%2Fword@[::1]:8443/socket?view=game#ready"
 
     assertEquals(
-      "Opening https://[REDACTED]@example.invalid/play and " +
-        "wss://[REDACTED]@[::1]:8443/socket?view=game#ready",
+      "Opening [URL] and [URL]",
       Diagnostics.sanitize(content),
     )
   }
@@ -146,7 +145,7 @@ class DiagnosticsTest {
     val line = File(directory, "lasthavenplus.log").readText()
     assertTrue(
       line.endsWith(
-        "E/Test: Request failed: https://[REDACTED]@example.invalid/play rejected Bearer [REDACTED]\n",
+        "E/Test: Request failed: [URL] rejected Bearer [REDACTED]\n",
       ),
     )
   }
@@ -164,8 +163,7 @@ class DiagnosticsTest {
   @Test
   fun keepsSimilarWordsAndAtSignsOutsideUrlAuthoritiesIntact() {
     val content =
-      "BearerToken enabled, pallbearer ready, bearer_mode=on. " +
-        "https://example.invalid/users/guest@example.invalid?view=guest@example.invalid"
+      "BearerToken enabled, pallbearer ready, bearer_mode=on. " + "guest@example.invalid"
 
     assertEquals(content, Diagnostics.sanitize(content))
   }
@@ -229,6 +227,16 @@ class DiagnosticsTest {
     assertThrows(IOException::class.java) {
       Diagnostics.writeEntry(blocked, "I", "Test", "unwritable")
     }
+  }
+
+  @Test
+  fun exportIncludesBothRetainedFilesAndRedactsLegacyUrls() {
+    val directory = temporaryFolder.newFolder("complete-export")
+    File(directory, "lasthavenplus.log.1")
+      .writeText("older https://private.invalid/play?secret=hidden\n")
+    val recent = "event\n".repeat(20_000)
+    File(directory, "lasthavenplus.log").writeText(recent)
+    assertEquals("older [URL]\n$recent", Diagnostics.exportEntries(directory))
   }
 
   @Test
