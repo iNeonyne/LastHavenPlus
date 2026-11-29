@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -23,10 +25,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,9 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,13 +66,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class SettingsDestination(
+internal enum class SettingsDestination(
+  val key: String,
   val titleRes: Int,
   val iconRes: Int,
 ) {
-  GAME(R.string.settings_nav_game, R.drawable.ic_settings_game),
-  NETWORK_STORAGE(R.string.settings_nav_network_storage, R.drawable.ic_settings_network),
-  APPLICATION(R.string.settings_nav_application, R.drawable.ic_settings_info),
+  APPEARANCE("appearance", R.string.settings_nav_appearance, R.drawable.ic_settings_info),
+  PERFORMANCE("performance", R.string.settings_nav_performance, R.drawable.ic_settings_network),
+  ADDON_PREFERENCES("addons", R.string.settings_nav_addon_preferences, R.drawable.ic_settings_game),
+  STORAGE_DATA("storage", R.string.settings_nav_storage_data, R.drawable.ic_settings_network),
+  GAMING_MODE("gaming", R.string.settings_nav_gaming_mode, R.drawable.ic_settings_game),
+  ADVANCED("advanced", R.string.settings_nav_advanced, R.drawable.ic_settings_info);
+
+  companion object {
+    fun fromKey(key: String): SettingsDestination =
+      entries.firstOrNull { it.key == key } ?: APPEARANCE
+  }
 }
 
 @Composable
@@ -75,21 +89,67 @@ fun SettingsScreen(
   usageMeter: AppUsageMeter,
   isCheckingUpdate: Boolean,
   gameUrl: String,
+  themeId: String = LauncherThemes.DEFAULT_THEME,
+  accentId: String = LauncherThemes.DEFAULT_ACCENT,
+  onThemeChange: (String) -> Unit = {},
+  onAccentChange: (String) -> Unit = {},
+  selectedCategory: String = "appearance",
+  onSelectedCategoryChange: (String) -> Unit = {},
+  onOpenAddonManager: () -> Unit = {},
+  hapticsEnabled: Boolean = true,
+  onHapticsEnabledChange: (Boolean) -> Unit = {},
+  reduceMotion: Boolean = false,
+  onReduceMotionChange: (Boolean) -> Unit = {},
+  confirmAddonEnable: Boolean = true,
+  onConfirmAddonEnableChange: (Boolean) -> Unit = {},
+  keepScreenAwake: Boolean = true,
+  onKeepScreenAwakeChange: (Boolean) -> Unit = {},
   onGameUrlChange: (String) -> Unit,
   onBack: () -> Unit,
   onOpenDiagnostics: () -> Unit,
   onOpenUpdates: () -> Unit,
   onCheckUpdates: () -> Unit,
 ) {
-  val activityStarted = rememberLifecycleStarted(LocalContext.current as? LifecycleOwner)
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   val networkTimeLocale = LocalConfiguration.current.locales[0]
-  var selectedDestination by remember { mutableStateOf(SettingsDestination.GAME) }
+  var selectedDestination by remember {
+    mutableStateOf(SettingsDestination.fromKey(selectedCategory))
+  }
+  var searchQuery by remember { mutableStateOf("") }
+  var serverMenuExpanded by remember { mutableStateOf(false) }
+  var pendingServerUrl by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(selectedCategory) {
+    selectedDestination = SettingsDestination.fromKey(selectedCategory)
+  }
   var networkSnapshot by remember { mutableStateOf<NetworkUsageSnapshot?>(null) }
   var lastNetworkUpdate by remember { mutableStateOf<Long?>(null) }
   var refreshingNetwork by remember { mutableStateOf(false) }
+  var cacheBytes by remember { mutableStateOf<Long?>(null) }
+  var addonBytes by remember { mutableStateOf<Long?>(null) }
+  var refreshingStorage by remember { mutableStateOf(false) }
+  var showClearCacheConfirmation by remember { mutableStateOf(false) }
+  var clearingCache by remember { mutableStateOf(false) }
+  var cacheCleared by remember { mutableStateOf(false) }
+  var heapSnapshot by remember { mutableStateOf(readHeapSnapshot()) }
+
+  val refreshStorage: suspend () -> Unit = {
+    refreshingStorage = true
+    val sizes =
+      withContext(Dispatchers.IO) {
+        val cacheSize = context.cacheDir.directorySizeBytes()
+        val addonSize = java.io.File(context.filesDir, "addons").directorySizeBytes()
+        cacheSize to addonSize
+      }
+    cacheBytes = sizes.first
+    addonBytes = sizes.second
+    refreshingStorage = false
+  }
 
   LaunchedEffect(selectedDestination, usageMeter, activityStarted) {
-    if (selectedDestination == SettingsDestination.NETWORK_STORAGE && activityStarted) {
+    if (selectedDestination == SettingsDestination.STORAGE_DATA && activityStarted) {
+      refreshStorage()
       while (true) {
         refreshingNetwork = true
         val nextSnapshot =
@@ -108,45 +168,189 @@ fun SettingsScreen(
 
   SettingsNavigationFrame(
     selected = selectedDestination,
-    onSelect = { selectedDestination = it },
+    searchQuery = searchQuery,
+    onSearchQueryChange = { searchQuery = it },
+    onSelect = {
+      selectedDestination = it
+      onSelectedCategoryChange(it.key)
+    },
     onBack = onBack,
   ) {
     when (selectedDestination) {
-      SettingsDestination.GAME -> {
-        PageSection(title = stringResource(R.string.settings_game_server_section)) {
+      SettingsDestination.APPEARANCE -> {
+        PageSection(title = stringResource(R.string.settings_theme_section)) {
           Text(
-            stringResource(R.string.settings_game_server_hint),
-            color = DesignTokens.textSecondary,
+            stringResource(R.string.settings_theme_hint),
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
-          Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(
-              onClick = { onGameUrlChange(DEFAULT_GAME_URL) },
-              enabled = gameUrl != DEFAULT_GAME_URL,
-              modifier = Modifier.weight(1f),
+          LauncherThemes.themes.forEach { theme ->
+            Row(
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clickable { onThemeChange(theme.id) }
+                  .padding(vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              Text(stringResource(R.string.settings_game_server_default))
+              Surface(
+                modifier = Modifier.size(34.dp),
+                color = theme.accent,
+                shape = MaterialTheme.shapes.small,
+              ) {}
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  theme.name,
+                  color = LocalLauncherPalette.current.textPrimary,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                  theme.description,
+                  color = LocalLauncherPalette.current.textSecondary,
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
+              if (themeId == theme.id) {
+                Text(
+                  stringResource(R.string.settings_theme_selected),
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
-            OutlinedButton(
-              onClick = { onGameUrlChange(ALTERNATE_GAME_URL) },
-              enabled = gameUrl != ALTERNATE_GAME_URL,
-              modifier = Modifier.weight(1f),
+          }
+        }
+        PageSection(title = stringResource(R.string.settings_accent_section)) {
+          Text(
+            stringResource(R.string.settings_accent_hint),
+            color = LocalLauncherPalette.current.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+          LauncherThemes.accents.forEach { accent ->
+            Row(
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clickable { onAccentChange(accent.id) }
+                  .padding(vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              Text(stringResource(R.string.settings_game_server_alternate))
+              Surface(
+                modifier = Modifier.size(26.dp),
+                color =
+                  if (accent.id == LauncherThemes.DEFAULT_ACCENT) {
+                    LocalLauncherPalette.current.accent
+                  } else if (LocalLauncherPalette.current.isLight) accent.lightColor
+                  else accent.color,
+                shape = MaterialTheme.shapes.small,
+              ) {}
+              Text(
+                accent.name,
+                modifier = Modifier.weight(1f),
+                color = LocalLauncherPalette.current.textPrimary,
+              )
+              if (accentId == accent.id) {
+                Text(
+                  stringResource(R.string.settings_theme_selected),
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
+          }
+        }
+        PageSection(title = stringResource(R.string.settings_nav_appearance)) {
+          PreferenceSwitch(
+            title = stringResource(R.string.settings_haptics),
+            hint = stringResource(R.string.settings_haptics_hint),
+            checked = hapticsEnabled,
+            onCheckedChange = onHapticsEnabledChange,
+          )
+          PreferenceSwitch(
+            title = stringResource(R.string.settings_reduce_motion),
+            hint = stringResource(R.string.settings_reduce_motion_hint),
+            checked = reduceMotion,
+            onCheckedChange = onReduceMotionChange,
+          )
+        }
+      }
+
+      SettingsDestination.PERFORMANCE -> {
+        PageSection(title = stringResource(R.string.settings_nav_performance)) {
+          InfoLine(
+            stringResource(R.string.settings_performance_memory),
+            stringResource(
+              R.string.settings_performance_memory_value,
+              formatBytes(heapSnapshot.usedBytes),
+              formatBytes(heapSnapshot.allocatedBytes),
+            ),
+          )
+          Text(
+            stringResource(R.string.settings_performance_hint),
+            color = LocalLauncherPalette.current.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            stringResource(R.string.settings_game_engine),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
+          OutlinedButton(
+            onClick = { heapSnapshot = readHeapSnapshot() },
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(stringResource(R.string.settings_performance_refresh))
           }
         }
       }
 
-      SettingsDestination.NETWORK_STORAGE -> {
+      SettingsDestination.ADDON_PREFERENCES -> {
+        PageSection(title = stringResource(R.string.settings_nav_addon_preferences)) {
+          PreferenceSwitch(
+            title = stringResource(R.string.settings_addon_confirm_enable),
+            hint = stringResource(R.string.settings_addon_confirm_enable_hint),
+            checked = confirmAddonEnable,
+            onCheckedChange = onConfirmAddonEnableChange,
+          )
+          OutlinedButton(onClick = onOpenAddonManager, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_manage_addons))
+          }
+        }
+      }
+
+      SettingsDestination.STORAGE_DATA -> {
         PageSection(title = stringResource(R.string.settings_storage_section)) {
           InfoLine(
-            stringResource(R.string.settings_game_data_size),
-            stringResource(R.string.settings_value_not_available),
+            stringResource(R.string.settings_cache_size),
+            cacheBytes?.let(::formatBytes) ?: stringResource(R.string.settings_value_not_available),
           )
+          InfoLine(
+            stringResource(R.string.settings_addon_storage_size),
+            addonBytes?.let(::formatBytes) ?: stringResource(R.string.settings_value_not_available),
+          )
+          if (refreshingStorage || refreshingNetwork) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          }
+          OutlinedButton(
+            onClick = { scope.launch { refreshStorage() } },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !refreshingStorage,
+          ) {
+            Text(stringResource(R.string.action_refresh))
+          }
+          OutlinedButton(
+            onClick = { showClearCacheConfirmation = true },
+            enabled = !clearingCache,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(stringResource(R.string.settings_clear_cache))
+          }
+          if (cacheCleared) {
+            Text(
+              stringResource(R.string.settings_clear_cache_done),
+              color = LocalLauncherPalette.current.accent,
+            )
+          }
           Text(
-            stringResource(R.string.settings_storage_hint),
-            color = DesignTokens.textSecondary,
+            stringResource(R.string.settings_clear_cache_confirm_message),
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -175,12 +379,12 @@ fun SettingsScreen(
           )
           Text(
             stringResource(R.string.settings_network_auto_refresh),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
           Text(
             stringResource(R.string.settings_network_tracked_hint),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
           val updatedAt = lastNetworkUpdate
@@ -192,7 +396,7 @@ fun SettingsScreen(
                   .SimpleDateFormat("HH:mm:ss", networkTimeLocale)
                   .format(java.util.Date(updatedAt)),
               ),
-              color = DesignTokens.textSecondary,
+              color = LocalLauncherPalette.current.textSecondary,
               style = MaterialTheme.typography.labelSmall,
             )
           } else if (refreshingNetwork) {
@@ -201,17 +405,71 @@ fun SettingsScreen(
         }
       }
 
-      SettingsDestination.APPLICATION -> {
+      SettingsDestination.GAMING_MODE -> {
+        PageSection(title = stringResource(R.string.settings_nav_gaming_mode)) {
+          PreferenceSwitch(
+            title = stringResource(R.string.settings_keep_screen_awake),
+            hint = stringResource(R.string.settings_keep_screen_awake_hint),
+            checked = keepScreenAwake,
+            onCheckedChange = onKeepScreenAwakeChange,
+          )
+        }
+      }
+
+      SettingsDestination.ADVANCED -> {
+        PageSection(title = stringResource(R.string.settings_game_server_section)) {
+          Text(
+            stringResource(R.string.settings_game_server_hint),
+            color = LocalLauncherPalette.current.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Box {
+            OutlinedButton(
+              onClick = { serverMenuExpanded = true },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                if (gameUrl == ALTERNATE_GAME_URL) {
+                  stringResource(R.string.settings_game_server_alternate)
+                } else stringResource(R.string.settings_game_server_default),
+              )
+            }
+            DropdownMenu(
+              expanded = serverMenuExpanded,
+              onDismissRequest = { serverMenuExpanded = false },
+            ) {
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings_game_server_default)) },
+                onClick = {
+                  serverMenuExpanded = false
+                  pendingServerUrl = DEFAULT_GAME_URL
+                },
+                enabled = gameUrl != DEFAULT_GAME_URL,
+              )
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings_game_server_alternate)) },
+                onClick = {
+                  serverMenuExpanded = false
+                  pendingServerUrl = ALTERNATE_GAME_URL
+                },
+                enabled = gameUrl != ALTERNATE_GAME_URL,
+              )
+            }
+          }
+        }
         PageSection(title = stringResource(R.string.settings_application_section)) {
           Text(
             stringResource(R.string.app_name),
-            color = DesignTokens.textPrimary,
+            color = LocalLauncherPalette.current.textPrimary,
             fontWeight = FontWeight.SemiBold,
           )
-          Text(stringResource(R.string.settings_game_engine), color = DesignTokens.textSecondary)
+          Text(
+            stringResource(R.string.settings_game_engine),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
           Text(
             stringResource(R.string.settings_passkeys_unavailable),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
           OutlinedButton(
@@ -234,17 +492,129 @@ fun SettingsScreen(
       }
     }
   }
+
+  pendingServerUrl?.let { selectedUrl ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { pendingServerUrl = null },
+      title = { Text(stringResource(R.string.settings_server_change_title)) },
+      text = { Text(stringResource(R.string.settings_server_change_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingServerUrl = null
+            onGameUrlChange(selectedUrl)
+          },
+        ) {
+          Text(stringResource(R.string.settings_server_change_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingServerUrl = null }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
+  }
+
+  if (showClearCacheConfirmation) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { showClearCacheConfirmation = false },
+      title = { Text(stringResource(R.string.settings_clear_cache_confirm_title)) },
+      text = { Text(stringResource(R.string.settings_clear_cache_confirm_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showClearCacheConfirmation = false
+            clearingCache = true
+            cacheCleared = false
+            scope.launch {
+              val cleared =
+                withContext(Dispatchers.IO) {
+                  runCatching {
+                      context.cacheDir.deleteRecursively()
+                      context.cacheDir.mkdirs()
+                    }
+                    .getOrDefault(false)
+                }
+              clearingCache = false
+              cacheCleared = cleared
+              refreshStorage()
+            }
+          },
+        ) {
+          Text(stringResource(R.string.settings_clear_cache))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showClearCacheConfirmation = false }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
+  }
 }
+
+private data class HeapSnapshot(val usedBytes: Long, val allocatedBytes: Long)
+
+private fun readHeapSnapshot(): HeapSnapshot {
+  val runtime = Runtime.getRuntime()
+  return HeapSnapshot(
+    usedBytes = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L),
+    allocatedBytes = runtime.totalMemory().coerceAtLeast(0L),
+  )
+}
+
+private fun java.io.File.directorySizeBytes(): Long =
+  if (!exists()) 0L else walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+@Composable
+private fun PreferenceSwitch(
+  title: String,
+  hint: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(
+        title,
+        color = LocalLauncherPalette.current.textPrimary,
+        fontWeight = FontWeight.SemiBold,
+      )
+      Text(
+        hint,
+        color = LocalLauncherPalette.current.textSecondary,
+        style = MaterialTheme.typography.bodySmall,
+      )
+    }
+    androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
+  }
+}
+
+private data class SettingsSearchEntry(
+  val destination: SettingsDestination,
+  val title: String,
+  val keywords: String,
+)
 
 @Composable
 private fun SettingsNavigationFrame(
   selected: SettingsDestination,
+  searchQuery: String,
+  onSearchQueryChange: (String) -> Unit,
   onSelect: (SettingsDestination) -> Unit,
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
   BoxWithConstraints(
-    modifier = Modifier.fillMaxSize().background(DesignTokens.ink).padding(12.dp),
+    modifier =
+      Modifier.fillMaxSize()
+        .background(Brush.verticalGradient(LocalLauncherPalette.current.homeGradient()))
+        .padding(12.dp),
   ) {
     val railWidth =
       when {
@@ -256,80 +626,18 @@ private fun SettingsNavigationFrame(
       modifier = Modifier.fillMaxSize(),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Surface(
-        modifier = Modifier.width(railWidth).fillMaxHeight(),
-        color = DesignTokens.panel,
-        shape = MaterialTheme.shapes.large,
-      ) {
-        Column(
-          modifier = Modifier.fillMaxSize().padding(10.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
-            Text(
-              stringResource(R.string.settings_title),
-              color = DesignTokens.textPrimary,
-              style = MaterialTheme.typography.titleLarge,
-              fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-              stringResource(R.string.settings_brand_mark),
-              color = DesignTokens.frost,
-              style = MaterialTheme.typography.labelSmall,
-            )
-          }
-          SettingsDestination.entries.forEach { destination ->
-            val isSelected = destination == selected
-            Row(
-              modifier =
-                Modifier.fillMaxWidth()
-                  .clip(MaterialTheme.shapes.medium)
-                  .background(
-                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                    else androidx.compose.ui.graphics.Color.Transparent,
-                  )
-                  .clickable { onSelect(destination) }
-                  .semantics { this.selected = isSelected }
-                  .padding(horizontal = 10.dp, vertical = 12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Icon(
-                painter = painterResource(destination.iconRes),
-                contentDescription = null,
-                tint =
-                  if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                  else DesignTokens.textSecondary,
-                modifier = Modifier.width(20.dp),
-              )
-              Text(
-                stringResource(destination.titleRes),
-                color =
-                  if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                  else DesignTokens.textSecondary,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 2,
-              )
-            }
-          }
-          Spacer(Modifier.weight(1f))
-          TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.action_back))
-          }
-        }
-      }
       Column(
         modifier =
           Modifier.weight(1f)
             .fillMaxHeight()
             .clip(MaterialTheme.shapes.large)
-            .background(DesignTokens.panel.copy(alpha = 0.55f))
+            .background(LocalLauncherPalette.current.panel.copy(alpha = 0.55f))
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         Text(
           stringResource(selected.titleRes),
-          color = DesignTokens.textPrimary,
+          color = LocalLauncherPalette.current.textPrimary,
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.SemiBold,
         )
@@ -338,6 +646,176 @@ private fun SettingsNavigationFrame(
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           content()
+        }
+      }
+      Surface(
+        modifier = Modifier.width(railWidth).fillMaxHeight(),
+        color = LocalLauncherPalette.current.panel,
+        shape = MaterialTheme.shapes.large,
+      ) {
+        Column(
+          modifier = Modifier.fillMaxSize().padding(8.dp).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+            Text(
+              stringResource(R.string.settings_title),
+              color = LocalLauncherPalette.current.textPrimary,
+              style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+              stringResource(R.string.settings_brand_mark),
+              color = LocalLauncherPalette.current.accent,
+              style = MaterialTheme.typography.labelSmall,
+            )
+          }
+          OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(R.string.settings_search)) },
+          )
+          if (searchQuery.isBlank()) {
+            SettingsDestination.entries.forEach { destination ->
+              val isSelected = destination == selected
+              Row(
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                      if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                      else androidx.compose.ui.graphics.Color.Transparent,
+                    )
+                    .clickable { onSelect(destination) }
+                    .semantics { this.selected = isSelected }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Icon(
+                  painter = painterResource(destination.iconRes),
+                  contentDescription = null,
+                  tint =
+                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else LocalLauncherPalette.current.textSecondary,
+                  modifier = Modifier.width(18.dp),
+                )
+                Text(
+                  stringResource(destination.titleRes),
+                  color =
+                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else LocalLauncherPalette.current.textSecondary,
+                  style = MaterialTheme.typography.labelMedium,
+                  maxLines = 2,
+                )
+              }
+            }
+          } else {
+            val query = searchQuery.trim().lowercase()
+            val results =
+              listOf(
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_theme_section),
+                    "theme appearance look",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_accent_section),
+                    "accent custom colour color",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_reduce_motion),
+                    "motion animation transition",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.APPEARANCE,
+                    stringResource(R.string.settings_haptics),
+                    "haptic vibration feedback",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.PERFORMANCE,
+                    stringResource(R.string.settings_performance_memory),
+                    "memory heap runtime performance",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADDON_PREFERENCES,
+                    stringResource(R.string.settings_addon_confirm_enable),
+                    "addon enable confirm security",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADDON_PREFERENCES,
+                    stringResource(R.string.settings_manage_addons),
+                    "addon manager import export remove",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_cache_size),
+                    "cache temporary storage clear",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_addon_storage_size),
+                    "addon library files size",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.STORAGE_DATA,
+                    stringResource(R.string.settings_network_section),
+                    "network traffic data usage upload download",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.GAMING_MODE,
+                    stringResource(R.string.settings_keep_screen_awake),
+                    "screen awake sleep gaming",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_game_server_section),
+                    "server url endpoint default alternate",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_check_updates),
+                    "update version",
+                  ),
+                  SettingsSearchEntry(
+                    SettingsDestination.ADVANCED,
+                    stringResource(R.string.settings_open_diagnostics),
+                    "diagnostics logs troubleshooting",
+                  ),
+                )
+                .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
+            if (results.isEmpty()) {
+              Text(
+                stringResource(R.string.settings_search_no_results),
+                color = LocalLauncherPalette.current.textSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(8.dp),
+              )
+            } else {
+              results.forEach { result ->
+                TextButton(
+                  onClick = {
+                    onSelect(result.destination)
+                    onSearchQueryChange("")
+                  },
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Text(
+                    result.title,
+                    color = LocalLauncherPalette.current.textPrimary,
+                    maxLines = 2,
+                  )
+                }
+              }
+            }
+          }
+          TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_back))
+          }
         }
       }
     }
@@ -424,12 +902,12 @@ internal fun DiagnosticsScreen(
     PageSection(title = stringResource(R.string.diagnostics_log_section)) {
       Text(
         stringResource(R.string.diagnostics_privacy_hint),
-        color = DesignTokens.textSecondary,
+        color = LocalLauncherPalette.current.textSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
       Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = DesignTokens.logSurface,
+        color = LocalLauncherPalette.current.logSurface,
         shape = MaterialTheme.shapes.medium,
       ) {
         Text(
@@ -437,7 +915,7 @@ internal fun DiagnosticsScreen(
           modifier = Modifier.padding(DesignTokens.spaceSection),
           color =
             if (currentState is DiagnosticsState.Failed) MaterialTheme.colorScheme.error
-            else DesignTokens.textBody,
+            else LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
       }
@@ -687,30 +1165,33 @@ internal fun UpdateScreen(
       when {
         isChecking -> {
           LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-          Text(stringResource(R.string.updates_checking), color = DesignTokens.textSecondary)
+          Text(
+            stringResource(R.string.updates_checking),
+            color = LocalLauncherPalette.current.textSecondary,
+          )
         }
         update != null -> {
           Text(
             stringResource(R.string.updates_available, update.version),
-            color = DesignTokens.textPrimary,
+            color = LocalLauncherPalette.current.textPrimary,
           )
           if (update.patch != null) {
             val patchMib =
               String.format(java.util.Locale.US, "%.1f", update.patch.size / 1024.0 / 1024.0)
             Text(
               stringResource(R.string.updates_delta_available, patchMib),
-              color = DesignTokens.textSecondary,
+              color = LocalLauncherPalette.current.textSecondary,
             )
           }
           val releaseNotes = update.releaseNotes
           val notesPreview = remember(releaseNotes) { releaseNotesPreview(releaseNotes) }
           if (notesPreview.isNotBlank()) {
-            Text(notesPreview, color = DesignTokens.textSecondary)
+            Text(notesPreview, color = LocalLauncherPalette.current.textSecondary)
           }
           if (notesPreview.length < releaseNotes.length) {
             Text(
               stringResource(R.string.updates_release_notes_truncated),
-              color = DesignTokens.textSecondary,
+              color = LocalLauncherPalette.current.textSecondary,
             )
           }
           if (isDownloading) {
@@ -734,11 +1215,11 @@ internal fun UpdateScreen(
             } else {
               LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Text(downloadLabel, color = DesignTokens.textSecondary)
+            Text(downloadLabel, color = LocalLauncherPalette.current.textSecondary)
             if (progress.downloadAttempt > 1) {
               Text(
                 stringResource(R.string.updates_retrying_attempt, progress.downloadAttempt),
-                color = DesignTokens.textSecondary,
+                color = LocalLauncherPalette.current.textSecondary,
               )
             }
             val totalLabel =
@@ -757,28 +1238,27 @@ internal fun UpdateScreen(
                   formatBytes(progress.receivedBytes),
                 )
               },
-              color = DesignTokens.textSecondary,
+              color = LocalLauncherPalette.current.textSecondary,
             )
             progress.estimatedBytesPerSecond?.let { rate ->
               Text(
                 stringResource(R.string.updates_progress_speed, formatBytes(rate)),
-                color = DesignTokens.textSecondary,
+                color = LocalLauncherPalette.current.textSecondary,
               )
             }
             progress.estimatedSecondsRemaining?.let { seconds ->
               Text(
                 stringResource(R.string.updates_progress_eta, seconds),
-                color = DesignTokens.textSecondary,
+                color = LocalLauncherPalette.current.textSecondary,
               )
             }
             if (progress.fallbackToFull) {
               Text(
                 stringResource(R.string.updates_fallback_full),
-                color = DesignTokens.textSecondary,
+                color = LocalLauncherPalette.current.textSecondary,
               )
             }
           } else if (progress.stage == UpdateStage.FAILED) {
-            val retryHapticView = LocalView.current
             Text(
               progress.failureMessage
                 ?: message
@@ -787,7 +1267,6 @@ internal fun UpdateScreen(
             )
             OutlinedButton(
               onClick = {
-                restrainedActionFeedback(retryHapticView)
                 onDownload(downloadingDelta)
               },
               modifier = Modifier.fillMaxWidth(),
@@ -805,11 +1284,8 @@ internal fun UpdateScreen(
               }
             }
           } else {
-            val hapticView = LocalView.current
             Button(
               onClick = {
-                // Haptic confirmation for explicit download actions only.
-                restrainedActionFeedback(hapticView)
                 onDownload(update.patch != null)
               },
               modifier = Modifier.fillMaxWidth(),
@@ -822,7 +1298,6 @@ internal fun UpdateScreen(
             if (update.patch != null) {
               OutlinedButton(
                 onClick = {
-                  restrainedActionFeedback(hapticView)
                   onDownload(false)
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -835,7 +1310,7 @@ internal fun UpdateScreen(
         else ->
           Text(
             message ?: stringResource(R.string.updates_no_info),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
           )
       }
     }
@@ -845,7 +1320,7 @@ internal fun UpdateScreen(
     }
     if (message != null && update != null && progress.stage != UpdateStage.FAILED) {
       PageSection(title = stringResource(R.string.updates_download_status)) {
-        Text(message, color = DesignTokens.textSecondary)
+        Text(message, color = LocalLauncherPalette.current.textSecondary)
       }
     }
   }
@@ -879,12 +1354,12 @@ private fun SettingsPageFrame(
         Column(Modifier.weight(1f)) {
           Text(
             title,
-            color = DesignTokens.textPrimary,
+            color = LocalLauncherPalette.current.textPrimary,
             style = MaterialTheme.typography.headlineSmall,
           )
           Text(
             stringResource(R.string.settings_brand_mark),
-            color = DesignTokens.frost,
+            color = LocalLauncherPalette.current.accent,
             style = MaterialTheme.typography.labelSmall,
           )
         }
@@ -903,13 +1378,17 @@ private fun PageSection(
 ) {
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = DesignTokens.panel),
+    colors = CardDefaults.cardColors(containerColor = LocalLauncherPalette.current.panel),
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(DesignTokens.spaceSection),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Text(title, color = DesignTokens.frost, style = MaterialTheme.typography.titleSmall)
+      Text(
+        title,
+        color = LocalLauncherPalette.current.accent,
+        style = MaterialTheme.typography.titleSmall,
+      )
       content()
     }
   }
@@ -922,8 +1401,8 @@ private fun InfoLine(label: String, value: String) {
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, color = DesignTokens.textSecondary, modifier = Modifier.weight(1f))
-    Text(value, color = DesignTokens.textPrimary, fontWeight = FontWeight.SemiBold)
+    Text(label, color = LocalLauncherPalette.current.textSecondary, modifier = Modifier.weight(1f))
+    Text(value, color = LocalLauncherPalette.current.textPrimary, fontWeight = FontWeight.SemiBold)
   }
 }
 

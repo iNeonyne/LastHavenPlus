@@ -12,6 +12,7 @@ internal data class LauncherNavigationState(
   val settingsReturnScreen: Screen = Screen.Game,
   val diagnosticsReturnScreen: Screen = Screen.Settings,
   val updateReturnScreen: Screen = Screen.Game,
+  val addonManagerReturnScreen: Screen = Screen.Settings,
 )
 
 internal object LauncherNavigationPolicy {
@@ -20,7 +21,7 @@ internal object LauncherNavigationPolicy {
   /**
    * Android Back behavior, identical to prior beta: Back on the game screen toggles the overlay,
    * Back on a settings-family screen returns to its recorded return destination, Back on the Addon
-   * Manager returns to the game, and Back on Home returns to the game.
+   * Manager returns to its recorded origin, and Back on Home returns to the game.
    */
   fun onBack(state: LauncherNavigationState): LauncherNavigationState {
     if (state.screen == Screen.Game) {
@@ -31,7 +32,7 @@ internal object LauncherNavigationPolicy {
         Screen.Settings -> state.settingsReturnScreen
         Screen.Diagnostics -> state.diagnosticsReturnScreen
         Screen.Update -> state.updateReturnScreen
-        Screen.AddonManager -> Screen.Game
+        Screen.AddonManager -> state.addonManagerReturnScreen
         Screen.Home,
         Screen.Game -> Screen.Game
       }
@@ -79,10 +80,21 @@ internal object LauncherNavigationPolicy {
     return state.copy(screen = Screen.Update, updateReturnScreen = returnTo)
   }
 
-  fun openAddonManager(state: LauncherNavigationState): LauncherNavigationState {
-    if (state.screen != Screen.Game) return state
-    return state.copy(screen = Screen.AddonManager, menuVisible = false)
+  fun openAddonManager(
+    state: LauncherNavigationState,
+    returnTo: Screen,
+  ): LauncherNavigationState {
+    if (state.screen != Screen.Settings || returnTo != Screen.Settings) return state
+    return state.copy(
+      screen = Screen.AddonManager,
+      menuVisible = false,
+      addonManagerReturnScreen = returnTo,
+    )
   }
+
+  fun popAddonManager(state: LauncherNavigationState): LauncherNavigationState =
+    if (state.screen != Screen.AddonManager) state
+    else state.copy(screen = state.addonManagerReturnScreen, menuVisible = false)
 
   fun afterReload(state: LauncherNavigationState): LauncherNavigationState =
     state.copy(screen = Screen.Game, menuVisible = false)
@@ -93,7 +105,7 @@ internal object LauncherNavigationPolicy {
   fun startGame(state: LauncherNavigationState): LauncherNavigationState =
     state.copy(screen = Screen.Game, menuVisible = false)
 
-  fun isGameplay(screen: Screen): Boolean = screen == Screen.Game || screen == Screen.AddonManager
+  fun isGameplay(screen: Screen): Boolean = screen == Screen.Game
 
   fun isImmersiveGameplay(screen: Screen, menuVisible: Boolean): Boolean =
     screen == Screen.Game && !menuVisible

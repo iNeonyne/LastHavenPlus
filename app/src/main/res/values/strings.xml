@@ -117,7 +117,7 @@
     <string tools:ignore="MissingTranslation" name="game_crashed_hint">The game session ended. Restore the game to continue playing.</string>
     <string tools:ignore="MissingTranslation" name="game_restore">Restore game</string>
 
-    <string tools:ignore="MissingTranslation" name="settings_title">Settings &amp; usage</string>
+    <string tools:ignore="MissingTranslation" name="settings_title">Settings</string>
     <string tools:ignore="MissingTranslation" name="settings_storage_section">Storage</string>
     <string tools:ignore="MissingTranslation" name="settings_game_data_size">Game data size</string>
     <string tools:ignore="MissingTranslation" name="settings_storage_hint">The launcher cannot read a storage estimate from the active game page.</string>
@@ -173,9 +173,44 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_game">Game</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_network_storage">Network &amp; storage</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_application">Application</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_appearance">Appearance</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_performance">Performance</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_addon_preferences">Addon preferences</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_storage_data">Storage &amp; data</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_gaming_mode">Gaming mode</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_advanced">Advanced settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_section">Launcher theme</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_hint">Choose a visual style for LastHavenPlus. This never changes the game website.</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_section">Accent colour</string>
+    <string tools:ignore="MissingTranslation" name="settings_accent_hint">Choose the highlight colour used by launcher controls.</string>
+    <string tools:ignore="MissingTranslation" name="settings_theme_selected">Selected</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics">Haptic feedback</string>
+    <string tools:ignore="MissingTranslation" name="settings_haptics_hint">Use subtle vibration feedback for the Play action.</string>
+    <string tools:ignore="MissingTranslation" name="settings_manage_addons">Manage addons</string>
+    <string tools:ignore="MissingTranslation" name="settings_search">Search settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_search_no_results">No matching settings</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_title">Change game server?</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_message">Changing the server reloads the game session. Your current session will be interrupted.</string>
+    <string tools:ignore="MissingTranslation" name="settings_server_change_confirm">Switch server</string>
+    <string tools:ignore="MissingTranslation" name="settings_reduce_motion">Reduce motion</string>
+    <string tools:ignore="MissingTranslation" name="settings_reduce_motion_hint">Disable menu transition animations.</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_memory">App runtime heap</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_memory_value">%1$s used of %2$s</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_hint">This is the launcher process JVM heap, not total device or GeckoView native memory.</string>
+    <string tools:ignore="MissingTranslation" name="settings_performance_refresh">Refresh measurements</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable">Confirm before enabling addons</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable_hint">Ask before activating an addon in the game. New imports always start disabled.</string>
+    <string tools:ignore="MissingTranslation" name="settings_cache_size">App cache</string>
+    <string tools:ignore="MissingTranslation" name="settings_addon_storage_size">Addon library</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache">Clear app cache</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_title">Clear app cache?</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_message">Only temporary files in the app cache directory will be removed. The addon library and game data will not be removed.</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_done">App cache cleared.</string>
+    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake">Keep screen awake while playing</string>
+    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake_hint">Prevent the display from sleeping during gameplay.</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_title">Enable addon?</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_message">Enable %1$s in the game? Addons can access game-page data. Only enable addons from sources you trust.</string>
+    <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_action">Enable addon</string>
     <string tools:ignore="MissingTranslation" name="settings_network_tracked_received">Tracked download total</string>
     <string tools:ignore="MissingTranslation" name="settings_network_tracked_sent">Tracked upload total</string>
     <string tools:ignore="MissingTranslation" name="settings_network_this_session">This app session</string>

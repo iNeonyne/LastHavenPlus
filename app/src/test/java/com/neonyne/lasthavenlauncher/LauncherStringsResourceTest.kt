@@ -2,6 +2,7 @@ package com.neonyne.lasthavenlauncher
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,6 +71,24 @@ class LauncherStringsResourceTest {
     assertTrue("No R.string references found in launcher sources", referenced.isNotEmpty())
     val undeclared = referenced - declared.keys
     assertTrue("Undeclared string resources referenced: $undeclared", undeclared.isEmpty())
+  }
+
+  @Test
+  fun `settings navigation uses the six requested categories and short title`() {
+    val declared = loadDeclaredStrings()
+    assertEquals("Settings", declared["settings_title"])
+    val expected =
+      mapOf(
+        "settings_nav_appearance" to "Appearance",
+        "settings_nav_performance" to "Performance",
+        "settings_nav_addon_preferences" to "Addon preferences",
+        "settings_nav_storage_data" to "Storage & data",
+        "settings_nav_gaming_mode" to "Gaming mode",
+        "settings_nav_advanced" to "Advanced settings",
+      )
+    expected.forEach { (name, value) ->
+      assertEquals("Unexpected settings label for $name", value, declared[name])
+    }
   }
 
   @Test
