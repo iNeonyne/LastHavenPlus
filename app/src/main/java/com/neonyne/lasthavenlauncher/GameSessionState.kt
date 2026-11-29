@@ -115,7 +115,9 @@ object GameSessionActions {
   fun onLocationChange(state: GameSessionUiState, url: String?): GameSessionUiState =
     state.copy(
       showAddonRuntimeNotice =
-        url != null && AddonRuntimeOriginPolicy.isGameSite(url) && !AddonRuntimeOriginPolicy.allows(url),
+        url != null &&
+          AddonRuntimeOriginPolicy.isGameSite(url) &&
+          !AddonRuntimeOriginPolicy.allows(url),
     )
 
   /** A page load started; any prior failure signal is superseded. */
