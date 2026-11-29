@@ -2,6 +2,7 @@ package com.neonyne.lasthavenlauncher
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -99,7 +100,7 @@ class LauncherUiSmokeTest {
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
         SettingsScreen(
-          usageMeter = AppUsageMeter(compose.activity),
+          usageMeter = remember { AppUsageMeter(compose.activity) },
           isCheckingUpdate = false,
           gameUrl = DEFAULT_GAME_URL,
           onGameUrlChange = {},
