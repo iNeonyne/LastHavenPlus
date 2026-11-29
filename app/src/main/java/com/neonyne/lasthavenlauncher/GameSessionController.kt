@@ -255,11 +255,13 @@ class GameSessionController {
     when (GameSessionActions.decideGameUrlChange(uiState)) {
       GameSessionUrlChangeDecision.LoadInPlace -> {
         transition(GameSessionActions::onReloadCleared)
+        gameSession.stop()
         beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.ReopenAndLoad -> {
         gameSession.open(obtainRuntime(context))
         transition(GameSessionActions::onReloadCleared)
+        gameSession.stop()
         beginNavigation(context, gameUrl) { gameSession.loadUri(gameUrl) }
       }
       GameSessionUrlChangeDecision.Noop -> Unit
