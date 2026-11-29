@@ -1,3 +1,26 @@
+## v2.6.0 — 2026-11-29
+
+### New features
+- Validate addon TOC load entries and expose supported addon resources through the game's manifest and WebVFS request paths.
+- Add bounded page and worker fetch()/XHR resource delivery, revision-bound worker reads and compatibility with the game's pthread worker contract.
+- Improve addon bridge startup handshake and reconnect recovery, bound native messages, validate addon folder/path names, and show runtime availability diagnostics.
+- Redesign launcher and settings surfaces for compact landscape layouts.
+- Improve network/storage usage visibility and move diagnostics log I/O off the Compose main thread.
+- Redact URL user-info and standalone bearer credentials from diagnostics.
+
+### Updater and release reliability
+- Add storage preflight and clearer low-storage feedback.
+- Improve installer handoff recovery and safe cleanup of obsolete verified APKs.
+- Harden update-manifest diagnostics and verify full APK downloads while streaming.
+- Prepare versioned ARM64 APK assets with an identical legacy compatibility alias; keep both legacy and versioned manifest lookup names.
+- Keep the full signed APK mandatory and differential updates optional, with full-APK fallback when patch generation or validation fails.
+
+### Compatibility and known limitations
+- Android 10/API 29+, ARM64-only (arm64-v8a) and Mozilla GeckoView 161.
+- Preserve application ID com.neonyne.lasthavenlauncher and the established release signing identity.
+- Automated page/worker bridge tests do not establish actual in-game Lua initialization or addon compatibility. No physical ARM64 device testing is claimed.
+- GeckoView uses a separate browser profile; a fresh game login may be required.
+
 ## v2.5.0 — 2026-11-28
 
 ### New features
