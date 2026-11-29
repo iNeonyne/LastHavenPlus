@@ -102,7 +102,7 @@ jobs:
       - name: Run lint, formatting, unsigned release build and unit tests
         run: |
           SPOTLESS_RATCHET_REF="${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}"
-          ./gradlew lintDebug spotlessCheck assembleRelease testDebugUnitTest --stacktrace "-PspotlessRatchetFrom=origin/$SPOTLESS_RATCHET_REF"
+          ./gradlew lintDebug spotlessCheck assembleRelease testDebugUnitTest --stacktrace --profile "-PspotlessRatchetFrom=origin/$SPOTLESS_RATCHET_REF"
 
       - name: Verify configuration-cache storage and reuse for release verification
         shell: bash
@@ -172,6 +172,8 @@ jobs:
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.sarif
+            build/reports/profile/
+            app/build/reports/profile/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -244,6 +246,8 @@ jobs:
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
             app/build/outputs/apk/androidTest/
+            build/reports/profile/
+            app/build/reports/profile/
           if-no-files-found: ignore
           retention-days: 14
 
