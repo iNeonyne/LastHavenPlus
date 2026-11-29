@@ -47,8 +47,8 @@ class SettingsPreferencePolicyTest {
 
   @Test
   fun reduceMotionOverridesAnimationScaleWithoutChangingNormalScale() {
-    assertEquals(0f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(1f, true))
-    assertEquals(0f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(0f, false))
-    assertEquals(1f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(1f, false))
+    assertEquals(0f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(1f, true), 0f)
+    assertEquals(0f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(0f, false), 0f)
+    assertEquals(1f, SettingsPreferencePolicy.effectiveAnimatorDurationScale(1f, false), 0f)
   }
 }
