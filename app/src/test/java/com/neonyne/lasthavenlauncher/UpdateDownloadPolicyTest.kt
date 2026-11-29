@@ -194,7 +194,7 @@ class UpdateDownloadPolicyTest {
   }
 
   @Test
-  fun deletesDownloadWithDigestMismatch() {
+  fun fullDownloadStreamingVerificationRejectsDigestMismatch() {
     withTemporaryFile { file ->
       val payload = "payload".toByteArray()
       try {
