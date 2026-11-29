@@ -1,4 +1,6 @@
-import java.util.zip.ZipFile
+import com.neonyne.build.ResolvedModuleCoordinates
+import com.neonyne.build.VerifyNoGooglePlayServicesInApkTask
+import com.neonyne.build.VerifyNoGooglePlayServicesTask
 
 plugins {
   alias(libs.plugins.android.application)
@@ -90,85 +92,23 @@ dependencies {
   implementation(libs.androidx.compose.material3)
 }
 
+// Keep dependency metadata as a plain, serializable task input. The transformer
+// lives in buildSrc and does not capture the Gradle script or Project instance.
+val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
 val verifyNoGooglePlayServices =
-  tasks.register("verifyNoGooglePlayServices") {
-    doLast {
-      val googleArtifacts =
-        configurations
-          .getByName("releaseRuntimeClasspath")
-          .resolvedConfiguration
-          .resolvedArtifacts
-          .filter { it.moduleVersion.id.group == "com.google.android.gms" }
-      check(googleArtifacts.isEmpty()) {
-        "Google Play services must not be present in releaseRuntimeClasspath: " +
-          googleArtifacts.joinToString { it.moduleVersion.id.toString() }
-      }
-    }
+  tasks.register<VerifyNoGooglePlayServicesTask>("verifyNoGooglePlayServices") {
+    resolvedModuleCoordinates.set(releaseRuntimeClasspath.map(ResolvedModuleCoordinates()))
   }
 
 val verifyNoGooglePlayServicesInApk =
-  tasks.register("verifyNoGooglePlayServicesInApk") {
-    doLast {
-      val apk =
-        listOf(
-            layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk").get().asFile,
-            layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile,
-          )
-          .firstOrNull { it.isFile }
-      check(apk != null) {
-        "Release APK was not found for Google Play services verification."
-      }
-
-      fun hasGooglePlayServicesClass(dex: ByteArray): Boolean {
-        fun readUInt(offset: Int): Int {
-          check(offset >= 0 && offset + 4 <= dex.size) { "Invalid DEX table offset." }
-          return (dex[offset].toInt() and 0xff) or
-            ((dex[offset + 1].toInt() and 0xff) shl 8) or
-            ((dex[offset + 2].toInt() and 0xff) shl 16) or
-            ((dex[offset + 3].toInt() and 0xff) shl 24)
-        }
-
-        val stringIdsOffset = readUInt(60)
-        val typeIdsOffset = readUInt(68)
-        val classDefsSize = readUInt(96)
-        val classDefsOffset = readUInt(100)
-
-        for (index in 0 until classDefsSize) {
-          val classIndex = readUInt(classDefsOffset + index * 32)
-          val descriptorIndex = readUInt(typeIdsOffset + classIndex * 4)
-          var cursor = readUInt(stringIdsOffset + descriptorIndex * 4)
-          while ((dex[cursor].toInt() and 0x80) != 0) cursor++
-          cursor++
-          val start = cursor
-          while (dex[cursor].toInt() != 0) cursor++
-          val descriptor = String(dex, start, cursor - start, Charsets.UTF_8)
-          if (descriptor.startsWith("Lcom/google/android/gms/")) return true
-        }
-        return false
-      }
-
-      ZipFile(apk).use { archive ->
-        val dexEntries =
-          archive.entries().asSequence().filter {
-            it.name.matches(Regex("classes(\\d*)?\\.dex"))
-          }
-        val containsGooglePlayServices = dexEntries.any { entry ->
-          archive.getInputStream(entry).use { input ->
-            hasGooglePlayServicesClass(input.readBytes())
-          }
-        }
-        check(!containsGooglePlayServices) {
-          "Google Play services class definitions were found in the release APK."
-        }
-      }
-    }
+  tasks.register<VerifyNoGooglePlayServicesInApkTask>("verifyNoGooglePlayServicesInApk") {
+    unsignedApk.set(layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk"))
+    signedApk.set(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   }
 
-tasks.configureEach {
-  if (name == "assembleRelease") {
-    dependsOn(verifyNoGooglePlayServices)
-    finalizedBy(verifyNoGooglePlayServicesInApk)
-  }
+tasks.named("assembleRelease") {
+  dependsOn(verifyNoGooglePlayServices)
+  finalizedBy(verifyNoGooglePlayServicesInApk)
 }
 
 // Asset-reading tests must be invalidated whenever bundled extension files change.
