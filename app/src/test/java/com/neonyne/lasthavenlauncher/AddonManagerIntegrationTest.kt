@@ -114,5 +114,9 @@ class AddonManagerIntegrationTest {
     assertTrue(main.contains("val gameSessionController = remember { GameSessionController() }"))
     assertTrue(main.contains("session = gameSessionController.session"))
     assertTrue(main.contains("AddonManagerHost("))
+    val keepAliveEffect = main.substringAfter("DisposableEffect(gameSessionController.session)")
+    assertTrue(keepAliveEffect.contains("val sessionToClose = gameSessionController.session"))
+    assertTrue(keepAliveEffect.contains("onDispose { sessionToClose?.close() }"))
+    assertTrue(main.split("sessionToClose?.close()").size == 2)
   }
 }
