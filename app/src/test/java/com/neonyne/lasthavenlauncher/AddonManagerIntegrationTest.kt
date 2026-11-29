@@ -117,7 +117,9 @@ class AddonManagerIntegrationTest {
     assertTrue(main.contains("val sessionLifecycleHost = remember"))
     assertTrue(main.contains("CompositionSessionLifecycleHost<org.mozilla.geckoview.GeckoSession>"))
     assertTrue(
-      main.contains("SideEffect { sessionLifecycleHost.updateSession(gameSessionController.session) }"),
+      main.contains(
+        "SideEffect { sessionLifecycleHost.updateSession(gameSessionController.session) }",
+      ),
     )
     assertTrue(main.contains("DisposableEffect(sessionLifecycleHost)"))
     assertTrue(main.contains("onDispose { sessionLifecycleHost.dispose() }"))
