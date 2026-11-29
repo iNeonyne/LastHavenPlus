@@ -1,6 +1,6 @@
 "use strict";
 
-// Worker overlay.
+
 
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
@@ -246,7 +246,7 @@
       } catch (error) {
         return nativeFetch.call(self, input, init);
       }
-      // Forward addon fetches through XHR.
+      
       let addonCandidate = false;
       if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
         const rawPath = url.pathname.startsWith("/game/")
@@ -392,7 +392,7 @@
       return { ok: false, reason: "url-chars" };
     }
 
-    // Reject traversal early.
+    // Reject traversal.
     const withoutQueryOrHash = rawUrl.split(/[?#]/, 1)[0];
     const schemeSeparator = withoutQueryOrHash.indexOf("://");
     const pathStart = schemeSeparator === -1
@@ -607,7 +607,7 @@
           }
         }
       } catch (error) {
-        /* keep read intact */
+        
       }
       return result;
     };
@@ -635,7 +635,7 @@
           }
         }
       } catch (error) {
-        /* keep original assignment */
+        
       }
       return result;
     };
@@ -1237,21 +1237,21 @@
         entry.port.close();
       }
     } catch (error) {
-      /* already closed */
+      
     }
     try {
       entry.instance.removeEventListener("message", entry.onMessage);
       entry.instance.removeEventListener("error", entry.onError);
       entry.instance.removeEventListener("messageerror", entry.onError);
     } catch (error) {
-      /* removed */
+      
     }
     try {
       if (entry.blobUrl) {
         global.URL.revokeObjectURL(entry.blobUrl);
       }
     } catch (error) {
-      /* already revoked */
+      
     }
     entry.blobUrl = null;
     entry.port = null;
@@ -1260,7 +1260,7 @@
       try {
         entry.instance.terminate();
       } catch (error) {
-        /* terminated */
+        
       }
     }
   }
@@ -1452,7 +1452,7 @@
       try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
-    // Keep worker reads bound to the boot revision.
+    // Bind reads to boot revision.
     const prepareBoot = async function () {
       if (entry.tornDown) return;
       try {
