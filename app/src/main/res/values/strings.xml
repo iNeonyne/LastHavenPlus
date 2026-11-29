@@ -144,6 +144,24 @@
     <string tools:ignore="MissingTranslation" name="settings_open_diagnostics">App diagnostics</string>
 
     <string tools:ignore="MissingTranslation" name="diagnostics_title">App diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="action_check_connection">Check connection</string>
+    <string tools:ignore="MissingTranslation" name="connection_title">Connection diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="connection_scope">Looks up the configured game host and makes a direct HTTPS request for headers from its website root. Game servers, login, WebSockets, gameplay and the update service are outside this check.</string>
+    <string tools:ignore="MissingTranslation" name="connection_update_scope">The connection check tests the game website only.</string>
+    <string tools:ignore="MissingTranslation" name="connection_checking">Checking connection…</string>
+    <string tools:ignore="MissingTranslation" name="connection_summary">DNS: %1$s\nHTTPS: %2$s</string>
+    <string tools:ignore="MissingTranslation" name="connection_include_in_share">Include connection results when sharing logs</string>
+    <string tools:ignore="MissingTranslation" name="connection_invalid_url">Unavailable (invalid game URL)</string>
+    <string tools:ignore="MissingTranslation" name="connection_no_network">No active network with internet capability. Check Wi-Fi or mobile data.</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_passed">Passed</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_failed">Couldn’t resolve the game host</string>
+    <string tools:ignore="MissingTranslation" name="connection_timeout">Timed out</string>
+    <string tools:ignore="MissingTranslation" name="connection_unavailable">Unavailable</string>
+    <string tools:ignore="MissingTranslation" name="connection_skipped">Skipped</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_passed">Reached website (HTTP %1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_http_error">Website responded with an HTTP error (%1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_tls_error">Secure connection failed (TLS error)</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_unavailable">Couldn’t get an HTTPS response from the game host</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_log_section">Local diagnostic log</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_privacy_hint">Logs are stored on this device. Review them before sharing.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_loading">Loading diagnostic logs…</string>
@@ -155,6 +173,24 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_game">Game</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_network_storage">Network &amp; storage</string>
+    <string tools:ignore="MissingTranslation" name="settings_nav_application">Application</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_received">Tracked download total</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_sent">Tracked upload total</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_this_session">This app session</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_period">Lifetime total (tracked)</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_auto_refresh">Usage updates automatically while this page is open.</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_tracked_hint">Local app-wide totals include game and updater traffic. Tracking starts with the first available counter sample and cannot recover unobserved traffic.</string>
+    <string tools:ignore="MissingTranslation" name="settings_network_last_updated">Last updated %1$s</string>
+    <string name="addon_manager_status_blocked">Blocked</string>
+    <string name="addon_manager_status_enabled">Enabled</string>
+    <string name="addon_manager_status_disabled">Disabled</string>
+    <string name="addon_manager_warnings_count">%1$d warnings</string>
+    <string name="addon_manager_toggle">Toggle %1$s</string>
+    <string name="addon_manager_more_actions">More actions for %1$s</string>
+    <string name="addon_manager_details">Details</string>
+    <string name="addon_manager_details_close">Close</string>
     <string tools:ignore="MissingTranslation" name="worker_diagnostics_section">Worker diagnostics (debug)</string>
     <string tools:ignore="MissingTranslation" name="worker_diagnostics_loading">Reading worker diagnostics…</string>
     <string tools:ignore="MissingTranslation" name="worker_diagnostics_unavailable">Worker diagnostics unavailable (no active game session).</string>
@@ -175,22 +211,4 @@
     <string tools:ignore="MissingTranslation" name="worker_state_failed">failed</string>
     <string tools:ignore="MissingTranslation" name="worker_state_terminated">terminated</string>
     <string tools:ignore="MissingTranslation" name="worker_state_unknown">unknown</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_game">Game</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_network_storage">Network &amp; storage</string>
-    <string tools:ignore="MissingTranslation" name="settings_nav_application">Application</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_tracked_received">Tracked download total</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_tracked_sent">Tracked upload total</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_this_session">This app session</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_tracked_period">Lifetime total (tracked)</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_auto_refresh">Usage updates automatically while this page is open.</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_tracked_hint">Local app-wide totals include game and updater traffic. Tracking starts with the first available counter sample and cannot recover unobserved traffic.</string>
-    <string tools:ignore="MissingTranslation" name="settings_network_last_updated">Last updated %1$s</string>
-    <string name="addon_manager_status_blocked">Blocked</string>
-    <string name="addon_manager_status_enabled">Enabled</string>
-    <string name="addon_manager_status_disabled">Disabled</string>
-    <string name="addon_manager_warnings_count">%1$d warnings</string>
-    <string name="addon_manager_toggle">Toggle %1$s</string>
-    <string name="addon_manager_more_actions">More actions for %1$s</string>
-    <string name="addon_manager_details">Details</string>
-    <string name="addon_manager_details_close">Close</string>
 </resources>
