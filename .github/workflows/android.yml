@@ -184,7 +184,10 @@ jobs:
           # A previous attempt may have created the release tag before failing
           # during packaging. Reuse that tag only when it is on this commit's
           # main-history ancestry and no published release exists for it.
-          EXPLICIT_VERSION="$(printf '%s' "$COMMIT_MESSAGE" | sed -nE 's/.*\\[release:([0-9]+\\.[0-9]+\\.[0-9]+)\\].*/\\1/p')"
+          EXPLICIT_VERSION=""
+          if [[ "$COMMIT_MESSAGE" =~ \\[release:([0-9]+\\.[0-9]+\\.[0-9]+)\\] ]]; then
+            EXPLICIT_VERSION="${BASH_REMATCH[1]}"
+          fi
           if [[ -n "$EXPLICIT_VERSION" ]] &&
             git show-ref --verify --quiet "refs/tags/v$EXPLICIT_VERSION" &&
             git merge-base --is-ancestor "refs/tags/v$EXPLICIT_VERSION" "$GITHUB_SHA" &&
