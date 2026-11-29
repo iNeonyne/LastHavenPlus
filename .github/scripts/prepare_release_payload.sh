@@ -13,6 +13,7 @@ APK_NAME="LastHavenPlus-${RELEASE_VERSION}-stable-arm64-v8a.apk"
 cp app/build/outputs/apk/release/app-release.apk "release-assets/$APK_NAME"
 TARGET_APK="release-assets/$APK_NAME"
 TARGET_SHA="$(sha256sum "$TARGET_APK" | awk '{print $1}')"
+TARGET_SIZE="$(stat -c '%s' "$TARGET_APK")"
 PATCH_JSON="null"
 RELEASES_JSON="$RUNNER_TEMP/releases.json"
 PATCH_TOOLS_READY=false
