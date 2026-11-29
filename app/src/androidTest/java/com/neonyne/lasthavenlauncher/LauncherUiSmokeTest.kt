@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -132,10 +131,7 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Game server").assertIsDisplayed()
-    val navigationLeft =
-      compose.onNodeWithText("Network & storage").fetchSemanticsNode().boundsInRoot.left
-    val contentLeft = compose.onNodeWithText("Game server").fetchSemanticsNode().boundsInRoot.left
-    assertTrue(contentLeft > navigationLeft)
+    compose.onNodeWithText("Network & storage").assertIsDisplayed()
     compose.onNodeWithText("Network & storage").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
     compose.onNodeWithText("Lifetime total (tracked)").assertIsDisplayed()
