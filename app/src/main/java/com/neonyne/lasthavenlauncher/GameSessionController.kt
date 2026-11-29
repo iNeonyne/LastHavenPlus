@@ -44,7 +44,7 @@ class GameSessionController {
   private val handler = Handler(Looper.getMainLooper())
   private var reloadAttempt by mutableStateOf<GameReloadAttempt?>(null)
   private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
-  private var lastNavigationAttempt: GameNavigationAttempt? = null
+  private var lastNavigationAttemptId: String? = null
   private var reloadTimeout: Runnable? = null
   private var navigationTimeout: Runnable? = null
   private var ignoreLateNavigationCallbacks = false
@@ -193,7 +193,7 @@ class GameSessionController {
     val attempt = GameNavigationAttempt(gameUrl, callbackGate.generation)
     ignoreLateNavigationCallbacks = false
     navigationAttempt = attempt
-    lastNavigationAttempt = attempt
+    lastNavigationAttemptId = attempt.id
     val timeout = Runnable {
       if (navigationAttempt === attempt && attempt.timeout()) {
         navigationAttempt = null
@@ -274,7 +274,7 @@ class GameSessionController {
     val gameRuntime = obtainRuntime(context)
     val gameSession = GeckoSession()
     val callbackGeneration = callbackGate.advance()
-    lastNavigationAttempt = null
+    lastNavigationAttemptId = null
     setupGeckoDelegates(gameSession, context, callbackGeneration)
     gameSession.open(gameRuntime)
     session = gameSession
@@ -317,18 +317,19 @@ class GameSessionController {
     val activeAttempt = navigationAttempt
     activeAttempt?.fail()
     if (reloadAttempt != null || activeAttempt != null) cancelReload()
-    val diagnosticAttempt = activeAttempt ?: lastNavigationAttempt
+    val navigationContext = activeAttempt?.id ?: lastNavigationAttemptId
+    val navigationPrefix = navigationContext?.let { "Navigation $it | " }.orEmpty()
     Diagnostics.warn(
       context,
       TAG,
-      diagnosticAttempt?.diagnostic("content process failure")
-        ?: "GeckoView content process failure",
+      activeAttempt?.diagnostic("content process failure")
+        ?: navigationPrefix + "GeckoView content process failure",
     )
     transition(GameSessionActions::onProcessFailure)
     Diagnostics.error(
       context,
       TAG,
-      diagnosticAttempt?.diagnostic(message) ?: message,
+      activeAttempt?.diagnostic(message) ?: navigationPrefix + message,
     )
     scheduleProcessRecovery(context)
   }
