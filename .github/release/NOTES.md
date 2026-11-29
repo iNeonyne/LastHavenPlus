@@ -32,4 +32,4 @@ This release brings the complete beta development line to stable, with further G
 
 - Addon resource bridge tests validate supported page/worker request paths, but actual in-game Lua initialization and addon functionality have not been verified on a physical ARM64 device.
 - No physical-device gameplay, rendering, accessibility or real update-installation test is claimed by CI alone.
-- Addon code runs with the capabilities of its game-page context; importing and enabling third-party addons is a trust decision. See [ADDON_SECURITY.md](../../docs/ADDON_SECURITY.md).
+- Addon code runs with the capabilities of its game-page context; importing and enabling third-party addons is a trust decision. See [ADDON_SECURITY.md](https://github.com/iNeonyne/LastHavenPlus/blob/main/docs/ADDON_SECURITY.md).
