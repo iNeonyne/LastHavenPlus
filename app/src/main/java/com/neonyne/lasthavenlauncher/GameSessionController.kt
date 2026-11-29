@@ -44,6 +44,7 @@ class GameSessionController {
   private val handler = Handler(Looper.getMainLooper())
   private var reloadAttempt by mutableStateOf<GameReloadAttempt?>(null)
   private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
+  private var lastNavigationAttempt: GameNavigationAttempt? = null
   private var reloadTimeout: Runnable? = null
   private var navigationTimeout: Runnable? = null
   private var ignoreLateNavigationCallbacks = false
@@ -192,6 +193,7 @@ class GameSessionController {
     val attempt = GameNavigationAttempt(gameUrl, callbackGate.generation)
     ignoreLateNavigationCallbacks = false
     navigationAttempt = attempt
+    lastNavigationAttempt = attempt
     val timeout = Runnable {
       if (navigationAttempt === attempt && attempt.timeout()) {
         navigationAttempt = null
@@ -311,19 +313,17 @@ class GameSessionController {
 
   private fun handleProcessFailure(context: Context, message: String) {
     if (sessionCrashed) return
-    val attempt = navigationAttempt
-    attempt?.fail()
-    if (reloadAttempt != null || attempt != null) {
-      cancelReload()
-      Diagnostics.warn(
-        context,
-        TAG,
-        attempt?.diagnostic("navigation interrupted by content process failure")
-          ?: "GeckoView reload interrupted by content process failure",
-      )
-    }
+    val activeAttempt = navigationAttempt
+    activeAttempt?.fail()
+    if (reloadAttempt != null || activeAttempt != null) cancelReload()
+    val diagnosticAttempt = activeAttempt ?: lastNavigationAttempt
+    Diagnostics.warn(
+      context,
+      TAG,
+      diagnosticAttempt?.diagnostic("content process failure") ?: "GeckoView content process failure",
+    )
     transition(GameSessionActions::onProcessFailure)
-    Diagnostics.error(context, TAG, attempt?.diagnostic(message) ?: message)
+    Diagnostics.error(context, TAG, diagnosticAttempt?.diagnostic(message) ?: message)
     scheduleProcessRecovery(context)
   }
 
