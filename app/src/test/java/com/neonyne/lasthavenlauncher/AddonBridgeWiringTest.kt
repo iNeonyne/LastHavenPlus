@@ -63,7 +63,9 @@ class AddonBridgeWiringTest {
     assertTrue(reloadBlock.contains("addonBridgeController.refreshSnapshot(requireFresh = true) {"))
     val controller =
       File(sourceRoot, "com/neonyne/lasthavenlauncher/GameSessionController.kt").readText()
-    assertTrue(controller.contains("if (reloadAttempt != null || navigationAttempt != null) return"))
+    assertTrue(
+      controller.contains("if (reloadAttempt != null || navigationAttempt != null) return"),
+    )
     assertTrue(
       controller.contains("reloadAttempt !== attempt") &&
         controller.contains("attempt.navigationRequested") &&
