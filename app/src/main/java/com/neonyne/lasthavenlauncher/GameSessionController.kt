@@ -190,6 +190,10 @@ class GameSessionController {
         navigationAttempt = null
         navigationTimeout = null
         ignoreLateNavigationCallbacks = true
+        reloadTimeout?.let(handler::removeCallbacks)
+        reloadTimeout = null
+        reloadAttempt = null
+        onReloadSuccess = null
         transition { GameSessionActions.onPageStop(it, success = false) }
         Diagnostics.warn(context, TAG, attempt.diagnostic("navigation timed out"))
       }
