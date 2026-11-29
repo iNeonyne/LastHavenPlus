@@ -14,6 +14,28 @@ internal object UpdateManifestPolicy {
     return name
   }
 
+  /**
+   * New clients prefer the versioned asset while keeping [legacyName] at the
+   * historical fixed filename so v2.5.0 clients can still read the manifest.
+   * Older manifests without [versionedName] remain supported.
+   */
+  fun resolveApkAssetName(
+    legacyName: String,
+    versionedName: String?,
+    version: String,
+  ): String {
+    val validatedLegacyName = validatedApkAssetName(legacyName, version)
+    if (versionedName.isNullOrBlank()) return validatedLegacyName
+    check(validatedLegacyName == LEGACY_APK_NAME) {
+      "Update manifest legacy APK name is unexpected"
+    }
+    val validatedVersionedName = validatedApkAssetName(versionedName, version)
+    check(validatedVersionedName != LEGACY_APK_NAME) {
+      "Update manifest versioned APK name is unexpected"
+    }
+    return validatedVersionedName
+  }
+
   fun validateApk(
     schemaVersion: Int,
     manifestVersion: String,
