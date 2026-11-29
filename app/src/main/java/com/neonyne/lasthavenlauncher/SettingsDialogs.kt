@@ -114,8 +114,9 @@ fun SettingsScreen(
   val scope = rememberCoroutineScope()
   val activityStarted = rememberLifecycleStarted(context as? LifecycleOwner)
   val networkTimeLocale = LocalConfiguration.current.locales[0]
-  var selectedDestination by
-    remember { mutableStateOf(SettingsDestination.fromKey(selectedCategory)) }
+  var selectedDestination by remember {
+    mutableStateOf(SettingsDestination.fromKey(selectedCategory))
+  }
   var searchQuery by remember { mutableStateOf("") }
   var serverMenuExpanded by remember { mutableStateOf(false) }
   var pendingServerUrl by remember { mutableStateOf<String?>(null) }
@@ -135,11 +136,12 @@ fun SettingsScreen(
 
   val refreshStorage: suspend () -> Unit = {
     refreshingStorage = true
-    val sizes = withContext(Dispatchers.IO) {
-      val cacheSize = context.cacheDir.directorySizeBytes()
-      val addonSize = java.io.File(context.filesDir, "addons").directorySizeBytes()
-      cacheSize to addonSize
-    }
+    val sizes =
+      withContext(Dispatchers.IO) {
+        val cacheSize = context.cacheDir.directorySizeBytes()
+        val addonSize = java.io.File(context.filesDir, "addons").directorySizeBytes()
+        cacheSize to addonSize
+      }
     cacheBytes = sizes.first
     addonBytes = sizes.second
     refreshingStorage = false
@@ -150,9 +152,10 @@ fun SettingsScreen(
       refreshStorage()
       while (true) {
         refreshingNetwork = true
-        val nextSnapshot = withContext(Dispatchers.IO) {
-          runCatching { usageMeter.networkSnapshot() }.getOrNull()
-        }
+        val nextSnapshot =
+          withContext(Dispatchers.IO) {
+            runCatching { usageMeter.networkSnapshot() }.getOrNull()
+          }
         if (nextSnapshot != null) {
           networkSnapshot = nextSnapshot
           lastNetworkUpdate = System.currentTimeMillis()
@@ -236,8 +239,7 @@ fun SettingsScreen(
                 color =
                   if (accent.id == LauncherThemes.DEFAULT_ACCENT) {
                     LocalLauncherPalette.current.accent
-                  }
-                  else if (LocalLauncherPalette.current.isLight) accent.lightColor
+                  } else if (LocalLauncherPalette.current.isLight) accent.lightColor
                   else accent.color,
                 shape = MaterialTheme.shapes.small,
               ) {}
@@ -390,7 +392,8 @@ fun SettingsScreen(
             Text(
               stringResource(
                 R.string.settings_network_last_updated,
-                java.text.SimpleDateFormat("HH:mm:ss", networkTimeLocale)
+                java.text
+                  .SimpleDateFormat("HH:mm:ss", networkTimeLocale)
                   .format(java.util.Date(updatedAt)),
               ),
               color = LocalLauncherPalette.current.textSecondary,
@@ -428,8 +431,7 @@ fun SettingsScreen(
               Text(
                 if (gameUrl == ALTERNATE_GAME_URL) {
                   stringResource(R.string.settings_game_server_alternate)
-                }
-                else stringResource(R.string.settings_game_server_default),
+                } else stringResource(R.string.settings_game_server_default),
               )
             }
             DropdownMenu(
@@ -526,12 +528,14 @@ fun SettingsScreen(
             clearingCache = true
             cacheCleared = false
             scope.launch {
-              val cleared = withContext(Dispatchers.IO) {
-                runCatching {
-                  context.cacheDir.deleteRecursively()
-                  context.cacheDir.mkdirs()
-                }.getOrDefault(false)
-              }
+              val cleared =
+                withContext(Dispatchers.IO) {
+                  runCatching {
+                      context.cacheDir.deleteRecursively()
+                      context.cacheDir.mkdirs()
+                    }
+                    .getOrDefault(false)
+                }
               clearingCache = false
               cacheCleared = cleared
               refreshStorage()
@@ -712,12 +716,12 @@ private fun SettingsNavigationFrame(
             val query = searchQuery.trim().lowercase()
             val results =
               listOf(
-                SettingsSearchEntry(
+                    SettingsSearchEntry(
                   SettingsDestination.APPEARANCE,
                   stringResource(R.string.settings_theme_section),
                   "theme appearance look",
-                ),
-                SettingsSearchEntry(
+                  ),
+                  SettingsSearchEntry(
                   SettingsDestination.APPEARANCE,
                   stringResource(R.string.settings_accent_section),
                   "accent custom colour color",
@@ -781,8 +785,9 @@ private fun SettingsNavigationFrame(
                   SettingsDestination.ADVANCED,
                   stringResource(R.string.settings_open_diagnostics),
                   "diagnostics logs troubleshooting",
-                ),
-              ).filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
+                  ),
+                )
+                .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
             if (results.isEmpty()) {
               Text(
                 stringResource(R.string.settings_search_no_results),
