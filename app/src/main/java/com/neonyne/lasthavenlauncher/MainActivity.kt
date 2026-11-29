@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
+    // Establish the app-wide immersive invariant before the first Compose frame can be drawn.
+    applyAppWindowUi(AppWindowPolicy.initialState())
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
       AppWindowPolicy.onInsetsChanged(
           appliedUiState,
