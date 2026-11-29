@@ -14,6 +14,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebRequestError
 
 private const val TAG = "LastHavenLauncher"
+private const val BRIDGE_PREPARATION_TIMEOUT_MS = 30_000L
 
 /**
  * Owns the GeckoView game session lifecycle: lazy runtime acquisition, session creation/open,
@@ -113,7 +114,7 @@ class GameSessionController {
     reloadTimeout?.let(handler::removeCallbacks)
     val timeout = Runnable { action() }
     reloadTimeout = timeout
-    handler.postDelayed(timeout, RELOAD_TIMEOUT_MS)
+    handler.postDelayed(timeout, BRIDGE_PREPARATION_TIMEOUT_MS)
   }
 
   private fun navigateReload(
@@ -122,7 +123,7 @@ class GameSessionController {
     onSessionReady: (GeckoSession) -> Unit,
     onSuccess: () -> Unit,
   ) {
-    // Bridge installation and snapshot work can outlive a timeout, URL change or disposal.
+    // Bridge installation and snapshot work can outlive its preparation deadline, URL change or disposal.
     if (reloadAttempt !== attempt || attempt.navigationRequested || navigationAttempt != null) {
       return
     }
@@ -140,8 +141,8 @@ class GameSessionController {
       onSessionReady(gameSession)
       onReloadSuccess = onSuccess
       attempt.requestNavigation(callbackGate.generation)
-      // Stop an earlier document load only for an explicit reload; timeout never destroys a
-      // session.
+      // Stop an earlier document load only for an explicit reload; navigation itself has no
+      // fixed deadline and never destroys a healthy session.
       if (decision == GameSessionReloadDecision.ReloadInPlace) gameSession.stop()
       beginNavigation(context, attempt.url) {
         gameSession.load(
