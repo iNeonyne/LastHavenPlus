@@ -27,23 +27,23 @@ class AddonBridgeInstallFailureTest {
     assertTrue(
       "runtime initialization failure must fail closed",
       ensureInstalled.contains(
-        "\"Addon bridge runtime initialization failed: \${error.message}\""
+        "\"bridge runtime_failed\"",
       ) &&
         ensureInstalled
-          .substringAfter("\"Addon bridge runtime initialization failed: \${error.message}\"")
+          .substringAfter("\"bridge runtime_failed\"")
           .substringBefore("val installation =")
           .contains("completeInstallation(false)"),
     )
     assertTrue(
       "ensureBuiltIn failure must fail closed",
-      ensureInstalled.contains("\"Addon bridge extension install failed: \${error.message}\"") &&
+      ensureInstalled.contains("\"bridge install_failed\"") &&
         ensureInstalled
-          .substringAfter("\"Addon bridge extension install failed: \${error.message}\"")
+          .substringAfter("\"bridge install_failed\"")
           .substringBefore("installation.accept(")
           .contains("completeInstallation(false)"),
     )
     val acceptBlock = ensureInstalled.substringAfter("installation.accept(")
-    val rejectionBlock = acceptBlock.substringAfter("{ error ->")
+    val rejectionBlock = acceptBlock.substringAfter("{ _ ->")
     assertTrue(
       "rejected installation must fail closed",
       rejectionBlock.contains("completeInstallation(false)"),
@@ -51,12 +51,12 @@ class AddonBridgeInstallFailureTest {
     assertTrue(
       "a null extension result must fail closed",
       acceptBlock.contains("extension == null") &&
-        acceptBlock.contains("\"Addon bridge extension install returned no extension\""),
+        acceptBlock.contains("\"bridge missing_extension\""),
     )
     assertTrue(
       "delegate registration failure must fail closed",
       acceptBlock.contains(
-        "\"Addon bridge message delegate registration failed: \${error.message}\""
+        "\"bridge delegate_failed\"",
       ),
     )
 

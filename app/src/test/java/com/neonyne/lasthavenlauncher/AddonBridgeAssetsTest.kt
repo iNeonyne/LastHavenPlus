@@ -29,7 +29,7 @@ class AddonBridgeAssetsTest {
     val manifest = File(assetsDir, "extensions/addon-bridge/manifest.json").readText()
     assertTrue(manifest.contains("\"id\": \"${AddonBridgePolicy.BRIDGE_EXTENSION_ID}\""))
     assertTrue(manifest.contains("\"manifest_version\": 2"))
-    assertTrue(manifest.contains("\"version\": \"0.5.1\""))
+    assertTrue(manifest.contains("\"version\": \"0.5.2\""))
     assertTrue(manifest.contains("\"run_at\": \"document_start\""))
     assertTrue(manifest.contains("\"https://lasthavens.com/play\""))
     assertTrue(manifest.contains("\"https://lasthavens.com/play/\""))

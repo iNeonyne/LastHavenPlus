@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class SettingsDestination(
@@ -339,6 +341,8 @@ fun DiagnosticsScreen(
   context: Context,
   onBack: () -> Unit,
 ) {
+  val scope = rememberCoroutineScope()
+  var sharing by remember { mutableStateOf(false) }
   val log = remember(context.applicationContext) { DiagnosticsLog(context.applicationContext) }
   var state by
     remember(log) {
@@ -350,7 +354,7 @@ fun DiagnosticsScreen(
     if (currentState is DiagnosticsState.Loading) state = log.execute(currentState.action)
   }
 
-  val busy = currentState is DiagnosticsState.Loading
+  val busy = sharing || currentState is DiagnosticsState.Loading
   val displayText =
     when (currentState) {
       is DiagnosticsState.Loading ->
@@ -360,7 +364,7 @@ fun DiagnosticsScreen(
             DiagnosticsAction.CLEAR -> R.string.diagnostics_clearing
           },
         )
-      is DiagnosticsState.Loaded -> currentState.content
+      is DiagnosticsState.Loaded -> currentState.displayText
       DiagnosticsState.Cleared -> stringResource(R.string.diagnostics_cleared)
       is DiagnosticsState.Failed ->
         stringResource(
@@ -415,19 +419,29 @@ fun DiagnosticsScreen(
       }
       Button(
         onClick = {
-          val content = (state as? DiagnosticsState.Loaded)?.content ?: return@Button
-          val share =
-            Intent(Intent.ACTION_SEND).apply {
-              type = "text/plain"
-              putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.diagnostics_share_subject))
-              putExtra(Intent.EXTRA_TEXT, content)
+          if (!sharing && state is DiagnosticsState.Loaded) {
+            sharing = true
+            scope.launch {
+              try {
+                val share = withContext(Dispatchers.IO) { Diagnostics.shareIntent(context) }
+                context.startActivity(
+                  Intent.createChooser(
+                    share,
+                    context.getString(R.string.diagnostics_share_chooser),
+                  ),
+                )
+              } catch (_: java.io.IOException) {
+                state = DiagnosticsState.Failed(DiagnosticsAction.READ)
+              } catch (_: SecurityException) {
+                state = DiagnosticsState.Failed(DiagnosticsAction.READ)
+              } finally {
+                sharing = false
+              }
             }
-          context.startActivity(
-            Intent.createChooser(share, context.getString(R.string.diagnostics_share_chooser)),
-          )
+          }
         },
         modifier = Modifier.fillMaxWidth(),
-        enabled = currentState is DiagnosticsState.Loaded,
+        enabled = !busy && currentState is DiagnosticsState.Loaded,
       ) {
         Text(stringResource(R.string.diagnostics_share))
       }

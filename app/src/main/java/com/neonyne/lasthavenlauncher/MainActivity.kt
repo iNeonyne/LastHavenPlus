@@ -348,6 +348,7 @@ private fun LastHavenApp(
         snapshotProvider = { addonLibraryRepository.readLibrary() },
         payloadProvider = AddonRuntimePayloadProvider(addonLibraryRepository),
         worker = addonBridgeExecutor,
+        reportDiagnostic = { detail -> gameSessionController.recordDiagnostic(context, detail) },
       )
     }
 
