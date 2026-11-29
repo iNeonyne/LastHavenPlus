@@ -81,7 +81,7 @@ fun AddonManagerScreen(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           stringResource(R.string.addon_manager_title),
-          color = DesignTokens.frost,
+          color = LocalLauncherPalette.current.accent,
           style = MaterialTheme.typography.labelSmall,
         )
         Text(
