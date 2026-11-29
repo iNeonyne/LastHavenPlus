@@ -306,7 +306,11 @@ fun SettingsScreen(
           }
         }
         PageSection(title = stringResource(R.string.settings_application_section)) {
-          Text(stringResource(R.string.app_name), color = DesignTokens.textPrimary, fontWeight = FontWeight.SemiBold)
+          Text(
+            stringResource(R.string.app_name),
+            color = DesignTokens.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+          )
           Text(stringResource(R.string.settings_game_engine), color = DesignTokens.textSecondary)
           Text(
             stringResource(R.string.settings_passkeys_unavailable),
