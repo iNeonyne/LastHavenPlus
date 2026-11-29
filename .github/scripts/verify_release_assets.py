@@ -68,8 +68,12 @@ def validate_release_assets(
     if not isinstance(manifest, dict) or manifest.get("version") != version:
         raise ValueError("update manifest version must match the release tag")
     apk = manifest.get("apk")
-    if not isinstance(apk, dict) or apk.get("name") != expected_apk:
-        raise ValueError(f"update manifest must reference {expected_apk}")
+    if not isinstance(apk, dict):
+        raise ValueError("update manifest APK entry must be an object")
+    if apk.get("name") != COMPATIBILITY_APK:
+        raise ValueError("update manifest legacy APK name must preserve the v2.5.0 lookup")
+    if apk.get("versionedName") != expected_apk:
+        raise ValueError(f"update manifest must reference versioned APK {expected_apk}")
     if type(apk.get("size")) is not int or apk["size"] != versioned_size:
         raise ValueError("update manifest APK size must match the published APKs")
     sha256 = apk.get("sha256")
