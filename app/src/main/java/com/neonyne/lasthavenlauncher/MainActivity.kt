@@ -326,13 +326,28 @@ private fun LastHavenApp(
     )
   }
   var reduceMotion by remember {
-    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, SettingsPreferencePolicy.DEFAULT_REDUCE_MOTION))
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_REDUCE_MOTION,
+        SettingsPreferencePolicy.DEFAULT_REDUCE_MOTION,
+      ),
+    )
   }
   var confirmAddonEnable by remember {
-    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE))
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE,
+        SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE,
+      ),
+    )
   }
   var keepScreenAwake by remember {
-    mutableStateOf(preferences.getBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE))
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE,
+        SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE,
+      ),
+    )
   }
 
   var navigation by remember { mutableStateOf(LauncherNavigationState()) }
@@ -526,19 +541,27 @@ private fun LastHavenApp(
               fadeIn(
                 animationSpec =
                   tween(
-                durationMillis = OverlayMotionPolicy.fadeInMillis(
-                  SettingsPreferencePolicy.effectiveAnimatorDurationScale(animatorDurationScale, reduceMotion),
-                ),
-              ),
+                    durationMillis =
+                      OverlayMotionPolicy.fadeInMillis(
+                        SettingsPreferencePolicy.effectiveAnimatorDurationScale(
+                          animatorDurationScale,
+                          reduceMotion,
+                        ),
+                      ),
+                  ),
               ),
             exit =
               fadeOut(
                 animationSpec =
                   tween(
-                durationMillis = OverlayMotionPolicy.fadeOutMillis(
-                  SettingsPreferencePolicy.effectiveAnimatorDurationScale(animatorDurationScale, reduceMotion),
-                ),
-              ),
+                    durationMillis =
+                      OverlayMotionPolicy.fadeOutMillis(
+                        SettingsPreferencePolicy.effectiveAnimatorDurationScale(
+                          animatorDurationScale,
+                          reduceMotion,
+                        ),
+                      ),
+                  ),
               ),
           ) {
             GameMenuScreen(
@@ -565,19 +588,31 @@ private fun LastHavenApp(
           usageMeter = usageMeter,
           reduceMotion = reduceMotion,
           onReduceMotionChange = { enabled ->
-            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled).commit()) {
+            val saved =
+              preferences.edit()
+                .putBoolean(SettingsPreferencePolicy.KEY_REDUCE_MOTION, enabled)
+                .commit()
+            if (saved) {
               reduceMotion = enabled
             }
           },
           confirmAddonEnable = confirmAddonEnable,
           onConfirmAddonEnableChange = { enabled ->
-            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled).commit()) {
+            val saved =
+              preferences.edit()
+                .putBoolean(SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE, enabled)
+                .commit()
+            if (saved) {
               confirmAddonEnable = enabled
             }
           },
           keepScreenAwake = keepScreenAwake,
           onKeepScreenAwakeChange = { enabled ->
-            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled).commit()) {
+            val saved =
+              preferences.edit()
+                .putBoolean(SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE, enabled)
+                .commit()
+            if (saved) {
               keepScreenAwake = enabled
             }
           },
