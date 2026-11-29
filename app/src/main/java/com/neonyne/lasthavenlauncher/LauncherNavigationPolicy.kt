@@ -18,6 +18,9 @@ internal data class LauncherNavigationState(
 internal object LauncherNavigationPolicy {
   private val validReturnTargets = setOf(Screen.Game, Screen.Home, Screen.Settings)
 
+  /** Diagnostics is additionally reachable from the Update screen's connection check. */
+  private val validDiagnosticsReturnTargets = validReturnTargets + Screen.Update
+
   /**
    * Android Back behavior, identical to prior beta: Back on the game screen toggles the overlay,
    * Back on a settings-family screen returns to its recorded return destination, Back on the Addon
@@ -63,12 +66,17 @@ internal object LauncherNavigationPolicy {
     )
   }
 
-  fun openDiagnostics(state: LauncherNavigationState): LauncherNavigationState {
-    if (state.screen == Screen.Diagnostics) return state
+  fun openDiagnostics(
+    state: LauncherNavigationState,
+    returnTo: Screen,
+  ): LauncherNavigationState {
+    if (state.screen == Screen.Diagnostics || returnTo !in validDiagnosticsReturnTargets) {
+      return state
+    }
     return state.copy(
       screen = Screen.Diagnostics,
       menuVisible = false,
-      diagnosticsReturnScreen = state.screen,
+      diagnosticsReturnScreen = returnTo,
     )
   }
 

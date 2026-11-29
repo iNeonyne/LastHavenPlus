@@ -26,7 +26,7 @@ class SessionLifecycleHostTest {
     navigation = LauncherNavigationPolicy.openAddonManager(navigation, Screen.Game)
     host.updateSession(host.currentSession)
     navigation = LauncherNavigationPolicy.returnToGame(navigation)
-    navigation = LauncherNavigationPolicy.openDiagnostics(navigation)
+    navigation = LauncherNavigationPolicy.openDiagnostics(navigation, Screen.Game)
     host.updateSession(host.currentSession)
     navigation = LauncherNavigationPolicy.popToReturn(navigation)
     navigation = LauncherNavigationPolicy.openUpdate(navigation, Screen.Game)
