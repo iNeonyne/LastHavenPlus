@@ -33,7 +33,7 @@ The application ID and established release-signing identity are preserved so exi
 - Enables HTTP cleartext traffic. HTTP is unencrypted; JavaScript, file, data and custom schemes may execute code, expose local content or invoke platform behavior depending on platform support.
 - Provides a native Android launcher shell with searchable six-section Settings, six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
 - Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
-- Uses an app-private GeckoView browser profile with bounded navigation timeouts and limited automatic recovery after content-process termination.
+- Uses an app-private GeckoView browser profile; navigation waits for GeckoView's success or failure callbacks without a fixed deadline, while addon-bridge preparation and automatic content-process recovery remain bounded.
 - Provides user-initiated app update checks and Android package-installer handoff.
 - Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
 - Provides debug-build-only, read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
