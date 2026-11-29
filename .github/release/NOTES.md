@@ -1,39 +1,35 @@
-# LastHavenPlus v2.5.0 — Addon Manager Phase B
+# LastHavenPlus v2.6.0 — Addon runtime and updater reliability
 
-This release expands the native Addon Manager with a GeckoView-integrated resource bridge, improves game navigation and updater feedback, and updates the embedded browser engine to Mozilla GeckoView 161.
+This release brings the complete beta development line to stable, with further GeckoView addon-runtime integration, a compact landscape UI, stronger session lifecycle handling and updater/release hardening.
 
 ## New features
 
-- **Addon Manager Phase B:** Continue managing addons from the in-game overlay without replacing the active game session.
-- **Addon resource bridge:** Add bounded, validated addon resource delivery through GeckoView extension APIs, including XHR and Worker interception for supported game resources.
-- **Safer addon management:** Confirm before replacing existing addon folders, preserve the current library when an import is cancelled, and show clearer import and operation progress.
-- **Alternate game server:** Choose the first-party alternate server. Both first-party hosts launch at `/play`.
-- **Updater feedback:** Show download progress and retry feedback, with safer cleanup and fallback behavior.
-- **Browser engine:** Upgrade to Mozilla GeckoView 161.
+- **Addon runtime integration:** Validate addon TOC load entries and expose supported addon resources through the game's manifest and WebVFS request paths.
+- **Page and worker resource delivery:** Support bounded fetch() and XHR interception, including revision-bound worker reads and compatibility with the game's pthread worker contract.
+- **Safer addon bridge:** Add startup handshake and reconnect recovery, bounded native messages, safe addon folder/path validation, and clearer runtime availability diagnostics.
+- **Landscape UI:** Redesign launcher and settings surfaces for compact wide layouts.
+- **Diagnostics and usage:** Improve network/storage usage visibility, move diagnostics log I/O off the Compose main thread, and redact URL user-info and standalone bearer credentials.
+- **Game session reliability:** Ignore callbacks from replaced GeckoView sessions and improve explicit reload completion behavior.
 
-## Bug fixes and reliability
+## Updater and release reliability
 
-- Restrict game navigation to verified first-party origins while allowing the main domain and its subdomains.
-- Disconnect stale addon bridge ports when the game session changes.
-- Refresh addon bridge snapshots after library changes and clearly indicate when a game reload is required.
-- Improve launcher navigation and Back handling while preserving the active GeckoSession.
-- Add bounded validation and tests for addon bridge payloads, XHR/Worker resource interception, and updater behavior.
-
-## Small changes
-
-- Include updated third-party license notices and a GeckoView `about:license` inventory.
-- Improve diagnostics, localization resources and launcher feedback.
+- Add storage preflight and clearer actionable low-storage feedback.
+- Improve installer handoff recovery and safe cleanup of obsolete verified APKs.
+- Harden update-manifest diagnostics and verify full APK downloads while streaming.
+- Publish a versioned ARM64 APK together with an identical lasthavenplus-arm64.apk compatibility alias.
+- Keep apk.name on the legacy alias for v2.5.0 clients and provide apk.versionedName for newer clients.
+- Keep the full signed APK mandatory; differential updates remain optional and fall back to the full APK if patch validation or generation fails.
 
 ## Compatibility
 
 - Android 10 (API 29) or newer.
-- ARM64 devices only (`arm64-v8a`).
+- ARM64 devices only (arm64-v8a).
 - Mozilla GeckoView 161.
-- Existing application ID and established release signing identity are preserved.
-- GeckoView uses a separate browser profile; you may need to sign in to the game again after upgrading.
+- Existing application ID com.neonyne.lasthavenlauncher and established release-signing identity are preserved.
+- GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
 
 ## Known limitations
 
-- The Addon Manager's enabled state is a saved local preference; it is not proof that an addon is active in the game.
-- Automated tests cover bridge behavior and resource delivery, but actual in-game Lua initialization and addon functionality have not been verified on a physical device.
-- No physical ARM64 device testing is claimed for this release. Automated CI does not replace testing gameplay, rendering, accessibility, and addon behavior on hardware.
+- Addon resource bridge tests validate supported page/worker request paths, but actual in-game Lua initialization and addon functionality have not been verified on a physical ARM64 device.
+- No physical-device gameplay, rendering, accessibility or real update-installation test is claimed by CI alone.
+- Addon code runs with the capabilities of its game-page context; importing and enabling third-party addons is a trust decision. See [ADDON_SECURITY.md](../../docs/ADDON_SECURITY.md).
