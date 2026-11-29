@@ -31,7 +31,7 @@ internal class AddonBridgeController(
   private val payloadProvider: AddonRuntimePayloadProvider,
   private val worker: Executor,
   private val reportDiagnostic: (String) -> Unit,
-) {
+) : WorkerDiagnosticsProvider {
   private data class PendingPortRequest(
     val port: WebExtension.Port,
     val generation: Long,
@@ -242,7 +242,7 @@ internal class AddonBridgeController(
   }
 
   /** Requests one bounded worker diagnostics snapshot from the connected game page. */
-  fun requestWorkerDiagnostics(onResult: (WorkerDiagnosticsSnapshot?) -> Unit) {
+  override fun requestWorkerDiagnostics(onResult: (WorkerDiagnosticsSnapshot?) -> Unit) {
     if (gameSession == null || connectedPorts.isEmpty()) {
       onResult(null)
       return
