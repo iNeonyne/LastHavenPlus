@@ -567,6 +567,7 @@ jobs:
           tag_name: ${{ needs.build.outputs.release_tag }}
           name: LastHavenPlus ${{ needs.build.outputs.release_tag }}
           body_path: .github/release/NOTES.md
+          # Explicit [publish] on the main commit message promotes the verified release; otherwise keep it as a draft.
           draft: ${{ !contains(github.event.head_commit.message, '[publish]') }}
           files: release-assets/*
           fail_on_unmatched_files: true
