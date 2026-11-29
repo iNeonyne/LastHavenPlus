@@ -460,14 +460,7 @@ private fun LastHavenApp(
       LauncherNavigationPolicy.isGameplay(navigation.screen),
       LauncherNavigationPolicy.isImmersiveGameplay(navigation.screen, navigation.menuVisible),
     )
-  val effectiveGameplayUiState = gameplayUiState
-  SideEffect {
-    onGameplayUiChanged(
-      gameplayUiState.copy(
-        // The Activity boundary consumes this policy when applying the keep-screen-on flag.
-      ),
-    )
-  }
+  SideEffect { onGameplayUiChanged(gameplayUiState.copy(keepScreenAwake = keepScreenAwake)) }
   DisposableEffect(Unit) {
     onDispose { onGameplayUiChanged(GameplayUiState.Chrome) }
   }
