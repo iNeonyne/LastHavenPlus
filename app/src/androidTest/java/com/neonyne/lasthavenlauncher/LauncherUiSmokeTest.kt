@@ -183,7 +183,6 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
-    compose.onNodeWithText("Default — lasthavens.com").performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)
@@ -224,6 +223,7 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Royal Gold").performClick()
+    compose.onNodeWithText("Violet").performScrollTo()
     compose.onNodeWithText("Violet").performClick()
     assertEquals(listOf("royal-gold"), themes)
     assertEquals(listOf("violet"), accents)
