@@ -48,7 +48,6 @@ internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
 internal const val ALTERNATE_GAME_URL = "https://alt.lasthavens.com/play"
 private const val PREFERENCES_NAME = UpdateFileCleanup.PREFERENCES_NAME
 private const val KEY_GAME_URL = "game_url"
-private const val KEY_SETTINGS_CATEGORY = "settings_selected_category"
 private const val KEY_PENDING_UPDATE_URI = UpdateFileCleanup.KEY_PENDING_UPDATE_URI
 private const val KEY_INSTALLER_HANDOFF_APK_NAME = UpdateFileCleanup.KEY_INSTALLER_HANDOFF_APK_NAME
 private const val KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME =
@@ -376,7 +375,7 @@ private fun LastHavenApp(
     )
   }
   var selectedSettingsCategory by remember {
-    mutableStateOf(preferences.getString(KEY_SETTINGS_CATEGORY, "appearance") ?: "appearance")
+    mutableStateOf(SettingsCategoryPolicy.restore { preferences.getString(it, null) })
   }
 
   var navigation by remember { mutableStateOf(LauncherNavigationState()) }
@@ -659,9 +658,11 @@ private fun LastHavenApp(
             },
             selectedCategory = selectedSettingsCategory,
             onSelectedCategoryChange = { selected ->
-              if (preferences.edit().putString(KEY_SETTINGS_CATEGORY, selected).commit()) {
-                selectedSettingsCategory = selected
-              }
+              val persisted =
+                SettingsCategoryPolicy.persist(selected) { key, value ->
+                  preferences.edit().putString(key, value).commit()
+                }
+              if (persisted != null) selectedSettingsCategory = persisted
             },
             onOpenAddonManager = {
               navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
