@@ -266,8 +266,7 @@ internal class AddonBridgeController(
           JSONObject().put("type", "workerDiagnosticsRequest").put("requestId", requestId),
         )
         posted = true
-      } catch (_: Exception) {
-      }
+      } catch (_: Exception) {}
     }
     if (!posted) completeWorkerDiagnostics(null)
   }

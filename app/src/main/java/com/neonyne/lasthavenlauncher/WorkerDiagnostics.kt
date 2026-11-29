@@ -2,8 +2,8 @@ package com.neonyne.lasthavenlauncher
 
 /**
  * Bounded, parsed view of the addon worker diagnostics snapshot relayed from the game page
- * (issue #293). Every field is clamped to safe ranges; values the runtime cannot observe
- * reliably (Emscripten pthread occupancy) are never surfaced as measured state.
+ * (issue #293). Every field is clamped to safe ranges; values the runtime cannot observe reliably
+ * (Emscripten pthread occupancy) are never surfaced as measured state.
  */
 internal data class WorkerDiagnosticsSnapshot(
   val liveWorkers: Long,
@@ -37,8 +37,8 @@ internal data class WorkerDiagnosticsEntry(
 )
 
 /**
- * Strict allowlist parser for worker diagnostics snapshots. The snapshot crosses the addon
- * bridge from the page world, so only known primitive fields are accepted and every value is
+ * Strict allowlist parser for worker diagnostics snapshots. The snapshot crosses the addon bridge
+ * from the page world, so only known primitive fields are accepted and every value is
  * bounds-checked before display.
  */
 internal object WorkerDiagnosticsParser {

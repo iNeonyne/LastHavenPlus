@@ -48,14 +48,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private enum class SettingsDestination(
   val titleRes: Int,
@@ -341,7 +341,7 @@ private fun SettingsNavigationFrame(
 }
 
 @Composable
-fun DiagnosticsScreen(
+internal fun DiagnosticsScreen(
   context: Context,
   onBack: () -> Unit,
   workerDiagnosticsController: AddonBridgeController? = null,
@@ -542,7 +542,7 @@ private fun WorkerDiagnosticsSection(controller: AddonBridgeController) {
             R.string.worker_diagnostics_mask,
             stringResource(
               if (current.maskShared) R.string.worker_diagnostics_shared_yes
-              else R.string.worker_diagnostics_shared_no
+              else R.string.worker_diagnostics_shared_no,
             ),
             current.maskBytes,
             current.maxMaskBytes,
@@ -572,7 +572,8 @@ private fun WorkerDiagnosticsSection(controller: AddonBridgeController) {
         } else {
           current.workers.forEach { worker ->
             val upSeconds = (current.capturedAtMs - worker.createdAtMs).coerceAtLeast(0L) / 1000L
-            val changedSeconds = (current.capturedAtMs - worker.lastChangeMs).coerceAtLeast(0L) / 1000L
+            val changedSeconds =
+              (current.capturedAtMs - worker.lastChangeMs).coerceAtLeast(0L) / 1000L
             Text(
               stringResource(
                 R.string.worker_diagnostics_worker_row,
