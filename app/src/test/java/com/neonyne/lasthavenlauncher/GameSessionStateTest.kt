@@ -283,4 +283,39 @@ class GameSessionStateTest {
         .presentation,
     )
   }
+
+  @Test
+  fun `onLoadError records the category and code`() {
+    val recorded =
+      GameSessionActions.onLoadError(state(), GameLoadErrorCategory.Network, code = 215)
+    assertEquals(GameLoadErrorCategory.Network, recorded.loadErrorCategory)
+    assertEquals(215, recorded.loadErrorCode)
+  }
+
+  @Test
+  fun `page start and successful page stop clear the recorded load error`() {
+    val failed = GameSessionActions.onLoadError(state(), GameLoadErrorCategory.Security, 10)
+    val restarted = GameSessionActions.onPageStart(failed)
+    assertNull(restarted.loadErrorCategory)
+    assertNull(restarted.loadErrorCode)
+    val stopped = GameSessionActions.onPageStop(failed, success = true)
+    assertNull(stopped.loadErrorCategory)
+    assertNull(stopped.loadErrorCode)
+  }
+
+  @Test
+  fun `failed page stop preserves the recorded load error`() {
+    val failed = GameSessionActions.onLoadError(state(), GameLoadErrorCategory.Network, 215)
+    val stopped = GameSessionActions.onPageStop(failed, success = false)
+    assertEquals(GameLoadErrorCategory.Network, stopped.loadErrorCategory)
+    assertEquals(215, stopped.loadErrorCode)
+  }
+
+  @Test
+  fun `process failure reload clearing and session reset clear the recorded load error`() {
+    val failed = GameSessionActions.onLoadError(state(), GameLoadErrorCategory.Server, 7)
+    assertNull(GameSessionActions.onProcessFailure(failed).loadErrorCategory)
+    assertNull(GameSessionActions.onReloadCleared(failed).loadErrorCode)
+    assertNull(GameSessionActions.onSessionReset(failed).loadErrorCode)
+  }
 }
