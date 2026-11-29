@@ -45,7 +45,7 @@ jobs:
             "agent:chaty"
             "agent:vibe"
             "agent:ib"
-            "agent:coderabbit"
+            "coderabbit:fix"
             "agent:review"
           )
           OWNER_LABELS_JSON="$(printf '%s\n' "${OWNER_LABELS[@]}" | jq -R . | jq -s .)"
@@ -92,7 +92,7 @@ jobs:
           ensure_label "agent:chaty" "0052cc" "Owned or coordinated by Chaty."
           ensure_label "agent:vibe" "5319e7" "Explicitly assigned to Vibe; implementation may start within scope."
           ensure_label "agent:ib" "1d76db" "Explicitly assigned to IB; implementation may start within scope."
-          ensure_label "agent:coderabbit" "8250df" "Explicitly assigned to CodeRabbit for review only; requires explicit owner authorization."
+          ensure_label "coderabbit:fix" "8250df" "Explicitly assigned to CodeRabbit for requested fixes and review; requires explicit owner authorization."
           ensure_label "agent:review" "fbca04" "Submitted for Chaty's review and integration."
           ensure_label "agent:blocked" "d93f0b" "Historical closure marker for issues closed without successful merging."
 
@@ -126,7 +126,7 @@ jobs:
                 agent:chaty) color="0052cc" ;;
                 agent:vibe) color="5319e7" ;;
                 agent:ib) color="1d76db" ;;
-                agent:coderabbit) color="8250df" ;;
+                coderabbit:fix) color="8250df" ;;
                 agent:review) color="fbca04" ;;
                 agent:blocked) color="d93f0b" ;;
               esac
