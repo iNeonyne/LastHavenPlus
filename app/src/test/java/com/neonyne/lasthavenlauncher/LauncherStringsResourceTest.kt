@@ -2,6 +2,7 @@ package com.neonyne.lasthavenlauncher
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -107,11 +108,13 @@ class LauncherStringsResourceTest {
     assertTrue("No default-locale fallback strings were marked", fallbackNames.isNotEmpty())
 
     val translatedResources =
-      resourcesRoot.listFiles().orEmpty().filter { it.isDirectory && it.name.startsWith("values-") }
+      resourcesRoot.listFiles().orEmpty()
+        .filter { it.isDirectory && it.name.startsWith("values-") }
     translatedResources.forEach { directory ->
       val stringsFile = File(directory, "strings.xml")
       if (!stringsFile.isFile) return@forEach
-      val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stringsFile)
+      val document =
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stringsFile)
       val nodes = document.getElementsByTagName("string")
       for (index in 0 until nodes.length) {
         val element = nodes.item(index) as org.w3c.dom.Element
