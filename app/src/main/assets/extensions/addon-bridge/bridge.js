@@ -237,6 +237,7 @@
   const BOOTSTRAP_BLOCKED_REASONS = new Set([
     "missingDependencies",
     "dependencyCycle",
+    "invalidToc",
     "payloadTooLarge"
   ]);
 

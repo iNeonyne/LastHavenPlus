@@ -116,7 +116,7 @@
       if (!isPlainObject(entry) ||
           typeof entry.folder !== "string" ||
           typeof entry.reason !== "string" ||
-          ["missingDependencies", "dependencyCycle", "payloadTooLarge"].includes(entry.reason) ===
+          ["missingDependencies", "dependencyCycle", "payloadTooLarge", "invalidToc"].includes(entry.reason) ===
             false) {
         return null;
       }
@@ -315,7 +315,7 @@
             skipped.push({
               folder: entry.folder,
               path: path,
-              reason: "unsupportedType"
+              reason: extension === "lua" || extension === "xml" ? "gameResource" : "unsupportedType"
             });
             continue;
           }

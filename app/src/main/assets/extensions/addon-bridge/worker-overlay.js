@@ -1,6 +1,6 @@
 "use strict";
 
-// Worker overlay for the Addon Manager runtime.
+
 
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
@@ -246,8 +246,7 @@
       } catch (error) {
         return nativeFetch.call(self, input, init);
       }
-      // Route addon-file fetches through the existing worker XHR forwarder. This keeps
-      // payload validation and byte/range serving in the page bridge instead of duplicating it.
+      
       let addonCandidate = false;
       if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
         const rawPath = url.pathname.startsWith("/game/")
@@ -393,7 +392,7 @@
       return { ok: false, reason: "url-chars" };
     }
 
-    // Reject traversal before URL normalization removes dot segments.
+    // Reject traversal.
     const withoutQueryOrHash = rawUrl.split(/[?#]/, 1)[0];
     const schemeSeparator = withoutQueryOrHash.indexOf("://");
     const pathStart = schemeSeparator === -1
@@ -608,7 +607,7 @@
           }
         }
       } catch (error) {
-        /* masking must never break the underlying read */
+        
       }
       return result;
     };
@@ -636,7 +635,7 @@
           }
         }
       } catch (error) {
-        /* wrapping must never break the original assignment */
+        
       }
       return result;
     };
@@ -1238,21 +1237,21 @@
         entry.port.close();
       }
     } catch (error) {
-      /* port already closed */
+      
     }
     try {
       entry.instance.removeEventListener("message", entry.onMessage);
       entry.instance.removeEventListener("error", entry.onError);
       entry.instance.removeEventListener("messageerror", entry.onError);
     } catch (error) {
-      /* listeners already removed */
+      
     }
     try {
       if (entry.blobUrl) {
         global.URL.revokeObjectURL(entry.blobUrl);
       }
     } catch (error) {
-      /* blob URL already revoked */
+      
     }
     entry.blobUrl = null;
     entry.port = null;
@@ -1261,7 +1260,7 @@
       try {
         entry.instance.terminate();
       } catch (error) {
-        /* worker already terminated */
+        
       }
     }
   }
@@ -1453,8 +1452,7 @@
       try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
-    // The bridge publishes one immutable page clone per revision. Bind boot metadata
-    // and file reads to that clone without copying the addon library into the worker.
+    // Bind reads to boot revision.
     const prepareBoot = async function () {
       if (entry.tornDown) return;
       try {
@@ -1492,7 +1490,7 @@
   function PatchedWorker(rawUrl, options) {
     let candidateUrl;
     try {
-      // The reference XPI stringifies URL objects as well as string inputs before resolving.
+      
       candidateUrl = String(rawUrl);
     } catch (error) {
       return new NativeWorker(rawUrl, options);

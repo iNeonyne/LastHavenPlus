@@ -46,7 +46,7 @@ object AddonArchive {
   const val MAX_ADDONS_PER_ARCHIVE = 256
   const val MAX_LIBRARY_BYTES = AddonLimits.MAX_LIBRARY_BYTES
 
-  private data class TocMetadata(
+  internal data class TocMetadata(
     val title: String,
     val version: String,
     val interfaceVersion: String,
@@ -364,10 +364,13 @@ object AddonArchive {
     }
   }
 
-  private fun parseToc(text: String): TocMetadata {
+  internal fun parseToc(text: String): TocMetadata {
     val values = mutableMapOf<String, String>()
     for (line in text.lineSequence()) {
-      val match = Regex("^##\\s*([^:]+):\\s*(.*)$").find(line) ?: continue
+      val header = line.trim().removePrefix("\uFEFF").trimStart()
+      if (!header.startsWith("##")) continue
+      val match = Regex("^##\\s*([^:]+):\\s*(.*)$").find(header)
+      require(match != null && match.groupValues[1].isNotBlank()) { "Malformed TOC metadata." }
       values[match.groupValues[1].trim().lowercase(Locale.ROOT)] = match.groupValues[2].trim()
     }
     fun clean(value: String?): String =
