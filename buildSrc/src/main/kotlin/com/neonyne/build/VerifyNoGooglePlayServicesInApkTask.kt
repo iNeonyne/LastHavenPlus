@@ -1,0 +1,115 @@
+package com.neonyne.build
+
+import java.io.File
+import java.util.zip.ZipFile
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
+
+@DisableCachingByDefault(because = "Verification-only task with no outputs")
+abstract class VerifyNoGooglePlayServicesInApkTask : DefaultTask() {
+  @get:InputFile
+  @get:Optional
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val unsignedApk: RegularFileProperty
+
+  @get:InputFile
+  @get:Optional
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val signedApk: RegularFileProperty
+
+  @TaskAction
+  fun verifyApk() {
+    val apk =
+      unsignedApk.orNull?.asFile?.takeIf(File::isFile)
+        ?: signedApk.orNull?.asFile?.takeIf(File::isFile)
+
+    check(apk != null) {
+      "Release APK was not found for Google Play services verification."
+    }
+
+    check(!ReleaseVerificationChecks.apkContainsGooglePlayServicesClasses(apk)) {
+      "Google Play services class definitions were found in the release APK."
+    }
+  }
+}
+
+/** Pure verification helpers shared by the task actions and unit tests. */
+internal object ReleaseVerificationChecks {
+  fun forbiddenGooglePlayServices(coordinates: Iterable<String>): List<String> =
+    coordinates.filter { it.substringBefore(':') == "com.google.android.gms" }.sorted()
+
+  fun apkContainsGooglePlayServicesClasses(apk: File): Boolean =
+    ZipFile(apk).use { archive ->
+      archive.entries().asSequence()
+        .filter { it.name.matches(Regex("classes(\\d*)?\\.dex")) }
+        .any { entry ->
+          archive.getInputStream(entry).use { input ->
+            dexContainsGooglePlayServicesClass(input.readBytes())
+          }
+        }
+    }
+
+  internal fun dexContainsGooglePlayServicesClass(dex: ByteArray): Boolean {
+    fun readUInt(offset: Int): Int {
+      check(offset >= 0 && offset + 4 <= dex.size) { "Invalid DEX table offset." }
+      return (dex[offset].toInt() and 0xff) or
+        ((dex[offset + 1].toInt() and 0xff) shl 8) or
+        ((dex[offset + 2].toInt() and 0xff) shl 16) or
+        ((dex[offset + 3].toInt() and 0xff) shl 24)
+    }
+
+    fun checkTable(offset: Int, size: Int, entrySize: Int) {
+      check(offset >= 0 && size >= 0 && offset.toLong() + size.toLong() * entrySize <= dex.size) {
+        "Invalid DEX table bounds."
+      }
+    }
+
+    fun skipUleb128(start: Int): Int {
+      var cursor = start
+      var shift = 0
+      while (true) {
+        check(cursor < dex.size) { "Invalid DEX string data." }
+        val value = dex[cursor++].toInt() and 0xff
+        if ((value and 0x80) == 0) return cursor
+        shift += 7
+        check(shift <= 28) { "Invalid DEX string length." }
+      }
+    }
+
+    val stringIdsSize = readUInt(56)
+    val stringIdsOffset = readUInt(60)
+    val typeIdsSize = readUInt(64)
+    val typeIdsOffset = readUInt(68)
+    val classDefsSize = readUInt(96)
+    val classDefsOffset = readUInt(100)
+
+    checkTable(stringIdsOffset, stringIdsSize, 4)
+    checkTable(typeIdsOffset, typeIdsSize, 4)
+    checkTable(classDefsOffset, classDefsSize, 32)
+
+    for (index in 0 until classDefsSize) {
+      val classIndex = readUInt(classDefsOffset + index * 32)
+      check(classIndex in 0 until typeIdsSize) { "Invalid DEX class type index." }
+
+      val descriptorIndex = readUInt(typeIdsOffset + classIndex * 4)
+      check(descriptorIndex in 0 until stringIdsSize) { "Invalid DEX descriptor index." }
+
+      val stringOffset = readUInt(stringIdsOffset + descriptorIndex * 4)
+      val cursor = skipUleb128(stringOffset)
+      check(cursor <= dex.size) { "Invalid DEX string offset." }
+      val end = dex.indexOf(0, cursor)
+      check(end >= cursor) { "Unterminated DEX string." }
+
+      val descriptor = String(dex, cursor, end - cursor, Charsets.UTF_8)
+      if (descriptor.startsWith("Lcom/google/android/gms/")) return true
+    }
+
+    return false
+  }
+}
