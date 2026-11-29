@@ -92,7 +92,7 @@ sealed interface GameSessionUrlChangeDecision {
 object GameSessionActions {
   fun decideStart(state: GameSessionUiState): GameSessionStartDecision =
     when {
-      !state.hasSession -> GameSessionStartDecision.CreateNewSession
+      !state.hasSession || state.sessionCrashed -> GameSessionStartDecision.CreateNewSession
       !state.sessionOpen -> GameSessionStartDecision.ReopenExisting(loadUri = !state.hasLoadedGame)
       else -> GameSessionStartDecision.KeepExisting
     }
