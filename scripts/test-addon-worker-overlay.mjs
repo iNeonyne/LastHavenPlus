@@ -1326,6 +1326,31 @@ test("mask data is shared as one immutable buffer across workers when SharedArra
   assert.equal(stats.aggregateMaskBytesAllocated, 32);
 });
 
+test("mask data falls back when SharedArrayBuffer construction is denied", async () => {
+  const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
+  const page = createPageContext({ opfsBytes: bytes, sharedBuffers: true });
+  page.context.SharedArrayBuffer = class {
+    constructor() {
+      throw new Error("shared memory is unavailable in this page");
+    }
+  };
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Foo", files: { "a.lua": base64Of("x") } }] });
+  vm.runInContext(`new Worker(${JSON.stringify(WORKER_URL)}, { name: "em-pthread" });`, page.context);
+  for (let attempt = 0; attempt < 100 && page.constructed[0].posted.length === 0; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(page.constructed[0].posted.length, 1, "worker must boot using the fallback");
+  const boot = page.constructed[0].posted[0];
+  assert.ok(boot.data.maskBuffer instanceof ArrayBuffer);
+  assert.equal(boot.transfer.length, 2);
+  assert.ok(boot.transfer[1] instanceof ArrayBuffer);
+  assert.equal(boot.data.maskError, null);
+  const stats = page.core.maskBootstrapStats();
+  assert.equal(stats.shared, false);
+  assert.equal(stats.fallbackCopies, 1);
+  assert.equal(stats.aggregateMaskBytesAllocated, 64);
+});
+
 test("mask data falls back to a per-worker copy without SharedArrayBuffer", async () => {
   const bytes = indexBytes("file\t123\tkind\tmeta\tInterface/AddOns/Foo/a.lua\n");
   const page = createPageContext({ opfsBytes: bytes });
