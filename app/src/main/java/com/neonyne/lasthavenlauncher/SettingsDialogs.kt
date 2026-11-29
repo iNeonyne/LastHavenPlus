@@ -110,6 +110,7 @@ fun SettingsScreen(
   var selectedDestination by remember { mutableStateOf(SettingsDestination.fromKey(selectedCategory)) }
   var searchQuery by remember { mutableStateOf("") }
   var serverMenuExpanded by remember { mutableStateOf(false) }
+  var pendingServerUrl by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(selectedCategory) {
     selectedDestination = SettingsDestination.fromKey(selectedCategory)
   }
@@ -401,7 +402,7 @@ fun SettingsScreen(
                 text = { Text(stringResource(R.string.settings_game_server_default)) },
                 onClick = {
                   serverMenuExpanded = false
-                  onGameUrlChange(DEFAULT_GAME_URL)
+                  pendingServerUrl = DEFAULT_GAME_URL
                 },
                 enabled = gameUrl != DEFAULT_GAME_URL,
               )
@@ -409,7 +410,7 @@ fun SettingsScreen(
                 text = { Text(stringResource(R.string.settings_game_server_alternate)) },
                 onClick = {
                   serverMenuExpanded = false
-                  onGameUrlChange(ALTERNATE_GAME_URL)
+                  pendingServerUrl = ALTERNATE_GAME_URL
                 },
                 enabled = gameUrl != ALTERNATE_GAME_URL,
               )
@@ -447,6 +448,29 @@ fun SettingsScreen(
         }
       }
     }
+  }
+
+  pendingServerUrl?.let { selectedUrl ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { pendingServerUrl = null },
+      title = { Text(stringResource(R.string.settings_server_change_title)) },
+      text = { Text(stringResource(R.string.settings_server_change_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingServerUrl = null
+            onGameUrlChange(selectedUrl)
+          },
+        ) {
+          Text(stringResource(R.string.settings_server_change_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingServerUrl = null }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
   }
 
   if (showClearCacheConfirmation) {
