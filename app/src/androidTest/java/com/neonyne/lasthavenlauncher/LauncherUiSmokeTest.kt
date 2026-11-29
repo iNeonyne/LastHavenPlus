@@ -158,7 +158,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Check for updates").assertIsDisplayed()
     compose.onNodeWithText("App diagnostics").performScrollTo()
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
-    compose.onNodeWithText("Back").performClick()
+    compose.onNodeWithText("Back").performScrollTo().performClick()
     assertEquals(1, backCalls)
   }
 
