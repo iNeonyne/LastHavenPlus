@@ -576,10 +576,11 @@ private fun LastHavenApp(
           }
           .getOrDefault(false)
       }
-    settingsBackupStatus =
+    onBackupStatus(
       context.getString(
         if (saved) R.string.settings_backup_export_done else R.string.settings_backup_export_failed,
-      )
+      ),
+    )
     onExportSettingsConsumed()
   }
 
@@ -588,9 +589,9 @@ private fun LastHavenApp(
     val text =
       withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-              stream.bufferedReader().readText()
-            }
+          context.contentResolver.openInputStream(uri)?.use { stream ->
+            SettingsBackupPolicy.readBounded(stream)
+          }
           }
           .getOrNull()
       }
