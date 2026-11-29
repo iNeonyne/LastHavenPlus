@@ -442,7 +442,6 @@ class LauncherUiSmokeTest {
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
   }
 
-
   @Test
   fun settingsNavigationRailMirrorsToTheStartInRtlLayout() {
     compose.setContent {
@@ -543,7 +542,7 @@ class LauncherUiSmokeTest {
                 revision = "test",
                 addons =
                   listOf(
-                    addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)
+                    addon(title = "Example Addon", folder = "ExampleAddon", enabled = true),
                   ),
               ),
             busy = false,
@@ -562,11 +561,10 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Eliminar").performClick()
     compose
       .onNodeWithText(
-        "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer."
+        "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer.",
       )
       .assertIsDisplayed()
   }
-
 
   private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
     val registry = LifecycleRegistry(this)
