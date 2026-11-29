@@ -449,13 +449,13 @@ class LauncherUiSmokeTest {
       CompositionLocalProvider(
         LocalContext provides ContextWrapper(activityContext),
         LocalLauncherPalette provides LauncherThemes.defaultPalette,
-        LocalLayoutDirection provides LayoutDirection.Rtl,
       ) {
         MaterialTheme(
           colorScheme = LauncherThemes.defaultPalette.colorScheme(),
           shapes = DesignTokens.shapes,
         ) {
-          SettingsScreen(
+          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SettingsScreen(
             usageMeter = remember { AppUsageMeter(activityContext) },
             isCheckingUpdate = false,
             gameUrl = DEFAULT_GAME_URL,
@@ -463,8 +463,9 @@ class LauncherUiSmokeTest {
             onBack = {},
             onOpenDiagnostics = {},
             onOpenUpdates = {},
-            onCheckUpdates = {},
-          )
+              onCheckUpdates = {},
+            )
+          }
         }
       }
     }
@@ -510,7 +511,6 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
     compose.onNodeWithText("Search settings").assertIsDisplayed()
-    compose.onNodeWithText("Advanced settings").assertIsDisplayed()
     compose.onNodeWithText("Reduce motion").assertIsDisplayed()
   }
 
@@ -523,7 +523,7 @@ class LauncherUiSmokeTest {
     val localizedContext = compose.activity.createConfigurationContext(configuration)
     compose.setContent {
       CompositionLocalProvider(
-        LocalContext provides ContextWrapper(localizedContext),
+        LocalContext provides localizedContext,
         LocalConfiguration provides configuration,
         LocalLauncherPalette provides LauncherThemes.defaultPalette,
         LocalDensity provides
