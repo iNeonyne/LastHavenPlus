@@ -173,8 +173,10 @@ class LauncherNavigationPolicyTest {
     assertFalse(opened.menuVisible)
 
     val back = LauncherNavigationPolicy.onBack(opened)
+    val backButton = LauncherNavigationPolicy.popAddonManager(opened)
 
     assertEquals(Screen.Settings, back.screen)
+    assertEquals(Screen.Settings, backButton.screen)
   }
 
   @Test
