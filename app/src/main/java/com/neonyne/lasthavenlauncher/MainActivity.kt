@@ -550,7 +550,6 @@ private fun LastHavenApp(
       typography = DesignTokens.typography(),
     ) {
       when (navigation.screen) {
-
         Screen.Home ->
           HomeScreen(
             updateVersion = availableUpdate?.version,
@@ -799,8 +798,7 @@ private fun LastHavenApp(
               }
             },
           )
-
-     }
+      }
     }
   }
 }
