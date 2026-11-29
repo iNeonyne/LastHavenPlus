@@ -41,9 +41,9 @@ addon data and install state are untouched.
 
 ## Validation and apply semantics
 
-Import runs in three steps: the file is read and decoded, the complete result is validated by
-`SettingsBackupPolicy.decode`, and the values are shown for user confirmation before anything is
-written. Application is a single batched `SharedPreferences` commit: either every allowlisted
+Import runs in three steps: the file is streamed with a 64 KiB size limit and decoded, the complete
+result is validated by `SettingsBackupPolicy.decode`, and the values are shown for user confirmation
+before anything is written. Oversized files are rejected before parsing. Application is a single batched `SharedPreferences` commit: either every allowlisted
 preference updates together or the previous settings remain in place. A failed commit keeps the old
 settings and reports failure instead of a success state.
 
