@@ -107,6 +107,11 @@
     <string tools:ignore="MissingTranslation" name="game_load_failed_content_description">LastHaven could not load</string>
     <string tools:ignore="MissingTranslation" name="game_load_failed_title">Unable to load LastHaven</string>
     <string tools:ignore="MissingTranslation" name="game_load_failed_hint">Check your connection and try again.</string>
+    <string tools:ignore="MissingTranslation" name="game_load_failed_detail">Reason: %1$s (code %2$d)</string>
+    <string tools:ignore="MissingTranslation" name="game_error_category_network">Network problem</string>
+    <string tools:ignore="MissingTranslation" name="game_error_category_security">Security problem</string>
+    <string tools:ignore="MissingTranslation" name="game_error_category_server">Server problem</string>
+    <string tools:ignore="MissingTranslation" name="game_error_category_unknown">Unknown problem</string>
     <string tools:ignore="MissingTranslation" name="game_crashed_content_description">LastHaven stopped unexpectedly</string>
     <string tools:ignore="MissingTranslation" name="game_crashed_title">LastHaven stopped unexpectedly</string>
     <string tools:ignore="MissingTranslation" name="game_crashed_hint">The game session ended. Restore the game to continue playing.</string>
