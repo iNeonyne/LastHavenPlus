@@ -34,7 +34,7 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-      abiFilters += if (uiSmokeNoNativeLibs) "x86_64" else "arm64-v8a"
+      abiFilters.clear()
     }
   }
 
@@ -50,7 +50,16 @@ android {
   }
 
   buildTypes {
+    debug {
+      ndk {
+        abiFilters += if (uiSmokeNoNativeLibs) "x86_64" else "arm64-v8a"
+      }
+    }
+
     release {
+      ndk {
+        abiFilters += "arm64-v8a"
+      }
       isMinifyEnabled = true
       isShrinkResources = true
       if (releaseSigningConfigured) {
