@@ -161,7 +161,11 @@ internal object SettingsBackupPolicy {
       SettingsPreferencePolicy.KEY_THEME -> SettingsPreferencePolicy.normalizeThemeId(value)
       SettingsPreferencePolicy.KEY_ACCENT -> SettingsPreferencePolicy.normalizeAccentId(value)
       SettingsPreferencePolicy.KEY_GAME_URL ->
-        if (value == DEFAULT_GAME_URL || value == ALTERNATE_GAME_URL) value else DEFAULT_GAME_URL
+        if (value == DEFAULT_GAME_URL || value == ALTERNATE_GAME_URL) {
+          value
+        } else {
+          DEFAULT_GAME_URL
+        }
       else -> value
     }
 
