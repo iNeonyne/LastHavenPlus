@@ -645,7 +645,7 @@ jobs:
           name: lasthavenplus-release-payload
           path: release-assets
 
-      - name: Validate curated v2.5.0 release notes
+      - name: Validate curated v2.8.0 release notes
         run: test -s .github/release/NOTES.md
 
       - name: Create or update GitHub release and attach verified assets
