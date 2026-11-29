@@ -353,14 +353,24 @@ private fun LastHavenApp(
   }
   var themeId by remember {
     mutableStateOf(
-      preferences.getString(SettingsPreferencePolicy.KEY_THEME, LauncherThemes.DEFAULT_THEME)
-        ?: LauncherThemes.DEFAULT_THEME,
+      SettingsPreferencePolicy.normalizeThemeId(
+        preferences.getString(SettingsPreferencePolicy.KEY_THEME, LauncherThemes.DEFAULT_THEME),
+      ),
     )
   }
   var accentId by remember {
     mutableStateOf(
-      preferences.getString(SettingsPreferencePolicy.KEY_ACCENT, LauncherThemes.DEFAULT_ACCENT)
-        ?: LauncherThemes.DEFAULT_ACCENT,
+      SettingsPreferencePolicy.normalizeAccentId(
+        preferences.getString(SettingsPreferencePolicy.KEY_ACCENT, LauncherThemes.DEFAULT_ACCENT),
+      ),
+    )
+  }
+  var hapticsEnabled by remember {
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_HAPTICS_ENABLED,
+        SettingsPreferencePolicy.DEFAULT_HAPTICS_ENABLED,
+      ),
     )
   }
   var selectedSettingsCategory by remember {
@@ -521,6 +531,7 @@ private fun LastHavenApp(
           onOpenSettings = { openSettings(Screen.Home) },
           onOpenUpdate = { openUpdate(Screen.Home) },
           onExit = onExit,
+          hapticsEnabled = hapticsEnabled,
         )
 
       Screen.Game -> {
@@ -622,6 +633,12 @@ private fun LastHavenApp(
           },
           onOpenAddonManager = {
             navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
+          },
+          hapticsEnabled = hapticsEnabled,
+          onHapticsEnabledChange = { enabled ->
+            if (preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED, enabled).commit()) {
+              hapticsEnabled = enabled
+            }
           },
           reduceMotion = reduceMotion,
           onReduceMotionChange = { enabled ->
