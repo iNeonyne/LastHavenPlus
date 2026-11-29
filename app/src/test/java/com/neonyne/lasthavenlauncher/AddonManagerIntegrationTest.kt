@@ -114,9 +114,13 @@ class AddonManagerIntegrationTest {
     assertTrue(main.contains("val gameSessionController = remember { GameSessionController() }"))
     assertTrue(main.contains("session = gameSessionController.session"))
     assertTrue(main.contains("AddonManagerHost("))
-    val keepAliveEffect = main.substringAfter("DisposableEffect(gameSessionController.session)")
-    assertTrue(keepAliveEffect.contains("val sessionToClose = gameSessionController.session"))
-    assertTrue(keepAliveEffect.contains("onDispose { sessionToClose?.close() }"))
-    assertTrue(main.split("sessionToClose?.close()").size == 2)
+    assertTrue(main.contains("val sessionLifecycleHost = remember"))
+    assertTrue(main.contains("CompositionSessionLifecycleHost<org.mozilla.geckoview.GeckoSession>"))
+    assertTrue(
+      main.contains("SideEffect { sessionLifecycleHost.updateSession(gameSessionController.session) }"),
+    )
+    assertTrue(main.contains("DisposableEffect(sessionLifecycleHost)"))
+    assertTrue(main.contains("onDispose { sessionLifecycleHost.dispose() }"))
+    assertTrue(main.split("sessionLifecycleHost.dispose()").size == 2)
   }
 }
