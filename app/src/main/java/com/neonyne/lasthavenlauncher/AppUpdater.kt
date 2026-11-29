@@ -456,11 +456,12 @@ object AppUpdater {
         }
         .onFailure {
           val failureMessage =
-            if (isNoSpaceFailure(it)) {
-              "Device storage ran out during the update. Free some space and try again."
-            } else {
-              "Update download or verification failed. Check your connection and available storage, then retry."
-            }
+            UpdateStoragePolicy.requirementMessage(it)
+              ?: if (isNoSpaceFailure(it)) {
+                "Device storage ran out during the update. Free some space and try again."
+              } else {
+                "Update download or verification failed. Check your connection and available storage, then retry."
+              }
           setProgressStage(UpdateStage.FAILED, failureMessage)
           val diagnostic =
             if (isNoSpaceFailure(it)) "Update download failed (storage exhausted)"
