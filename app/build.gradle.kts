@@ -94,23 +94,24 @@ dependencies {
 val verifyNoGooglePlayServices =
   tasks.register<VerifyNoGooglePlayServicesTask>("verifyNoGooglePlayServices")
 
-// Android Gradle Plugin creates variant configurations during variant setup, not
-// while this script is initially evaluated. Materialize only the module coordinates
-// into the task's declared input; the task action never captures Project/Configuration.
-configurations.configureEach {
-  if (name == "releaseRuntimeClasspath") {
-    val moduleCoordinates =
-      incoming.resolutionResult.allComponents
-        .mapNotNull { component ->
-          val module =
-            component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
-              ?: return@mapNotNull null
-          "${module.group}:${module.module}:${module.version}"
-        }
-        .sorted()
-
+// Use AGP's variant callback: the release runtime configuration is created only
+// after the variant model is finalized. Keep dependency resolution lazy until the
+// verification task consumes its declared input.
+androidComponents {
+  onVariants(selector().withBuildType("release")) { variant ->
     verifyNoGooglePlayServices.configure {
-      resolvedModuleCoordinates.set(moduleCoordinates)
+      resolvedComponents.set(
+        providers.provider {
+          variant.runtimeConfiguration.incoming.resolutionResult.allComponents
+            .mapNotNull { component ->
+              val module =
+                component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                  ?: return@mapNotNull null
+              "${module.group}:${module.module}:${module.version}"
+            }
+            .sorted()
+        },
+      )
     }
   }
 }
