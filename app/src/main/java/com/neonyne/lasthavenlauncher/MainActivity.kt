@@ -505,6 +505,8 @@ private fun LastHavenApp(
           GameScreen(
             session = gameSessionController.session,
             presentation = gameUiState.presentation,
+            loadErrorCategory = gameUiState.loadErrorCategory,
+            loadErrorCode = gameUiState.loadErrorCode,
             onRetry = reloadGame,
             onRestore = reloadGame,
           )

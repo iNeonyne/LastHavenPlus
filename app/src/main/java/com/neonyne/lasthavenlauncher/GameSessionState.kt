@@ -33,6 +33,8 @@ data class GameSessionUiState(
   val hasCompletedLoad: Boolean,
   val reloadInProgress: Boolean = false,
   val showAddonRuntimeNotice: Boolean = false,
+  val loadErrorCategory: GameLoadErrorCategory? = null,
+  val loadErrorCode: Int? = null,
 ) {
   /** The single launcher-owned presentation shown on the game screen. */
   val presentation: GameLoadPresentation
@@ -118,7 +120,13 @@ object GameSessionActions {
 
   /** A page load started; any prior failure signal is superseded. */
   fun onPageStart(state: GameSessionUiState): GameSessionUiState =
-    state.copy(isLoading = true, pageLoadFailed = false, sessionCrashed = false)
+    state.copy(
+      isLoading = true,
+      pageLoadFailed = false,
+      sessionCrashed = false,
+      loadErrorCategory = null,
+      loadErrorCode = null,
+    )
 
   fun onPageStop(state: GameSessionUiState, success: Boolean): GameSessionUiState =
     if (success) {
@@ -127,6 +135,8 @@ object GameSessionActions {
         pageLoadFailed = false,
         sessionCrashed = false,
         hasCompletedLoad = true,
+        loadErrorCategory = null,
+        loadErrorCode = null,
       )
     } else {
       state.copy(isLoading = false, pageLoadFailed = true)
@@ -142,13 +152,27 @@ object GameSessionActions {
       pageLoadFailed = false,
       sessionCrashed = true,
       showAddonRuntimeNotice = false,
+      loadErrorCategory = null,
+      loadErrorCode = null,
     )
 
   fun onLoadRequested(state: GameSessionUiState): GameSessionUiState =
     state.copy(hasLoadedGame = true)
 
+  /** Records the coarse category and numeric code of a GeckoView load error (issue #12). */
+  fun onLoadError(
+    state: GameSessionUiState,
+    category: GameLoadErrorCategory,
+    code: Int,
+  ): GameSessionUiState = state.copy(loadErrorCategory = category, loadErrorCode = code)
+
   fun onReloadCleared(state: GameSessionUiState): GameSessionUiState =
-    state.copy(pageLoadFailed = false, sessionCrashed = false)
+    state.copy(
+      pageLoadFailed = false,
+      sessionCrashed = false,
+      loadErrorCategory = null,
+      loadErrorCode = null,
+    )
 
   /** Drops all load/crash progress before a crash-restore recreate. */
   fun onSessionReset(state: GameSessionUiState): GameSessionUiState =
@@ -159,6 +183,8 @@ object GameSessionActions {
       hasLoadedGame = false,
       hasCompletedLoad = false,
       showAddonRuntimeNotice = false,
+      loadErrorCategory = null,
+      loadErrorCode = null,
     )
 }
 

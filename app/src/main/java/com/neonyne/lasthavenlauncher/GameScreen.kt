@@ -32,6 +32,8 @@ import org.mozilla.geckoview.GeckoView
 fun GameScreen(
   session: GeckoSession?,
   presentation: GameLoadPresentation,
+  loadErrorCategory: GameLoadErrorCategory?,
+  loadErrorCode: Int?,
   onRetry: () -> Unit,
   onRestore: () -> Unit,
 ) {
@@ -83,6 +85,18 @@ fun GameScreen(
             color = DesignTokens.textSecondary,
             modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp),
           )
+          if (loadErrorCategory != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+              stringResource(
+                R.string.game_load_failed_detail,
+                stringResource(loadErrorCategory.labelRes()),
+                loadErrorCode ?: 0,
+              ),
+              color = DesignTokens.textSecondary,
+              modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp),
+            )
+          }
           Spacer(modifier = Modifier.height(20.dp))
           Button(
             onClick = onRetry,
@@ -122,6 +136,14 @@ fun GameScreen(
     }
   }
 }
+
+private fun GameLoadErrorCategory.labelRes(): Int =
+  when (this) {
+    GameLoadErrorCategory.Network -> R.string.game_error_category_network
+    GameLoadErrorCategory.Security -> R.string.game_error_category_security
+    GameLoadErrorCategory.Server -> R.string.game_error_category_server
+    GameLoadErrorCategory.Unknown -> R.string.game_error_category_unknown
+  }
 
 @Composable
 private fun GameStatusSurface(
