@@ -25,8 +25,8 @@ class SettingsBackupPolicyTest {
       FakePreferences(
         strings =
           mapOf(
-            SettingsPreferencePolicy.KEY_THEME to "midnight",
-            SettingsPreferencePolicy.KEY_ACCENT to "neon",
+            SettingsPreferencePolicy.KEY_THEME to "not-a-theme",
+            SettingsPreferencePolicy.KEY_ACCENT to "not-an-accent",
             SettingsPreferencePolicy.KEY_GAME_URL to "https://evil.example/play",
           ),
         booleans = mapOf(SettingsPreferencePolicy.KEY_HAPTICS_ENABLED to false),
