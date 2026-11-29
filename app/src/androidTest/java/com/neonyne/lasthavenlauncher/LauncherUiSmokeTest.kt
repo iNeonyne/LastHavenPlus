@@ -2,12 +2,14 @@ package com.neonyne.lasthavenlauncher
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -24,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -510,6 +513,57 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Search settings").assertIsDisplayed()
     compose.onNodeWithText("Advanced settings").assertIsDisplayed()
     compose.onNodeWithText("Reduce motion").assertIsDisplayed()
+  }
+
+
+
+  @Test
+  fun translatedAddonRemovalDialogRemainsReadableAtLargeFontScale() {
+    val configuration =
+      Configuration(compose.activity.resources.configuration).apply {
+        setLocale(Locale("es"))
+      }
+    val localizedContext = compose.activity.createConfigurationContext(configuration)
+    compose.setContent {
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(localizedContext),
+        LocalConfiguration provides configuration,
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+        LocalDensity provides
+          Density(
+            density = compose.activity.resources.displayMetrics.density,
+            fontScale = 1.5f,
+          ),
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          AddonManagerScreen(
+            snapshot =
+              AddonLibrarySnapshot(
+                revision = "test",
+                addons = listOf(addon(title = "Example Addon", folder = "ExampleAddon", enabled = true)),
+              ),
+            busy = false,
+            message = null,
+            onImport = {},
+            onToggle = { _, _ -> },
+            onExport = {},
+            onRemove = {},
+            onBack = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithContentDescription("Más acciones de Example Addon").performClick()
+    compose.onNodeWithText("Eliminar").performClick()
+    compose
+      .onNodeWithText(
+        "¿Eliminar ExampleAddon de este dispositivo? Esta acción no se puede deshacer."
+      )
+      .assertIsDisplayed()
   }
 
 
