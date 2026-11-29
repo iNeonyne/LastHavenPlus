@@ -24,6 +24,17 @@ let port = null;
 let reconnectTimer = null;
 let reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
 let requestSequence = 0;
+let reconnectFailed = false;
+
+const diagnosticDetail = /^(?:uncaught (?:error|typeerror|referenceerror|syntaxerror|rangeerror|errorevent) (?:unknown|main\.js|game\.js|index\.js) [0-9]{1,6}:[0-9]{1,6}|unhandled rejection|bridge (?:publish_failed|plan_failed|bundle_failed|startup_timeout))$/;
+
+function postDiagnostic(detail) {
+  try {
+    port?.postMessage({ type: "startupDiagnostic", detail });
+  } catch (_error) {
+    // Best effort. Never consume an addon request slot or queue a stale document event.
+  }
+}
 
 function scheduleReconnect() {
   if (reconnectTimer !== null) {
@@ -121,6 +132,7 @@ function connect() {
   try {
     nextPort = browser.runtime.connectNative(NATIVE_APP);
   } catch (_error) {
+    reconnectFailed = true;
     scheduleReconnect();
     return;
   }
@@ -153,9 +165,17 @@ function connect() {
 
   requestNative("ping").then((response) => {
     if (response && response.type === "ack") {
+      if (reconnectFailed) {
+        reconnectFailed = false;
+        postDiagnostic("bridge reconnect_failed");
+      }
       reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
+    } else {
+      postDiagnostic("bridge handshake_failed");
     }
   }).catch(() => {
+    if (port === nextPort) postDiagnostic("bridge handshake_failed");
+    else reconnectFailed = true;
     // The request timeout owns recovery and bounded reconnection.
   });
 }
@@ -244,6 +264,13 @@ function validateContentRequest(message) {
 
 browser.runtime.onMessage.addListener((message, sender) => {
   if (!isAllowedGameSender(sender)) {
+    return undefined;
+  }
+  if (message?.type === "startupDiagnostic") {
+    if (Object.keys(message).length === 2 && typeof message.detail === "string" &&
+        message.detail.length <= 80 && diagnosticDetail.test(message.detail)) {
+      postDiagnostic(message.detail);
+    }
     return undefined;
   }
   const request = validateContentRequest(message);
