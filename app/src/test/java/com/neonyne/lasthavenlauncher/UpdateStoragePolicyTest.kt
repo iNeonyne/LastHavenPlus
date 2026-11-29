@@ -54,6 +54,7 @@ class UpdateStoragePolicyTest {
       assertThrows(IllegalStateException::class.java) {
         UpdateStoragePolicy.requireSpace(116 * mib - 1, apkSize)
       }
+    assertTrue(failure is UpdateStorageRequirementException)
     assertTrue(failure.message.orEmpty().contains("Free at least 1 MiB"))
   }
 
@@ -63,6 +64,7 @@ class UpdateStoragePolicyTest {
       assertThrows(IllegalStateException::class.java) {
         UpdateStoragePolicy.requireSpace(null, apkSize)
       }
+    assertTrue(failure is UpdateStorageRequirementException)
     assertTrue(failure.message.orEmpty().contains("Check device storage in Settings"))
   }
 
