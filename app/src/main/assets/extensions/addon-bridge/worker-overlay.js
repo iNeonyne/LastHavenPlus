@@ -1511,6 +1511,17 @@
     return typeof SharedArrayBuffer === "function" && buffer instanceof SharedArrayBuffer;
   }
 
+  function createMaskBuffer(byteLength) {
+    if (typeof SharedArrayBuffer === "function") {
+      try {
+        return new SharedArrayBuffer(byteLength);
+      } catch (_error) {
+        // Shared memory may be exposed by the runtime but unavailable to this page.
+      }
+    }
+    return new ArrayBuffer(byteLength);
+  }
+
   function currentWorkerBundle() {
     try {
       const bridge = global[BRIDGE_KEY];
@@ -1577,11 +1588,7 @@
             for (let i = 0; i < enabledFolders.length; i += 1) {
               folderIndexes.set(enabledFolders[i].toLowerCase(), i);
             }
-            const compact = new Uint32Array(
-              typeof SharedArrayBuffer === "function"
-                ? new SharedArrayBuffer(parsed.records.length * 16)
-                : new ArrayBuffer(parsed.records.length * 16)
-            );
+            const compact = new Uint32Array(createMaskBuffer(parsed.records.length * 16));
             for (let i = 0; i < parsed.records.length; i += 1) {
               const record = parsed.records[i];
               const folder = record.path.slice(ADDON_PREFIX.length).split("/")[0].toLowerCase();
