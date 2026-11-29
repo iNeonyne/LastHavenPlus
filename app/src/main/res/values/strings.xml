@@ -169,12 +169,11 @@
     <string tools:ignore="MissingTranslation" name="settings_performance_refresh">Refresh measurements</string>
     <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable">Confirm before enabling addons</string>
     <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable_hint">Ask before activating an addon in the game. New imports always start disabled.</string>
-    <string tools:ignore="MissingTranslation" name="settings_addon_open_manager">Open Addon Manager</string>
     <string tools:ignore="MissingTranslation" name="settings_cache_size">App cache</string>
     <string tools:ignore="MissingTranslation" name="settings_addon_storage_size">Addon library</string>
     <string tools:ignore="MissingTranslation" name="settings_clear_cache">Clear app cache</string>
     <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_title">Clear app cache?</string>
-    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_message">Only temporary app cache files will be removed. Addons, game data and browser profile data will be kept.</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_message">Only temporary files in the app cache directory will be removed. The addon library and game data will not be removed.</string>
     <string tools:ignore="MissingTranslation" name="settings_clear_cache_done">App cache cleared.</string>
     <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake">Keep screen awake while playing</string>
     <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake_hint">Prevent the display from sleeping during gameplay.</string>
