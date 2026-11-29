@@ -13,7 +13,8 @@ class ReleaseAssetValidationTests(unittest.TestCase):
         self.manifest = {
             "version": "2.2.0",
             "apk": {
-                "name": "LastHavenPlus-2.2.0-stable-arm64-v8a.apk",
+                "name": "lasthavenplus-arm64.apk",
+                "versionedName": "LastHavenPlus-2.2.0-stable-arm64-v8a.apk",
                 "size": 100,
                 "sha256": "a" * 64,
             },
@@ -107,9 +108,14 @@ class ReleaseAssetValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest version"):
             self.validate(self.valid_release(), "v2.2.0")
 
-    def test_rejects_manifest_with_mismatched_apk_name(self):
-        self.manifest["apk"]["name"] = "lasthavenplus-arm64.apk"
-        with self.assertRaisesRegex(ValueError, "manifest must reference"):
+    def test_rejects_manifest_with_mismatched_versioned_apk_name(self):
+        self.manifest["apk"]["versionedName"] = "LastHavenPlus-2.1.0-stable-arm64-v8a.apk"
+        with self.assertRaisesRegex(ValueError, "manifest must reference versioned APK"):
+            self.validate(self.valid_release(), "v2.2.0")
+
+    def test_rejects_manifest_without_legacy_updater_alias(self):
+        self.manifest["apk"]["name"] = "LastHavenPlus-2.2.0-stable-arm64-v8a.apk"
+        with self.assertRaisesRegex(ValueError, "legacy APK name"):
             self.validate(self.valid_release(), "v2.2.0")
 
     def test_rejects_manifest_with_mismatched_apk_size(self):
