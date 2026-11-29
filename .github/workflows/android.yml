@@ -181,7 +181,19 @@ jobs:
           if [[ -n "$RELEASE_VERSION" ]]; then
             COMMIT_MESSAGE="[release:$RELEASE_VERSION] $COMMIT_MESSAGE"
           fi
-          RELEASE_VERSION="$(printf '%s' "$COMMIT_MESSAGE" | python3 .github/scripts/release_version.py "$RUNNER_TEMP/merged-tags.txt" "$RUNNER_TEMP/head-tags.txt")"
+          # A previous attempt may have created the release tag before failing
+          # during packaging. Reuse that tag only when it is on this commit's
+          # main-history ancestry and no published release exists for it.
+          EXPLICIT_VERSION="$(printf '%s' "$COMMIT_MESSAGE" | sed -nE 's/.*\\[release:([0-9]+\\.[0-9]+\\.[0-9]+)\\].*/\\1/p')"
+          if [[ -n "$EXPLICIT_VERSION" ]] &&
+            git show-ref --verify --quiet "refs/tags/v$EXPLICIT_VERSION" &&
+            git merge-base --is-ancestor "refs/tags/v$EXPLICIT_VERSION" "$GITHUB_SHA" &&
+            ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$EXPLICIT_VERSION" >/dev/null 2>&1; then
+            RELEASE_VERSION="$EXPLICIT_VERSION"
+            echo "Retrying unpublished existing tag v$RELEASE_VERSION at the current main commit."
+          else
+            RELEASE_VERSION="$(printf '%s' "$COMMIT_MESSAGE" | python3 .github/scripts/release_version.py "$RUNNER_TEMP/merged-tags.txt" "$RUNNER_TEMP/head-tags.txt")"
+          fi
 
           if [[ -z "$RELEASE_VERSION" ]]; then
             echo "No release bump is indicated by this main commit; continuing with CI only."
