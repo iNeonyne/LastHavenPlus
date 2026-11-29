@@ -5,6 +5,7 @@ Launcher-owned Compose surfaces only. Gameplay is fullscreen and unobstructed; t
 ## Palette
 
 The launcher now supports six selectable palettes. Arctic Blue remains the default and preserves the original deep-navy / icy-blue identity; the other palettes add distinct fantasy atmospheres. All palettes apply only to launcher-owned Compose surfaces, never to the hosted game website.
+The launcher UI keeps its icy-blue accent family (deep navy + frost highlights). The launcher icon is a separate brand mark: a metallic-gold L+ over a detailed blue-black dragon with electric icy-blue highlights. The owner selected this dragon-and-gold direction on 2026-11-29, superseding the earlier pixel-art castle icon concept.
 
 ### Arctic Blue (default dark palette)
 
@@ -88,6 +89,6 @@ Repeatable, tooling-based checks shipped in this change:
 
 ## Verification and limits
 
-- `DesignTokensTest`, `LauncherThemeTest`, `SettingsPreferencePolicyTest`, `LauncherStringsResourceTest`, `LauncherNavigationPolicyTest`, `AddonManagerIntegrationTest`, and `LauncherUiSmokeTest` cover palette contrast, six theme choices, accent fallback, persisted preferences, right-side navigation, search, server confirmation, Addon Manager return navigation, and addon confirmation. They run in exact-head PR validation with formatting, lint, release assembly and unit tests.
-- Compose previews and emulator smoke tests do not prove physical ARM64 rendering, haptic hardware behavior, or real-mask icon legibility. No physical-device testing is performed. Silver Frost exercises the light palette in launcher Compose screens; the hosted game website remains unchanged.
-- Launcher icon artwork is owned by #133 (merged via PR #135; issue open with `agent:owner` for mask/physical signoff) and is out of scope here.
+- `DesignTokensTest`, `LauncherThemeTest`, `SettingsPreferencePolicyTest`, `LauncherStringsResourceTest`, `LauncherNavigationPolicyTest`, `AddonManagerIntegrationTest`, and `LauncherUiSmokeTest` cover palette contrast, six theme choices, accent fallback, persisted preferences, right-side navigation, search, server confirmation, Addon Manager return navigation, and addon confirmation. They run in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
+- Compose previews and emulator smoke tests are tooling artifacts; they do not prove physical ARM64 rendering, haptic hardware behavior, or real-mask icon legibility, and no physical-device testing has been performed. Silver Frost exercises the light palette in launcher Compose screens; the light variant remains token+preview only for the fixed dark token constants, with persistence/control deferred to #6. The hosted game website remains unchanged.
+- The launcher icon artwork is the gold L+ over a dark dragon emblem in `app/src/main/res/drawable-nodpi/lasthavenplus_icon.webp` (issue #133; mask/physical signoff tracked with `agent:owner`). Adaptive square and round resources share the same safely inset transparent foreground and navy background. Keep the gold icon treatment distinct from the frost-blue Compose UI palette.

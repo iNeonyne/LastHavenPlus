@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +41,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal const val DEFAULT_GAME_URL = "https://lasthavens.com/play"
@@ -380,11 +382,33 @@ private fun LastHavenApp(
   var navigation by remember { mutableStateOf(LauncherNavigationState()) }
   val navigate: (LauncherNavigationState) -> Unit = { navigation = it }
   var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+  var updateFailed by remember { mutableStateOf(false) }
   var updateMessage by remember { mutableStateOf<String?>(null) }
   var isDownloadingUpdate by remember { mutableStateOf(false) }
   var downloadingDelta by remember { mutableStateOf(false) }
   var updateProgress by remember { mutableStateOf(UpdateProgressState()) }
   var isCheckingUpdate by remember { mutableStateOf(false) }
+
+  val connectionScope = rememberCoroutineScope()
+  var connectionBusy by remember { mutableStateOf(false) }
+  var connectionResult by remember(gameUrl) { mutableStateOf<ConnectionCheck?>(null) }
+  val checkConnection: () -> Unit = {
+    if (!connectionBusy) {
+      connectionBusy = true
+      connectionResult = null
+      connectionScope.launch {
+        try {
+          connectionResult = checkAndroidConnection(context, gameUrl)
+        } finally {
+          connectionBusy = false
+        }
+      }
+    }
+  }
+  val openAndCheckConnection: () -> Unit = {
+    navigate(LauncherNavigationPolicy.openDiagnostics(navigation))
+    checkConnection()
+  }
 
   val gameSessionController = remember { GameSessionController() }
   var addonReloadRequired by remember { mutableStateOf(false) }
@@ -469,6 +493,7 @@ private fun LastHavenApp(
   }
 
   val checkForUpdates: (Boolean) -> Unit = { showResult ->
+    updateFailed = false
     isCheckingUpdate = true
     updateMessage = null
     onCheckUpdates { result ->
@@ -479,6 +504,7 @@ private fun LastHavenApp(
           updateMessage = null
         }
         is UpdateCheckResult.Failed -> {
+          updateFailed = true
           updateMessage = result.message
         }
         UpdateCheckResult.NoUpdate -> {
@@ -564,6 +590,7 @@ private fun LastHavenApp(
             loadErrorCode = gameUiState.loadErrorCode,
             onRetry = reloadGame,
             onRestore = reloadGame,
+            onCheckConnection = openAndCheckConnection,
           )
           AnimatedVisibility(
             visible = navigation.menuVisible,
@@ -708,13 +735,19 @@ private fun LastHavenApp(
       Screen.Diagnostics ->
         DiagnosticsScreen(
           context = context,
+          connectionBusy = connectionBusy,
+          connectionResult = connectionResult,
+          onCheckConnection = checkConnection,
           onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+          workerDiagnosticsController = addonBridgeController,
         )
 
       Screen.Update ->
         UpdateScreen(
           update = availableUpdate,
           message = updateMessage,
+          updateFailed = updateFailed,
+          onCheckConnection = openAndCheckConnection,
           isChecking = isCheckingUpdate,
           isDownloading = isDownloadingUpdate,
           downloadingDelta = downloadingDelta,
@@ -723,6 +756,7 @@ private fun LastHavenApp(
           onDownload = { preferDelta ->
             val update = availableUpdate
             if (update != null) {
+              updateFailed = false
               isDownloadingUpdate = true
               downloadingDelta = preferDelta
               updateProgress =
@@ -749,6 +783,7 @@ private fun LastHavenApp(
                     onInstallUpdate(uri)
                   }
                   .onFailure { error ->
+                    updateFailed = true
                     updateMessage = error.message ?: "Update download failed"
                   }
               }

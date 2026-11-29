@@ -144,6 +144,24 @@
     <string tools:ignore="MissingTranslation" name="settings_open_diagnostics">App diagnostics</string>
 
     <string tools:ignore="MissingTranslation" name="diagnostics_title">App diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="action_check_connection">Check connection</string>
+    <string tools:ignore="MissingTranslation" name="connection_title">Connection diagnostics</string>
+    <string tools:ignore="MissingTranslation" name="connection_scope">Looks up the configured game host and makes a direct HTTPS request for headers from its website root. Game servers, login, WebSockets, gameplay and the update service are outside this check.</string>
+    <string tools:ignore="MissingTranslation" name="connection_update_scope">The connection check tests the game website only.</string>
+    <string tools:ignore="MissingTranslation" name="connection_checking">Checking connection…</string>
+    <string tools:ignore="MissingTranslation" name="connection_summary">DNS: %1$s\nHTTPS: %2$s</string>
+    <string tools:ignore="MissingTranslation" name="connection_include_in_share">Include connection results when sharing logs</string>
+    <string tools:ignore="MissingTranslation" name="connection_invalid_url">Unavailable (invalid game URL)</string>
+    <string tools:ignore="MissingTranslation" name="connection_no_network">No active network with internet capability. Check Wi-Fi or mobile data.</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_passed">Passed</string>
+    <string tools:ignore="MissingTranslation" name="connection_dns_failed">Couldn’t resolve the game host</string>
+    <string tools:ignore="MissingTranslation" name="connection_timeout">Timed out</string>
+    <string tools:ignore="MissingTranslation" name="connection_unavailable">Unavailable</string>
+    <string tools:ignore="MissingTranslation" name="connection_skipped">Skipped</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_passed">Reached website (HTTP %1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_http_error">Website responded with an HTTP error (%1$d, %2$d ms)</string>
+    <string tools:ignore="MissingTranslation" name="connection_tls_error">Secure connection failed (TLS error)</string>
+    <string tools:ignore="MissingTranslation" name="connection_https_unavailable">Couldn’t get an HTTPS response from the game host</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_log_section">Local diagnostic log</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_privacy_hint">Logs are stored on this device. Review them before sharing.</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_loading">Loading diagnostic logs…</string>
@@ -208,4 +226,24 @@
     <string name="addon_manager_more_actions">More actions for %1$s</string>
     <string name="addon_manager_details">Details</string>
     <string name="addon_manager_details_close">Close</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_section">Worker diagnostics (debug)</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_loading">Reading worker diagnostics…</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_unavailable">Worker diagnostics unavailable (no active game session).</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_empty">No live intercepted workers.</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_live">Live workers: %1$d of %2$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_totals">Lifecycle totals (booted/failed/terminated): %1$d/%2$d/%3$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_requests">File requests (granted/peak granted/queued/peak queued, limits %5$d/%6$d): %1$d/%2$d/%3$d/%4$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_mask">Mask: %1$s · %2$d of %3$d bytes · %4$d boots served · %5$d fallback copies</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_shared_yes">shared</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_shared_no">per-worker copies</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_cores">CPU concurrency hint: %1$d</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_cores_unknown">CPU concurrency hint: unavailable</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_pool_unknown">Emscripten pthread occupancy: unknown</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_last_refresh">Last refresh: %1$s</string>
+    <string tools:ignore="MissingTranslation" name="worker_diagnostics_worker_row">#%1$d · %2$s · %3$s · up %4$ds · changed %5$ds ago</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_booting">booting</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_ready">ready</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_failed">failed</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_terminated">terminated</string>
+    <string tools:ignore="MissingTranslation" name="worker_state_unknown">unknown</string>
 </resources>
