@@ -541,7 +541,6 @@ private fun PreferenceSwitch(
   }
 }
 
-@Composable
 private data class SettingsSearchEntry(
   val destination: SettingsDestination,
   val title: String,
