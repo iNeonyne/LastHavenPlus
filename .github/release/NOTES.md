@@ -16,8 +16,8 @@ This release brings the complete beta development line to stable, with further G
 - Add storage preflight and clearer actionable low-storage feedback.
 - Improve installer handoff recovery and safe cleanup of obsolete verified APKs.
 - Harden update-manifest diagnostics and verify full APK downloads while streaming.
-- Publish a versioned ARM64 APK together with an identical lasthavenplus-arm64.apk compatibility alias.
-- Keep apk.name on the legacy alias for v2.5.0 clients and provide apk.versionedName for newer clients.
+- Publish exactly one version-qualified ARM64 APK; the update manifest references that same asset.
+- Existing v2.5.0 updater clients that require the historical fixed filename must install this transition release manually once; subsequent updates use the versioned manifest lookup.
 - Keep the full signed APK mandatory; differential updates remain optional and fall back to the full APK if patch validation or generation fails.
 
 ## Compatibility

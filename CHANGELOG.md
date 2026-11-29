@@ -12,7 +12,8 @@
 - Add storage preflight and clearer low-storage feedback.
 - Improve installer handoff recovery and safe cleanup of obsolete verified APKs.
 - Harden update-manifest diagnostics and verify full APK downloads while streaming.
-- Prepare versioned ARM64 APK assets with an identical legacy compatibility alias; keep both legacy and versioned manifest lookup names.
+- Publish exactly one version-qualified ARM64 APK per stable release and require the update manifest to reference that single asset.
+- Retire the duplicate legacy APK alias; v2.5.0 clients that require the old fixed filename must install the transition release manually once.
 - Keep the full signed APK mandatory and differential updates optional, with full-APK fallback when patch generation or validation fails.
 
 ### Compatibility and known limitations

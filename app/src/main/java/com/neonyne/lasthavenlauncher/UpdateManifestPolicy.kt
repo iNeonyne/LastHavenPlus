@@ -2,38 +2,14 @@ package com.neonyne.lasthavenlauncher
 
 /** Validates the release manifest fields before any update is offered. */
 internal object UpdateManifestPolicy {
-  private const val LEGACY_APK_NAME = "lasthavenplus-arm64.apk"
-
   fun validatedApkAssetName(name: String, version: String): String {
     require(version.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+"""))) {
       "APK asset version must use MAJOR.MINOR.PATCH"
     }
-    check(name == "LastHavenPlus-$version-stable-arm64-v8a.apk" || name == LEGACY_APK_NAME) {
+    check(name == "LastHavenPlus-$version-stable-arm64-v8a.apk") {
       "Update manifest references an unexpected APK"
     }
     return name
-  }
-
-  /**
-   * New clients prefer the versioned asset while keeping [legacyName] at the historical fixed
-   * filename so v2.5.0 clients can still read the manifest. Older manifests without [versionedName]
-   * remain supported.
-   */
-  fun resolveApkAssetName(
-    legacyName: String,
-    versionedName: String?,
-    version: String,
-  ): String {
-    val validatedLegacyName = validatedApkAssetName(legacyName, version)
-    if (versionedName.isNullOrBlank()) return validatedLegacyName
-    check(validatedLegacyName == LEGACY_APK_NAME) {
-      "Update manifest legacy APK name is unexpected"
-    }
-    val validatedVersionedName = validatedApkAssetName(versionedName, version)
-    check(validatedVersionedName != LEGACY_APK_NAME) {
-      "Update manifest versioned APK name is unexpected"
-    }
-    return validatedVersionedName
   }
 
   fun validateApk(

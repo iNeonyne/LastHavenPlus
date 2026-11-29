@@ -10,22 +10,9 @@ fi
 
 mkdir -p release-assets
 APK_NAME="LastHavenPlus-${RELEASE_VERSION}-stable-arm64-v8a.apk"
-COMPAT_APK_NAME="lasthavenplus-arm64.apk"
 cp app/build/outputs/apk/release/app-release.apk "release-assets/$APK_NAME"
 TARGET_APK="release-assets/$APK_NAME"
-cp "$TARGET_APK" "release-assets/$COMPAT_APK_NAME"
 TARGET_SHA="$(sha256sum "$TARGET_APK" | awk '{print $1}')"
-COMPAT_SHA="$(sha256sum "release-assets/$COMPAT_APK_NAME" | awk '{print $1}')"
-if [[ "$COMPAT_SHA" != "$TARGET_SHA" ]]; then
-  echo "::error::Legacy updater compatibility APK does not match the versioned APK."
-  exit 1
-fi
-TARGET_SIZE="$(stat -c '%s' "$TARGET_APK")"
-COMPAT_SIZE="$(stat -c '%s' "release-assets/$COMPAT_APK_NAME")"
-if [[ "$COMPAT_SIZE" != "$TARGET_SIZE" ]]; then
-  echo "::error::Legacy updater compatibility APK size does not match the versioned APK."
-  exit 1
-fi
 PATCH_JSON="null"
 RELEASES_JSON="$RUNNER_TEMP/releases.json"
 PATCH_TOOLS_READY=false
@@ -55,7 +42,7 @@ if [[ -n "$PREVIOUS_RELEASE" ]]; then
   if [[ "$PREVIOUS_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ &&
     -n "$PREVIOUS_MANIFEST_URL" && "$PREVIOUS_MANIFEST_URL" != "null" ]] &&
     timeout 30s python3 .github/scripts/bounded_release_input.py "$PREVIOUS_MANIFEST_URL" "$RUNNER_TEMP/previous-manifest.json" 1048576; then
-    PREVIOUS_APK_ASSET_NAME="$(jq -r --arg version "${PREVIOUS_TAG#v}" --arg alias "$COMPAT_APK_NAME" '
+    PREVIOUS_APK_ASSET_NAME="$(jq -r --arg version "${PREVIOUS_TAG#v}" --arg alias "lasthavenplus-arm64.apk" '
       select(.version == $version)
       | (.apk.versionedName // .apk.name)
       | select(. == $alias or . == ("LastHavenPlus-" + $version + "-stable-arm64-v8a.apk"))
@@ -146,15 +133,13 @@ fi
 jq -n \
   --arg version "$RELEASE_VERSION" \
   --argjson versionCode "$RELEASE_VERSION_CODE" \
-  --arg apkName "$COMPAT_APK_NAME" \
-  --arg versionedApkName "$APK_NAME" \
+  --arg apkName "$APK_NAME" \
   --arg apkSha "$TARGET_SHA" \
   --argjson apkSize "$TARGET_SIZE" \
   --argjson patch "$PATCH_JSON" \
-  '{schemaVersion:1, version:$version, versionCode:$versionCode, apk:{name:$apkName, versionedName:$versionedApkName, sha256:$apkSha, size:$apkSize}, patch:$patch}' \
+  '{schemaVersion:1, version:$version, versionCode:$versionCode, apk:{name:$apkName, sha256:$apkSha, size:$apkSize}, patch:$patch}' \
   > release-assets/lasthavenplus-update.json
 
 test -s "release-assets/$APK_NAME"
-test -s "release-assets/$COMPAT_APK_NAME"
 test -s release-assets/lasthavenplus-update.json
-echo "Release payload ready: full APK and update manifest."
+echo "Release payload ready: one versioned APK and update manifest."

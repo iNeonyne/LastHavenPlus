@@ -13,8 +13,7 @@ class ReleaseAssetValidationTests(unittest.TestCase):
         self.manifest = {
             "version": "2.2.0",
             "apk": {
-                "name": "lasthavenplus-arm64.apk",
-                "versionedName": "LastHavenPlus-2.2.0-stable-arm64-v8a.apk",
+                "name": "LastHavenPlus-2.2.0-stable-arm64-v8a.apk",
                 "size": 100,
                 "sha256": "a" * 64,
             },
@@ -33,12 +32,11 @@ class ReleaseAssetValidationTests(unittest.TestCase):
             "tag_name": "v2.2.0",
             "assets": [
                 {"name": "LastHavenPlus-2.2.0-stable-arm64-v8a.apk", "size": 100, "digest": apk_digest},
-                {"name": "lasthavenplus-arm64.apk", "size": 100, "digest": apk_digest},
                 {"name": "lasthavenplus-update.json", "size": 200, "digest": manifest_digest},
             ],
         }
 
-    def test_accepts_versioned_release_assets_and_compatibility_alias(self):
+    def test_accepts_exactly_one_versioned_apk(self):
         self.validate(self.valid_release(), "v2.2.0")
 
     def test_rejects_wrong_tag(self):
@@ -47,21 +45,16 @@ class ReleaseAssetValidationTests(unittest.TestCase):
 
     def test_rejects_missing_apk(self):
         release = self.valid_release()
-        release["assets"] = [release["assets"][2]]
+        release["assets"] = [release["assets"][1]]
         with self.assertRaisesRegex(ValueError, "exactly one versioned APK"):
             self.validate(release, "v2.2.0")
 
-    def test_rejects_missing_compatibility_alias(self):
-        release = self.valid_release()
-        release["assets"].pop(1)
-        with self.assertRaisesRegex(ValueError, "exactly one versioned APK"):
-            self.validate(release, "v2.2.0")
-
-    def test_rejects_multiple_apks(self):
-        release = self.valid_release()
-        release["assets"].append({"name": "unexpected.apk", "size": 100})
-        with self.assertRaisesRegex(ValueError, "exactly one versioned APK"):
-            self.validate(release, "v2.2.0")
+    def test_rejects_duplicate_or_compatibility_apk(self):
+        for name in ("lasthavenplus-arm64.apk", "unexpected.apk"):
+            release = self.valid_release()
+            release["assets"].append({"name": name, "size": 100})
+            with self.assertRaisesRegex(ValueError, "exactly one versioned APK"):
+                self.validate(release, "v2.2.0")
 
     def test_rejects_noncanonical_apk(self):
         release = self.valid_release()
@@ -79,7 +72,7 @@ class ReleaseAssetValidationTests(unittest.TestCase):
 
     def test_rejects_missing_or_duplicate_manifest(self):
         release = self.valid_release()
-        release["assets"] = release["assets"][:2]
+        release["assets"] = [release["assets"][0]]
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.validate(release, "v2.2.0")
         release = self.valid_release()
@@ -87,35 +80,21 @@ class ReleaseAssetValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.validate(release, "v2.2.0")
 
-    def test_rejects_legacy_assets(self):
-        release = self.valid_release()
-        release["assets"].append({"name": "lasthavenlauncher-arm64.apk", "size": 100})
-        with self.assertRaisesRegex(ValueError, "exactly one versioned APK"):
-            self.validate(release, "v2.2.0")
-        release = self.valid_release()
-        release["assets"].append({"name": "lasthavenlauncher-update.json", "size": 200})
-        with self.assertRaisesRegex(ValueError, "obsolete"):
-            self.validate(release, "v2.2.0")
-
-    def test_rejects_compatibility_alias_with_different_size(self):
-        release = self.valid_release()
-        release["assets"][1]["size"] = 99
-        with self.assertRaisesRegex(ValueError, "alias size must match"):
-            self.validate(release, "v2.2.0")
+    def test_rejects_old_duplicate_release_assets(self):
+        for name in ("lasthavenlauncher-arm64.apk", "lasthavenlauncher-update.json"):
+            release = self.valid_release()
+            release["assets"].append({"name": name, "size": 100})
+            with self.assertRaisesRegex(ValueError, "exactly one versioned APK|obsolete"):
+                self.validate(release, "v2.2.0")
 
     def test_rejects_manifest_with_mismatched_version(self):
         self.manifest["version"] = "2.3.0"
         with self.assertRaisesRegex(ValueError, "manifest version"):
             self.validate(self.valid_release(), "v2.2.0")
 
-    def test_rejects_manifest_with_mismatched_versioned_apk_name(self):
-        self.manifest["apk"]["versionedName"] = "LastHavenPlus-2.1.0-stable-arm64-v8a.apk"
-        with self.assertRaisesRegex(ValueError, "manifest must reference versioned APK"):
-            self.validate(self.valid_release(), "v2.2.0")
-
-    def test_rejects_manifest_without_legacy_updater_alias(self):
-        self.manifest["apk"]["name"] = "LastHavenPlus-2.2.0-stable-arm64-v8a.apk"
-        with self.assertRaisesRegex(ValueError, "legacy APK name"):
+    def test_rejects_manifest_with_mismatched_apk_name(self):
+        self.manifest["apk"]["name"] = "LastHavenPlus-2.1.0-stable-arm64-v8a.apk"
+        with self.assertRaisesRegex(ValueError, "manifest must reference"):
             self.validate(self.valid_release(), "v2.2.0")
 
     def test_rejects_manifest_with_mismatched_apk_size(self):
@@ -124,7 +103,7 @@ class ReleaseAssetValidationTests(unittest.TestCase):
             self.validate(self.valid_release(), "v2.2.0")
 
     def test_rejects_uploaded_asset_digest_mismatches(self):
-        for index, message in enumerate(("versioned APK digest", "alias digest", "manifest digest")):
+        for index, message in enumerate(("versioned APK digest", "manifest digest")):
             with self.subTest(asset=index):
                 release = self.valid_release()
                 release["assets"][index]["digest"] = "sha256:" + "b" * 64

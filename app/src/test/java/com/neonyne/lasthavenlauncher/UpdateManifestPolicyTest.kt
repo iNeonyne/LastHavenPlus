@@ -44,33 +44,29 @@ class UpdateManifestPolicyTest {
   }
 
   @Test
-  fun acceptsVersionedAndLegacyManifestNames() {
-    for (name in listOf("LastHavenPlus-2.5.1-stable-arm64-v8a.apk", "lasthavenplus-arm64.apk")) {
-      assertEquals(name, UpdateManifestPolicy.validatedApkAssetName(name, "2.5.1"))
-    }
+  fun acceptsOnlyVersionQualifiedStableArm64AssetName() {
+    val name = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk"
+    assertEquals(name, UpdateManifestPolicy.validatedApkAssetName(name, "2.5.1"))
   }
 
   @Test
-  fun prefersVersionedAssetWhileRetainingLegacyManifestName() {
-    val versioned = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk"
-    val legacy = "lasthavenplus-arm64.apk"
-
-    assertEquals(versioned, UpdateManifestPolicy.resolveApkAssetName(legacy, versioned, "2.5.1"))
-    assertEquals(legacy, UpdateManifestPolicy.resolveApkAssetName(legacy, null, "2.5.1"))
-    assertEquals(versioned, UpdateManifestPolicy.resolveApkAssetName(versioned, null, "2.5.1"))
-  }
-
-  @Test
-  fun rejectsInconsistentDualNameManifest() {
-    try {
-      UpdateManifestPolicy.resolveApkAssetName(
-        legacyName = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
-        versionedName = "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
-        version = "2.5.1",
+  fun rejectsLegacyAliasAndUnexpectedManifestNames() {
+    val names =
+      listOf(
+        "lasthavenplus-arm64.apk",
+        "../LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        "https://github.com/LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+        "LastHavenPlus-2.5.0-stable-arm64-v8a.apk",
+        "LastHavenPlus-2.5.1-beta-arm64-v8a.apk",
+        "LastHavenPlus-2.5.1-stable-x86_64.apk",
       )
-      throw AssertionError("Expected inconsistent legacy manifest name to be rejected")
-    } catch (_: IllegalStateException) {
-      // Expected.
+    for (name in names) {
+      try {
+        UpdateManifestPolicy.validatedApkAssetName(name, "2.5.1")
+        throw AssertionError("Expected APK asset name to be rejected: $name")
+      } catch (_: IllegalStateException) {
+        // Expected.
+      }
     }
   }
 
@@ -96,7 +92,10 @@ class UpdateManifestPolicyTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun rejectsInvalidApkAssetVersion() {
-    UpdateManifestPolicy.validatedApkAssetName("lasthavenplus-arm64.apk", "../latest")
+    UpdateManifestPolicy.validatedApkAssetName(
+      "LastHavenPlus-2.5.1-stable-arm64-v8a.apk",
+      "../latest",
+    )
   }
 
   @Test
