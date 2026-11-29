@@ -74,16 +74,14 @@ class LauncherStringsResourceTest {
   }
 
   @Test
-  fun `settings navigation uses the six requested categories and short title`() {
+  fun `settings navigation uses four grouped categories and short title`() {
     val declared = loadDeclaredStrings()
     assertEquals("Settings", declared["settings_title"])
     val expected =
       mapOf(
         "settings_nav_appearance" to "Appearance",
-        "settings_nav_performance" to "Performance",
         "settings_nav_addon_preferences" to "Addon preferences",
         "settings_nav_storage_data" to "Storage & data",
-        "settings_nav_gaming_mode" to "Gaming mode",
         "settings_nav_advanced" to "Advanced settings",
       )
     expected.forEach { (name, value) ->
@@ -168,6 +166,56 @@ class LauncherStringsResourceTest {
         "Resource $name changed wording: was \"$wording\", now \"${declared[name]}\"",
         declared[name] == wording,
       )
+    }
+  }
+
+  @Test
+  fun translatedLocaleOverlaysContainOnlyKnownKeysAndPreserveFormatArguments() {
+    val resourcesRoot = moduleRoot()
+    val defaultStrings = loadDeclaredStrings()
+    val expectedLocales = setOf("values-es", "values-fr", "values-pt-rBR", "values-ru", "values-uk")
+    val localeDirectories =
+      resourcesRoot.listFiles().orEmpty().filter {
+        it.isDirectory && it.name.startsWith("values-")
+      }
+    assertEquals(
+      "Update the localization inventory when adding or removing a translated locale",
+      expectedLocales,
+      localeDirectories.map { it.name }.toSet(),
+    )
+
+    val formatArgument = Regex("%(\\d+\\$[sdf])")
+    localeDirectories.forEach { directory ->
+      val stringsFile = File(directory, "strings.xml")
+      assertTrue("Missing strings.xml for ${directory.name}", stringsFile.isFile)
+      val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stringsFile)
+      val nodes = document.getElementsByTagName("string")
+      val translated = mutableMapOf<String, String>()
+      for (index in 0 until nodes.length) {
+        val element = nodes.item(index) as org.w3c.dom.Element
+        val name = element.getAttribute("name")
+        assertTrue("Unnamed string in ${directory.name}", name.isNotBlank())
+        assertFalse("Duplicate string $name in ${directory.name}", name in translated)
+        val value = element.textContent
+        assertTrue("Blank string $name in ${directory.name}", value.isNotBlank())
+        assertTrue("Stale locale key $name in ${directory.name}", name in defaultStrings)
+
+        val defaultArguments =
+          formatArgument.findAll(defaultStrings.getValue(name)).map { it.value }.toList().sorted()
+        val translatedArguments = formatArgument.findAll(value).map { it.value }.toList().sorted()
+        assertEquals(
+          "Format arguments differ for $name in ${directory.name}",
+          defaultArguments,
+          translatedArguments,
+        )
+        val withoutArguments = formatArgument.replace(value, "")
+        assertFalse(
+          "Invalid or non-positional format token in $name (${directory.name})",
+          withoutArguments.contains('%'),
+        )
+        translated[name] = value
+      }
+      assertTrue("No translated strings found in ${directory.name}", translated.isNotEmpty())
     }
   }
 }
