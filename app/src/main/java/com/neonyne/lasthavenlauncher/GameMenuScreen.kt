@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 fun GameMenuScreen(
   onReload: () -> Unit,
   onSettings: () -> Unit,
-  onAddonManager: () -> Unit,
   onReturnToGame: () -> Unit,
   addonReloadRequired: Boolean = false,
   showAddonRuntimeNotice: Boolean = false,
@@ -54,7 +53,7 @@ fun GameMenuScreen(
   val menuPaneTitle = stringResource(R.string.game_menu_pane_title)
   Box(
     modifier =
-      Modifier.fillMaxSize().background(DesignTokens.scrim).semantics { paneTitle = menuPaneTitle },
+      Modifier.fillMaxSize().background(LocalLauncherPalette.current.scrim).semantics { paneTitle = menuPaneTitle },
     contentAlignment = Alignment.Center,
   ) {
     Surface(
@@ -63,7 +62,7 @@ fun GameMenuScreen(
           .fillMaxWidth()
           .padding(horizontal = 20.dp, vertical = 16.dp)
           .semantics { isTraversalGroup = true },
-      color = DesignTokens.panelOverlay,
+      color = LocalLauncherPalette.current.panelOverlay,
       shape = RoundedCornerShape(DesignTokens.cornerDialog),
       tonalElevation = 12.dp,
       shadowElevation = 16.dp,
@@ -79,7 +78,7 @@ fun GameMenuScreen(
         Text(
           stringResource(R.string.game_menu_title),
           modifier = Modifier.semantics { heading() },
-          color = DesignTokens.frost,
+          color = LocalLauncherPalette.current.accent,
           style = MaterialTheme.typography.labelSmall,
         )
         Spacer(Modifier.height(2.dp))
@@ -108,13 +107,6 @@ fun GameMenuScreen(
           shape = RoundedCornerShape(DesignTokens.cornerButton),
         ) {
           Text(stringResource(R.string.game_menu_settings))
-        }
-        OutlinedButton(
-          onClick = onAddonManager,
-          modifier = Modifier.fillMaxWidth().heightIn(min = DesignTokens.minTouchTarget),
-          shape = RoundedCornerShape(DesignTokens.cornerButton),
-        ) {
-          Text(stringResource(R.string.game_menu_addon_manager))
         }
         OutlinedButton(
           onClick = onReturnToGame,
