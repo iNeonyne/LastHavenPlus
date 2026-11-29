@@ -274,6 +274,7 @@ class GameSessionController {
     val gameRuntime = obtainRuntime(context)
     val gameSession = GeckoSession()
     val callbackGeneration = callbackGate.advance()
+    lastNavigationAttempt = null
     setupGeckoDelegates(gameSession, context, callbackGeneration)
     gameSession.open(gameRuntime)
     session = gameSession
