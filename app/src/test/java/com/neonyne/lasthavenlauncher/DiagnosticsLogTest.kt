@@ -24,7 +24,11 @@ class DiagnosticsLogTest {
         "2026-11-29 12:00:00.004 I/GameSession: Page loaded",
         "Startup correlation heading",
       ).joinToString("\n")
-    assertEquals(DiagnosticsSummary(4, 1, 1), summarizeDiagnosticEntries(content))
+
+    assertEquals(
+      DiagnosticsSummary(4, 1, 1),
+      summarizeDiagnosticEntries(content),
+    )
   }
 
   @Test

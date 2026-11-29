@@ -9,7 +9,7 @@ Entries include a timestamp, severity (Info, Warning or Error), component tag an
 - Application and Activity lifecycle transitions, app version and Android API level.
 - Startup attempts, page-load completion/failure, navigation timeouts and recovery events, using a per-startup correlation identifier and elapsed time where available.
 - GeckoView runtime setup and session lifecycle.
-- Addon bridge installation and bounded bridge/worker diagnostic events.
+- Addon bridge installation and bridge failure events. The live worker snapshot is displayed separately in debug builds.
 - Update checks, download/verification outcomes and Android installer handoff failures.
 
 Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected.

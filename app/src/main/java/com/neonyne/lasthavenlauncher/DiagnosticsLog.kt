@@ -7,8 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal const val DIAGNOSTICS_REFRESH_INTERVAL_SECONDS = 3
-internal const val DIAGNOSTICS_REFRESH_INTERVAL_MS =
-  DIAGNOSTICS_REFRESH_INTERVAL_SECONDS * 1_000L
+internal const val DIAGNOSTICS_REFRESH_INTERVAL_MS = DIAGNOSTICS_REFRESH_INTERVAL_SECONDS * 1_000L
 
 internal data class DiagnosticsSummary(
   val entries: Int,

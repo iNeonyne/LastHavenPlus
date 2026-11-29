@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +86,8 @@ internal enum class SettingsDestination(
   companion object {
     fun fromKey(key: String): SettingsDestination =
       when (key) {
-        "performance", "gaming" -> ADVANCED
+        "performance",
+        "gaming" -> ADVANCED
         else -> entries.firstOrNull { it.key == key } ?: APPEARANCE
       }
   }
@@ -882,6 +884,7 @@ internal fun DiagnosticsScreen(
       mutableStateOf<DiagnosticsState>(DiagnosticsState.Loading(DiagnosticsAction.READ))
     }
   var lastUpdatedAt by remember(log) { mutableStateOf<Long?>(null) }
+  var hasLoadedLog by remember(log) { mutableStateOf(false) }
   val logScrollState = rememberScrollState()
   val currentState = state
   var includeConnection by remember(connectionResult) { mutableStateOf(false) }
@@ -892,10 +895,17 @@ internal fun DiagnosticsScreen(
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) {
+      val shouldFollowTail =
+        !hasLoadedLog || logScrollState.maxValue - logScrollState.value <= 80
       val result = log.execute(currentState.action)
       state = result
       if (currentState.action == DiagnosticsAction.READ && result is DiagnosticsState.Loaded) {
         lastUpdatedAt = System.currentTimeMillis()
+        hasLoadedLog = true
+        if (shouldFollowTail) {
+          withFrameNanos {}
+          logScrollState.animateScrollTo(logScrollState.maxValue)
+        }
       }
     }
   }
@@ -906,11 +916,17 @@ internal fun DiagnosticsScreen(
         delay(DIAGNOSTICS_REFRESH_INTERVAL_MS)
         val observedState = state
         if (!sharing && observedState !is DiagnosticsState.Loading) {
+          val shouldFollowTail = logScrollState.maxValue - logScrollState.value <= 80
           val refreshed = log.execute(DiagnosticsAction.READ)
           if (state === observedState) {
             state = refreshed
             if (refreshed is DiagnosticsState.Loaded) {
               lastUpdatedAt = System.currentTimeMillis()
+              if (!hasLoadedLog || shouldFollowTail) {
+                hasLoadedLog = true
+                withFrameNanos {}
+                logScrollState.animateScrollTo(logScrollState.maxValue)
+              }
             }
           }
         }
@@ -947,15 +963,15 @@ internal fun DiagnosticsScreen(
 
   SettingsPageFrame(title = stringResource(R.string.diagnostics_title), onBack = onBack) {
     PageSection(title = stringResource(R.string.connection_title)) {
-      Text(stringResource(R.string.connection_scope), color = DesignTokens.textSecondary)
+      Text(stringResource(R.string.connection_scope), color = LocalLauncherPalette.current.textSecondary)
       OutlinedButton(onClick = onCheckConnection, enabled = !connectionBusy) {
         Text(stringResource(R.string.action_check_connection))
       }
       if (connectionBusy) {
-        Text(stringResource(R.string.connection_checking), color = DesignTokens.textSecondary)
+        Text(stringResource(R.string.connection_checking), color = LocalLauncherPalette.current.textSecondary)
       }
       if (connectionSummary != null) {
-        Text(connectionSummary, color = DesignTokens.textPrimary)
+        Text(connectionSummary, color = LocalLauncherPalette.current.textPrimary)
         Row(
           modifier =
             Modifier.fillMaxWidth()
@@ -971,7 +987,7 @@ internal fun DiagnosticsScreen(
           Checkbox(checked = includeConnection, onCheckedChange = null)
           Text(
             stringResource(R.string.connection_include_in_share),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
           )
         }
       }
@@ -1140,19 +1156,19 @@ internal fun WorkerDiagnosticsSection(
       current == null && unavailable ->
         Text(
           stringResource(R.string.worker_diagnostics_unavailable),
-          color = DesignTokens.textSecondary,
+          color = LocalLauncherPalette.current.textSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       current == null ->
         Text(
           stringResource(R.string.worker_diagnostics_loading),
-          color = DesignTokens.textSecondary,
+          color = LocalLauncherPalette.current.textSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       else -> {
         Text(
           stringResource(R.string.worker_diagnostics_live, current.liveWorkers, current.maxWorkers),
-          color = DesignTokens.textBody,
+          color = LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
@@ -1162,7 +1178,7 @@ internal fun WorkerDiagnosticsSection(
             current.failedTotal,
             current.terminatedTotal,
           ),
-          color = DesignTokens.textBody,
+          color = LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
@@ -1175,7 +1191,7 @@ internal fun WorkerDiagnosticsSection(
             current.maxInflightRequests,
             current.maxPendingRequests,
           ),
-          color = DesignTokens.textBody,
+          color = LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
@@ -1190,24 +1206,24 @@ internal fun WorkerDiagnosticsSection(
             current.maskBootsServed,
             current.maskFallbackCopies,
           ),
-          color = DesignTokens.textBody,
+          color = LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
           current.hardwareConcurrency?.let { stringResource(R.string.worker_diagnostics_cores, it) }
             ?: stringResource(R.string.worker_diagnostics_cores_unknown),
-          color = DesignTokens.textBody,
+          color = LocalLauncherPalette.current.textBody,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
           stringResource(R.string.worker_diagnostics_pool_unknown),
-          color = DesignTokens.textSecondary,
+          color = LocalLauncherPalette.current.textSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
         if (current.workers.isEmpty()) {
           Text(
             stringResource(R.string.worker_diagnostics_empty),
-            color = DesignTokens.textSecondary,
+            color = LocalLauncherPalette.current.textSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         } else {
@@ -1224,7 +1240,7 @@ internal fun WorkerDiagnosticsSection(
                 upSeconds,
                 changedSeconds,
               ),
-              color = DesignTokens.textBody,
+              color = LocalLauncherPalette.current.textBody,
               style = MaterialTheme.typography.bodySmall,
             )
           }
@@ -1234,7 +1250,7 @@ internal fun WorkerDiagnosticsSection(
             R.string.worker_diagnostics_last_refresh,
             SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(current.capturedAtMs)),
           ),
-          color = DesignTokens.textSecondary,
+          color = LocalLauncherPalette.current.textSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       }
@@ -1426,7 +1442,7 @@ internal fun UpdateScreen(
       }
     }
     if (updateFailed && !isChecking && !isDownloading) {
-      Text(stringResource(R.string.connection_update_scope), color = DesignTokens.textSecondary)
+      Text(stringResource(R.string.connection_update_scope), color = LocalLauncherPalette.current.textSecondary)
       ConnectionFailureActions(onCheckConnection)
     }
     if (message != null && update != null && progress.stage != UpdateStage.FAILED) {

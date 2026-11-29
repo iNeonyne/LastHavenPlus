@@ -74,8 +74,8 @@ class MainActivity : ComponentActivity() {
     pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
     val versionName =
-      runCatching { packageManager.getPackageInfo(packageName, 0).versionName }
-        .getOrNull() ?: "unknown"
+      runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        ?: "unknown"
     Diagnostics.info(
       this,
       "Environment",
@@ -316,6 +316,7 @@ class MainActivity : ComponentActivity() {
       uri?.let(::installUpdate)
     }
   }
+
   override fun onPause() {
     super.onPause()
     Diagnostics.info(this, "Lifecycle", "Activity paused")
