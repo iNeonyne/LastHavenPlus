@@ -202,53 +202,23 @@ jobs:
       # Issue #272. Logical display profile only: the emulator viewport imitates the
       # POCO X6 Pro landscape dimensions (2712x1220 at 440 dpi); it is not POCO hardware
       # or ARM64 emulation. See docs/UI_SMOKE_CI.md for what this job validates.
-      - name: Build UI smoke APKs while the x86_64 emulator boots
+      - name: Run UI smoke tests on x86_64 emulator (Poco X6 Pro profile)
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager --install 'build-tools;37.0.0' platform-tools 'platforms;android-35' >/dev/null
-          sdkmanager --install emulator --channel=0 >/dev/null
-          sdkmanager --install 'system-images;android-35;google_apis;x86_64' --channel=0 >/dev/null
-
-          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force -n test \
-            --package 'system-images;android-35;google_apis;x86_64' \
-            --device 'pixel_7_pro'
-          printf 'hw.cpu.ncore=4\nhw.ramSize=4096M\nhw.heapSize=512M\n' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
-
-          "$ANDROID_SDK_ROOT/emulator/emulator" -port 5554 -avd test \
-            -no-window -no-snapshot -noaudio -no-boot-anim \
-            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          emulator_pid=$!
-          cleanup() {
-            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
-            wait "$emulator_pid" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Compile both APKs concurrently with the emulator's cold boot.
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
-            -PuiSmokeNoNativeLibs=true --stacktrace --profile
-
-          timeout 2400s adb -s emulator-5554 wait-for-device
-          boot_deadline=$((SECONDS + 2400))
-          until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do
-            if (( SECONDS >= boot_deadline )) || ! kill -0 "$emulator_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/emulator.log"
-              echo "::error::Android emulator failed to boot."
-              exit 1
-            fi
-            sleep 2
-          done
-
-          adb -s emulator-5554 shell input keyevent 82
-          adb -s emulator-5554 shell settings put global window_animation_scale 0.0
-          adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
-          adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
-          bash .github/scripts/run_ui_smoke.sh
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          emulator-boot-timeout: 2400
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: bash .github/scripts/run_ui_smoke.sh
 
       - name: Upload Android UI smoke reports
         if: always()
