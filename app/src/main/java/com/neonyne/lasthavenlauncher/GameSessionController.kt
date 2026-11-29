@@ -14,7 +14,6 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebRequestError
 
 private const val TAG = "LastHavenLauncher"
-private const val RELOAD_TIMEOUT_MS = 30_000L
 
 /**
  * Owns the GeckoView game session lifecycle: lazy runtime acquisition, session creation/open,
@@ -46,7 +45,6 @@ class GameSessionController {
   private var navigationAttempt by mutableStateOf<GameNavigationAttempt?>(null)
   private var lastNavigationAttemptId: String? = null
   private var reloadTimeout: Runnable? = null
-  private var navigationTimeout: Runnable? = null
   private var ignoreLateNavigationCallbacks = false
   private var processRecoveryTimeout: Runnable? = null
   private var processRecoveryAction: (() -> Unit)? = null
@@ -162,8 +160,6 @@ class GameSessionController {
     val cancelledNavigation = navigationAttempt
     reloadTimeout?.let(handler::removeCallbacks)
     reloadTimeout = null
-    navigationTimeout?.let(handler::removeCallbacks)
-    navigationTimeout = null
     if (cancelledNavigation != null) ignoreLateNavigationCallbacks = true
     cancelledNavigation?.cancel()
     navigationAttempt = null
@@ -194,30 +190,12 @@ class GameSessionController {
     ignoreLateNavigationCallbacks = false
     navigationAttempt = attempt
     lastNavigationAttemptId = attempt.id
-    val timeout = Runnable {
-      if (navigationAttempt === attempt && attempt.timeout()) {
-        navigationAttempt = null
-        navigationTimeout = null
-        ignoreLateNavigationCallbacks = true
-        reloadTimeout?.let(handler::removeCallbacks)
-        reloadTimeout = null
-        reloadAttempt = null
-        onReloadSuccess = null
-        transition { GameSessionActions.onPageStop(it, success = false) }
-        Diagnostics.warn(context, TAG, attempt.diagnostic("navigation timed out"))
-      }
-    }
-    navigationTimeout?.let(handler::removeCallbacks)
-    navigationTimeout = timeout
-    handler.postDelayed(timeout, RELOAD_TIMEOUT_MS)
     try {
       request()
       transition(GameSessionActions::onLoadRequested)
       Diagnostics.info(context, TAG, attempt.diagnostic("navigation requested"))
     } catch (error: RuntimeException) {
       if (attempt.fail()) {
-        handler.removeCallbacks(timeout)
-        navigationTimeout = null
         navigationAttempt = null
         ignoreLateNavigationCallbacks = true
         if (reloadAttempt != null) {
@@ -242,8 +220,6 @@ class GameSessionController {
     attempt: GameNavigationAttempt,
     succeeded: Boolean,
   ) {
-    navigationTimeout?.let(handler::removeCallbacks)
-    navigationTimeout = null
     navigationAttempt = null
     if (!succeeded) ignoreLateNavigationCallbacks = true
     val completed = onReloadSuccess
