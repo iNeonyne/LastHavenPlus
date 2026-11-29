@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +26,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -290,6 +292,8 @@ class LauncherUiSmokeTest {
   @Test
   fun diagnosticsClearRequiresConfirmationAndCancelPreservesLogs() {
     val context = compose.activity.applicationContext
+    val preservedEntry = "clear-confirm-cancel-preserves-entry"
+    Diagnostics.info(context, "Smoke", preservedEntry)
 
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -304,7 +308,7 @@ class LauncherUiSmokeTest {
     }
 
     compose.waitUntil(5_000L) {
-      compose.onAllNodesWithText("Clear logs").fetchSemanticsNodes().isNotEmpty()
+      runCatching { compose.onNodeWithText("Clear logs").assertIsEnabled() }.isSuccess
     }
     compose.onNodeWithText("Clear logs").performClick()
 
@@ -318,6 +322,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Cancel").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    compose.onNodeWithText(preservedEntry, substring = true).assertIsDisplayed()
 
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear").performClick()
@@ -325,6 +330,7 @@ class LauncherUiSmokeTest {
       compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
     }
     compose.onNodeWithText("Logs cleared.").assertIsDisplayed()
+    assertFalse(Diagnostics.read(context).contains(preservedEntry))
   }
 
   @Test
