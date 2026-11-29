@@ -240,6 +240,7 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performScrollTo().performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)
