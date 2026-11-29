@@ -691,7 +691,7 @@ jobs:
             echo "::error::Release action did not return a valid release ID."
             exit 1
           fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/final-release.json"
+          python3 .github/scripts/fetch_release_by_id.py "$GITHUB_REPOSITORY" "$RELEASE_ID" "$RUNNER_TEMP/final-release.json"
           actual_draft="$(jq -r '.draft' "$RUNNER_TEMP/final-release.json")"
           actual_prerelease="$(jq -r '.prerelease' "$RUNNER_TEMP/final-release.json")"
           if [[ "$actual_draft" != "$EXPECTED_DRAFT" ]]; then
