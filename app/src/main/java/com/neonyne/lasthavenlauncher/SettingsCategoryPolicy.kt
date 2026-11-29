@@ -5,7 +5,7 @@ internal object SettingsCategoryPolicy {
   const val PREFERENCE_KEY = "settings_selected_category"
 
   fun restore(readPreference: (String) -> String?): String =
-    SettingsDestination.fromKey(readPreference(PREFERENCE_KEY)).key
+    SettingsDestination.fromKey(readPreference(PREFERENCE_KEY).orEmpty()).key
 
   fun persist(
     selectedKey: String,
