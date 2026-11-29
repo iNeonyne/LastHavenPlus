@@ -205,16 +205,7 @@ jobs:
           emulator-boot-timeout: 2400
           disable-linux-hw-accel: false
           disable-animations: true
-          script: |
-            adb shell wm size 2712x1220
-            adb shell wm density 440
-            echo "Viewport now: $(adb shell wm size) $(adb shell wm density)"
-            if grep -q "uiSmokeNoNativeLibs" app/build.gradle.kts; then
-              ./gradlew :app:connectedDebugAndroidTest -PuiSmokeNoNativeLibs=true --stacktrace
-            else
-              echo "::warning::Issue #273's test-only x86_64 Gradle variant is not on this head yet; running emulator boot and viewport validation only."
-              adb shell getprop ro.build.version.sdk
-            fi
+          script: bash .github/scripts/run_ui_smoke.sh
 
       - name: Upload Android UI smoke reports
         if: always()
