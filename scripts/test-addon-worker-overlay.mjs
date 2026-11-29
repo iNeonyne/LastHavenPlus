@@ -105,6 +105,10 @@ class FakeNativeWorker {
     if (index !== -1) list.splice(index, 1);
   }
   postMessage(data, transfer) {
+    if (FakeNativeWorker.failPostMessage) {
+      FakeNativeWorker.failPostMessage = false;
+      throw new Error("worker boot transfer failed");
+    }
     this.posted.push({ data: data, transfer: transfer });
   }
   terminate() {
@@ -121,6 +125,7 @@ class FakeNativeWorker {
 FakeNativeWorker.constructed = [];
 FakeNativeWorker.failConstruction = false;
 FakeNativeWorker.failListeners = false;
+FakeNativeWorker.failPostMessage = false;
 
 function base64Of(text) {
   return Buffer.from(text, "utf8").toString("base64");
@@ -690,6 +695,22 @@ test("boot timeout closes the undelivered far port alongside the near port", () 
   assert.equal(page.channels[0].port1.closed, true);
   assert.equal(page.channels[0].port2.closed, true, "the undelivered far port must be closed");
   assert.equal(page.state.objectUrlsRevoked.length, 1);
+});
+
+test("boot postMessage failure closes both ports because the far port was never transferred", async () => {
+  const page = createPageContext();
+  FakeNativeWorker.failPostMessage = true;
+  new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(page.constructed.length, 1);
+  assert.equal(page.constructed[0].posted.length, 0);
+  assert.equal(page.constructed[0].terminated, true);
+  assert.equal(page.channels[0].port1.closed, true);
+  assert.equal(page.channels[0].port2.closed, true);
+  assert.equal(page.state.objectUrlsRevoked.length, 1);
+  assert.ok(page.state.timers.every((timer) => timer.cleared), "boot timer must be cleared");
+  assert.equal(page.core.workerRequestPressure().granted, 0);
 });
 
 test("boot timeout terminates the worker, revokes the url and frees the registry slot", () => {
