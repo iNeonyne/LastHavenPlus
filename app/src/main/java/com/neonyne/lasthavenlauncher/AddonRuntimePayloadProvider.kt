@@ -34,6 +34,8 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
     val files: List<FileDescriptor>,
     internal val filesByKey: Map<String, FileDescriptor>,
     val totalBytes: Long,
+    val entryPoints: Map<String, List<String>> = emptyMap(),
+    val blockedAtRuntime: Map<String, String> = emptyMap(),
   ) {
     val pageCount: Int
       get() =
@@ -61,6 +63,8 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
     val addonFolders = mutableListOf<String>()
     var totalBytes = 0L
     val skippedAddons = mutableSetOf<String>()
+    val blockedAtRuntime = mutableMapOf<String, String>()
+    val entryPoints = linkedMapOf<String, List<String>>()
 
     for (addon in plan.orderedAddons) {
       // Never include a dependent when its required addon was omitted by a runtime size limit.
@@ -69,6 +73,7 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
       val unavailableDependencies =
         addon.dependencies.filter { it.lowercase(Locale.ROOT) in skippedAddons }
       if (unavailableDependencies.isNotEmpty()) {
+        blockedAtRuntime[addon.folder] = "missingDependencies"
         skippedAddons += addon.folder.lowercase(Locale.ROOT)
         continue
       }
@@ -77,11 +82,12 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
       // skipped so every independent valid addon stays usable. Security violations (invalid paths,
       // unreadable files) still fail the whole manifest.
       try {
-        val addonByteCount = appendAddonDescriptors(addon, totalBytes, descriptors)
+        val addonByteCount = appendAddonDescriptors(addon, totalBytes, descriptors, entryPoints)
         totalBytes += addonByteCount
         addonFolders += addon.folder
       } catch (error: AddonRuntimePayloadException) {
-        if (error.code != "payloadTooLarge") throw error
+        if (error.code != "payloadTooLarge" && error.code != "invalidToc") throw error
+        blockedAtRuntime[addon.folder] = error.code
         skippedAddons += addon.folder.lowercase(Locale.ROOT)
       }
     }
@@ -116,6 +122,8 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
       files = sortedFiles,
       filesByKey = filesByKey,
       totalBytes = totalBytes,
+      entryPoints = entryPoints,
+      blockedAtRuntime = blockedAtRuntime,
     )
   }
 
@@ -129,6 +137,7 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
     addon: AddonLibraryItem,
     committedBytes: Long,
     descriptors: MutableList<FileDescriptor>,
+    entryPoints: MutableMap<String, List<String>>,
   ): Long {
     val directory = repository.addonDirectory(addon.folder)
     if (!directory.isDirectory) {
@@ -244,44 +253,32 @@ internal class AddonRuntimePayloadProvider(private val repository: AddonLibraryR
         "addon exceeds the ${AddonLimits.MAX_RUNTIME_BUNDLE_BYTES / (1024L * 1024L)} MiB runtime bundle budget",
       )
     }
+    val byPath = addonDescriptors.associateBy { it.path.lowercase(Locale.ROOT) }
+    if (byPath.size != addonDescriptors.size) throw AddonRuntimePayloadException("invalidPath")
+    val toc = byPath["${addon.folder.lowercase(Locale.ROOT)}.toc"]
+    if (toc == null || toc.sizeBytes > AddonArchive.MAX_TOC_BYTES) {
+      throw AddonRuntimePayloadException("invalidToc")
+    }
+    val text = toc.file.readText(StandardCharsets.UTF_8)
+    entryPoints[addon.folder] =
+      try {
+        val metadata = AddonArchive.parseToc(text)
+        // Older indexes may have missed a BOM-prefixed dependency declaration.
+        if (
+          metadata.dependencies != addon.dependencies ||
+            metadata.optionalDependencies != addon.optionalDependencies
+        ) {
+          throw AddonRuntimePayloadException("invalidToc")
+        }
+        AddonRuntimePlanner.parseTocLoadFiles(text).map {
+          byPath[it.lowercase(Locale.ROOT)]?.path
+            ?: throw AddonRuntimePayloadException("invalidToc")
+        }
+      } catch (_: IllegalArgumentException) {
+        throw AddonRuntimePayloadException("invalidToc")
+      }
     descriptors += addonDescriptors
     return addonBytes
-  }
-
-  /**
-   * Extracts validated TOC load-file entry points for every addon folder in [manifest]
-   * (issue #245). Each list keeps only paths that are present in the served manifest for the same
-   * folder, deduplicated case-insensitively. A missing or unreadable TOC yields an empty list for
-   * that addon so one malformed addon cannot fail the whole bootstrap plan.
-   */
-  fun entryPoints(manifest: Manifest): Map<String, List<String>> = repository.withLibraryAccess {
-    entryPointsLocked(manifest)
-  }
-
-  private fun entryPointsLocked(manifest: Manifest): Map<String, List<String>> {
-    val filesByFolder = manifest.files.groupBy { it.folder }
-    val result = LinkedHashMap<String, List<String>>()
-    for (folder in manifest.addonFolders) {
-      val files = filesByFolder[folder].orEmpty()
-      val toc = files.firstOrNull { it.path.equals("$folder.toc", ignoreCase = true) }
-      result[folder] =
-        if (toc == null) {
-          emptyList()
-        } else {
-          val available = files.map { it.path }.toSet()
-          val availableLower = available.map { it.lowercase(Locale.ROOT) }.toSet()
-          runCatching {
-              val content =
-                if (toc.sizeBytes in 1..AddonArchive.MAX_TOC_BYTES) toc.file.readBytes()
-                else ByteArray(0)
-              AddonRuntimePlanner.parseTocLoadFiles(String(content, StandardCharsets.UTF_8))
-            }
-            .getOrDefault(emptyList())
-            .filter { it in available || it.lowercase(Locale.ROOT) in availableLower }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-        }
-    }
-    return result
   }
 
   fun page(manifest: Manifest, page: Int): List<FileDescriptor> {

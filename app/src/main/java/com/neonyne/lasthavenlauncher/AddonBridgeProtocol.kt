@@ -65,7 +65,8 @@ internal object AddonBridgeProtocol {
     )
 
   /** Blocked reasons surfaced with the bootstrap plan; mirrors [AddonBlockedReason]. */
-  val BOOTSTRAP_BLOCKED_REASONS = setOf("missingDependencies", "dependencyCycle", "payloadTooLarge")
+  val BOOTSTRAP_BLOCKED_REASONS =
+    setOf("missingDependencies", "dependencyCycle", "payloadTooLarge", "invalidToc")
   val ERROR_CODES =
     setOf(
       "invalidRequest",
