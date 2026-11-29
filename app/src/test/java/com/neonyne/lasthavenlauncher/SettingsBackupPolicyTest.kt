@@ -55,7 +55,8 @@ class SettingsBackupPolicyTest {
 
   @Test
   fun boundedReaderAndDecoderRejectOversizedBackups() {
-    val encoded = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(FakePreferences()))
+    val encoded =
+      SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(FakePreferences()))
     assertEquals(
       encoded,
       SettingsBackupPolicy.readBounded(ByteArrayInputStream(encoded.toByteArray(Charsets.UTF_8))),
