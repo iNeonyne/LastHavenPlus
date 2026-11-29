@@ -1,22 +1,39 @@
-# LastHavenPlus v2.6.1 — Worker compatibility hotfix
+# LastHavenPlus v2.8.0 — Settings, session reliability and diagnostics
 
-This hotfix improves compatibility with addon pthread workers and makes GeckoView load failures easier to diagnose.
+This release delivers the redesigned launcher Settings experience and strengthens GeckoView session recovery, while adding connectivity and worker diagnostics.
 
-## Fixes
+## Settings and launcher experience
 
-- **Addon worker compatibility:** Raise the intercepted pthread Worker-object ceiling to 512 while retaining on-demand creation. This is a hard interception ceiling, not a preallocated pool size or a guarantee that 512 simultaneous pthreads are safe on every device.
-- **XPI compatibility:** Preserve the broader pthread worker matching and validated multi-URL interception behavior introduced in v2.6.0.
-- **Load-error diagnostics:** Show a safe GeckoView load-error category and numeric error code when a game page fails to load. Sensitive load-error URLs and certificate details are not surfaced or logged.
+- Introduce a searchable six-section Settings centre with responsive right-side navigation.
+- Add selectable launcher themes and accent options, plus persisted appearance, performance, storage and gaming preferences.
+- Apply selected themes and haptic preferences across launcher-owned screens.
+- Confirm game-server changes and imported-addon enablement.
+- Move Addon Manager under Settings and preserve the active game session when returning from it.
 
-## Compatibility
+## GeckoView session reliability
+
+- Correlate navigation attempts and callbacks to prevent stale events from changing current session state.
+- Bound navigation and bridge-preparation waits and handle safe first-party redirects.
+- Recover from GeckoView content-process termination with bounded session recreation and ignore late callbacks from previous session generations.
+- Keep requested navigation URLs out of crash diagnostics.
+
+## Diagnostics
+
+- Add a user-triggered connection check.
+- Add debug-build-only, read-only worker lifecycle and resource-pressure diagnostics.
+
+## Release and compatibility
 
 - Android 10 (API 29) or newer.
 - ARM64 devices only (`arm64-v8a`).
 - Mozilla GeckoView 161.
 - Existing application ID and established release-signing identity are preserved.
+- Production APKs remain ARM64-only; the x86_64 emulator variant is test-only.
 
 ## Validation and limitations
 
-- CI validates the Android build, lint/format checks, unit tests, worker interception regression tests and independent unsigned APK reproducibility.
-- The worker ceiling is a safety bound, not a recommendation to run hundreds of pthreads concurrently.
-- Physical-device gameplay, high-worker-count memory behavior and real update installation are not claimed as tested by CI alone.
+- The release candidate is subject to the full stable-branch pull-request validation and signed ARM64 release pipeline.
+- Emulator UI smoke is a logical landscape viewport, not physical-device testing or ARM64 rendering/performance validation.
+- CI does not establish physical-device gameplay, GeckoView session behavior under real game conditions, actual in-game Lua initialization, addon compatibility or real update installation.
+- GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
+- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [the addon security trust model](https://github.com/iNeonyne/LastHavenPlus/blob/main/docs/ADDON_SECURITY.md).
