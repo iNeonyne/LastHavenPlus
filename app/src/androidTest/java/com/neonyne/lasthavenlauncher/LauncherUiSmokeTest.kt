@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -526,6 +527,7 @@ class LauncherUiSmokeTest {
       CompositionLocalProvider(
         LocalContext provides localizedContext,
         LocalConfiguration provides configuration,
+        LocalResources provides localizedContext.resources,
         LocalLauncherPalette provides LauncherThemes.defaultPalette,
         LocalDensity provides
           Density(
