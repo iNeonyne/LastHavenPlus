@@ -103,8 +103,9 @@ internal object ReleaseVerificationChecks {
       val stringOffset = readUInt(stringIdsOffset + descriptorIndex * 4)
       check(stringOffset >= 0) { "Invalid DEX string offset." }
       val cursor = skipUleb128(stringOffset)
-      val end = dex.indexOf(0, cursor)
-      check(end >= cursor) { "Unterminated DEX string." }
+      var end = cursor
+      while (end < dex.size && dex[end].toInt() != 0) end++
+      check(end < dex.size) { "Unterminated DEX string." }
 
       val descriptor = String(dex, cursor, end - cursor, Charsets.UTF_8)
       if (descriptor.startsWith("Lcom/google/android/gms/")) return true
