@@ -399,7 +399,9 @@ private fun LastHavenApp(
   }
   var gameUrl by remember {
     mutableStateOf(
-      GameLaunchUrlPolicy.normalize(preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL)),
+      GameLaunchUrlPolicy.normalize(
+        preferences.getString(SettingsPreferencePolicy.KEY_GAME_URL, DEFAULT_GAME_URL),
+      ),
     )
   }
   var reduceMotion by remember {
