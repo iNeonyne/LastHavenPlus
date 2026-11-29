@@ -4,7 +4,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 **This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens the Lasthavens website in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
-- **Latest stable release:** [v2.5.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.5.0)
+- **Latest stable release:** [v2.6.1](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.6.1) (current; v2.7.0 candidate in preparation)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
 - **Play:** [lasthavens.com/play](https://lasthavens.com/play)
 
@@ -16,7 +16,7 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 
 ## Compatibility
 
-| Item | Stable v2.5.0 |
+| Item | Stable v2.6.1 |
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
