@@ -56,7 +56,9 @@ object GameLoadPolicy {
    */
   fun keepsScreenAwake(presentation: GameLoadPresentation): Boolean =
     when (presentation) {
-      GameLoadPresentation.RecoverableFailure, GameLoadPresentation.RendererFailure -> false
+      GameLoadPresentation.RecoverableFailure,
+      GameLoadPresentation.RendererFailure,
+      -> false
       else -> true
     }
 }
