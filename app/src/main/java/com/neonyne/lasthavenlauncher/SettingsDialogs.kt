@@ -604,21 +604,20 @@ private data class SettingsSearchEntry(
   val keywords: String,
 )
 
-private fun Modifier.addSubtleTexture(accent: Color): Modifier =
-  drawBehind {
-    val lineColor = accent.copy(alpha = 0.035f)
-    val lineSpacing = 36.dp.toPx()
-    var startX = 0f
-    while (startX < size.width + size.height) {
-      drawLine(
-        color = lineColor,
-        start = Offset(startX, 0f),
-        end = Offset(startX - size.height, size.height),
-        strokeWidth = 1.dp.toPx(),
-      )
-      startX += lineSpacing
-    }
+private fun Modifier.addSubtleTexture(accent: Color): Modifier = drawBehind {
+  val lineColor = accent.copy(alpha = 0.035f)
+  val lineSpacing = 36.dp.toPx()
+  var startX = 0f
+  while (startX < size.width + size.height) {
+    drawLine(
+      color = lineColor,
+      start = Offset(startX, 0f),
+      end = Offset(startX - size.height, size.height),
+      strokeWidth = 1.dp.toPx(),
+    )
+    startX += lineSpacing
   }
+}
 
 @Composable
 private fun SettingsNavigationFrame(
@@ -853,9 +852,7 @@ private fun SettingsNavigationFrame(
           }
           Box(
             modifier =
-              Modifier.fillMaxWidth()
-                .height(1.dp)
-                .background(palette.accent.copy(alpha = 0.22f)),
+              Modifier.fillMaxWidth().height(1.dp).background(palette.accent.copy(alpha = 0.22f)),
           )
           TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.action_back))
@@ -895,8 +892,7 @@ internal fun DiagnosticsScreen(
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) {
-      val shouldFollowTail =
-        !hasLoadedLog || logScrollState.maxValue - logScrollState.value <= 80
+      val shouldFollowTail = !hasLoadedLog || logScrollState.maxValue - logScrollState.value <= 80
       val result = log.execute(currentState.action)
       state = result
       if (currentState.action == DiagnosticsAction.READ && result is DiagnosticsState.Loaded) {

@@ -25,10 +25,7 @@ class DiagnosticsLogTest {
         "Startup correlation heading",
       ).joinToString("\n")
 
-    assertEquals(
-      DiagnosticsSummary(4, 1, 1),
-      summarizeDiagnosticEntries(content),
-    )
+    assertEquals(DiagnosticsSummary(4, 1, 1), summarizeDiagnosticEntries(content))
   }
 
   @Test
