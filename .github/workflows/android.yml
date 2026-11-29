@@ -91,6 +91,9 @@ jobs:
           gradle-version: wrapper
           validate-wrappers: true
 
+      - name: Test release verification build logic
+        run: ./gradlew -p buildSrc test --stacktrace
+
       - name: Fetch formatting baseline
         env:
           BASE_BRANCH: ${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}
@@ -100,6 +103,20 @@ jobs:
         run: |
           SPOTLESS_RATCHET_REF="${{ github.head_ref == 'chaty/release-v2.5.0-selective-promotion' && 'beta' || github.base_ref || 'beta' }}"
           ./gradlew lintDebug spotlessCheck assembleRelease testDebugUnitTest --stacktrace "-PspotlessRatchetFrom=origin/$SPOTLESS_RATCHET_REF"
+
+      - name: Verify configuration-cache storage and reuse for release verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          tasks=(
+            :app:verifyNoGooglePlayServices
+            :app:verifyNoGooglePlayServicesInApk
+          )
+          ./gradlew "${tasks[@]}" --configuration-cache --configuration-cache-problems=fail \
+            | tee "$RUNNER_TEMP/config-cache-first.log"
+          ./gradlew "${tasks[@]}" --configuration-cache --configuration-cache-problems=fail \
+            | tee "$RUNNER_TEMP/config-cache-second.log"
+          grep -Fq "Reusing configuration cache." "$RUNNER_TEMP/config-cache-second.log"
 
       - name: Verify project rights, third-party notices and GeckoView about:license inventory in unsigned APK
         run: |
