@@ -79,8 +79,8 @@ class SettingsBackupPolicyTest {
   fun missingFormatOrVersionIsRejected() {
     assertTrue(SettingsBackupPolicy.decode("") is SettingsBackupPolicy.ImportResult.Invalid)
     assertTrue(
-      SettingsBackupPolicy.decode("backup_format=lasthaven-launcher-settings\n") is
-        SettingsBackupPolicy.ImportResult.Invalid,
+      SettingsBackupPolicy.decode("backup_format=lasthaven-launcher-settings\n")
+        is SettingsBackupPolicy.ImportResult.Invalid,
     )
   }
 
