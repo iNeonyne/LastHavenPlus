@@ -118,7 +118,7 @@ class LauncherUiSmokeTest {
   }
 
   @Test
-  fun settingsNavigationShowsSixCategoriesAndKeepsExistingAdvancedActions() {
+  fun settingsNavigationGroupsSingleOptionPagesUnderAdvancedAndPinsControls() {
     var backCalls = 0
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
@@ -139,26 +139,29 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Back").assertIsDisplayed()
     compose.onNodeWithText("Launcher theme").assertIsDisplayed()
     val contentX =
       compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
     val navigationX =
       compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
     assertTrue("Settings navigation rail must be on the right", navigationX > contentX)
-    compose.onNodeWithText("Performance").performClick()
-    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+
     compose.onNodeWithText("Addon preferences").performClick()
     compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
     compose.onNodeWithText("Storage & data").performClick()
     compose.onNodeWithText("This app session").assertIsDisplayed()
-    compose.onNodeWithText("Gaming mode").performClick()
-    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
     compose.onNodeWithText("Advanced settings").performClick()
-    compose.onNodeWithText("Game server").assertIsDisplayed()
-    compose.onNodeWithText("Check for updates").assertIsDisplayed()
-    compose.onNodeWithText("App diagnostics").performScrollTo()
-    compose.onNodeWithText("App diagnostics").assertIsDisplayed()
-    compose.onNodeWithText("Back").performScrollTo().performClick()
+    compose.onNodeWithText("App runtime heap").assertIsDisplayed()
+    compose.onNodeWithText("Keep screen awake while playing").assertIsDisplayed()
+    compose.onNodeWithText("Game server").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Check for updates").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("App diagnostics").performScrollTo().assertIsDisplayed()
+
+    compose.onNodeWithText("Search settings").assertIsDisplayed()
+    compose.onNodeWithText("Back").assertIsDisplayed()
+    compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
   }
 
@@ -237,7 +240,7 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Search settings").performTextInput("server")
     compose.onNodeWithText("Game server").performClick()
-    compose.onNodeWithText("Default — lasthavens.com").performClick()
+    compose.onNodeWithText("Default — lasthavens.com").performScrollTo().performClick()
     compose.onNodeWithText("Alternate — alt.lasthavens.com").performClick()
     compose.onNodeWithText("Change game server?").assertIsDisplayed()
     assertEquals(null, selectedUrl)

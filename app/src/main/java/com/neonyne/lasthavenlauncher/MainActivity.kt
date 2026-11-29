@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -72,6 +73,14 @@ class MainActivity : ComponentActivity() {
     val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     pendingUpdateUri = loadPendingUpdateUri(preferences)
     Diagnostics.info(this, "Lifecycle", "Activity created")
+    val versionName =
+      runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        ?: "unknown"
+    Diagnostics.info(
+      this,
+      "Environment",
+      "LastHavenPlus $versionName · Android API ${Build.VERSION.SDK_INT}",
+    )
     // Establish the app-wide immersive invariant before the first Compose frame can be drawn.
     applyAppWindowUi(AppWindowPolicy.initialState())
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
@@ -285,6 +294,11 @@ class MainActivity : ComponentActivity() {
     pendingUpdateUri = null
   }
 
+  override fun onStart() {
+    super.onStart()
+    Diagnostics.info(this, "Lifecycle", "Activity started")
+  }
+
   override fun onResume() {
     super.onResume()
     Diagnostics.info(this, "Lifecycle", "Activity resumed")
@@ -301,6 +315,21 @@ class MainActivity : ComponentActivity() {
     ) {
       uri?.let(::installUpdate)
     }
+  }
+
+  override fun onPause() {
+    super.onPause()
+    Diagnostics.info(this, "Lifecycle", "Activity paused")
+  }
+
+  override fun onStop() {
+    super.onStop()
+    Diagnostics.info(this, "Lifecycle", "Activity stopped")
+  }
+
+  override fun onDestroy() {
+    Diagnostics.info(this, "Lifecycle", "Activity destroyed")
+    super.onDestroy()
   }
 }
 
