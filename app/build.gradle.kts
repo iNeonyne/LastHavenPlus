@@ -128,8 +128,7 @@ val verifyNoGooglePlayServices =
 val verifyNoGooglePlayServicesInApk =
   tasks.register<VerifyNoGooglePlayServicesInApkTask>("verifyNoGooglePlayServicesInApk") {
     apkFiles.from(
-      layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk"),
-      layout.buildDirectory.file("outputs/apk/release/app-release.apk"),
+      layout.buildDirectory.dir("outputs/apk/release").map { directory -> directory.asFileTree },
     )
   }
 
