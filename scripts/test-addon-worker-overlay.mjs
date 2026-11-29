@@ -1544,3 +1544,78 @@ test("pthread worker fetch resolves relative addon URLs against the original wor
   const response = await pending;
   assert.equal(await response.text(), "relative");
 });
+
+test("worker boots with the current manifest and serves WebVFS blocks only for that revision", async () => {
+  const page = createPageContext();
+  const bundle = (revision, folder) => ({
+    revision: revision.repeat(64),
+    addons: [{ folder, files: { "main.lua": base64Of("a".repeat(4096) + folder) } }],
+  });
+  const startWorker = () => new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  const requestBlock = (port, folder) => {
+    port.dispatch({
+      type: "lhAddonRequest",
+      requestId: "block",
+      method: "GET",
+      path: "/blocks/Interface/AddOns/" + folder + "/main.lua/140000-1-4k.bin",
+    });
+    return port.posted.at(-1);
+  };
+
+  page.setPayload(null);
+  page.context.__bridge.getState = () => ({ ready: false });
+  const first = startWorker();
+  assert.equal(first.posted.length, 0);
+  page.setPayload(bundle("a", "Foo"));
+  page.state.timers.find((timer) => timer.ms === 50).fn();
+  await new Promise(setImmediate);
+  assert.deepEqual(Array.from(first.posted[0].data.enabledFolders), ["Foo"]);
+  const firstPort = page.channels[0].port1;
+  const block = requestBlock(firstPort, "Foo");
+  assert.equal(block.status, 206);
+  assert.equal(Buffer.from(block.base64, "base64").toString(), "Foo");
+
+  page.setPayload(bundle("b", "Bar"));
+  assert.equal(requestBlock(firstPort, "Foo").status, 404);
+  assert.equal(requestBlock(firstPort, "Bar").base64, null);
+  const second = startWorker();
+  await new Promise(setImmediate);
+  assert.deepEqual(Array.from(second.posted[0].data.enabledFolders), ["Bar"]);
+  assert.equal(requestBlock(page.channels[1].port1, "Foo").status, 404);
+  assert.equal(requestBlock(page.channels[1].port1, "Bar").status, 206);
+});
+
+test("a revision replaced while the worker reads its manifest never reaches the boot port", async () => {
+  const page = createPageContext();
+  let finishFetch;
+  page.context.fetch = () => new Promise((resolve) => { finishFetch = resolve; });
+  page.setPayload({ revision: "a".repeat(64), addons: [{ folder: "Old", files: { "old.toc": "QQ==" } }] });
+  const worker = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  page.setPayload({ revision: "b".repeat(64), addons: [] });
+  finishFetch({ ok: true, text: async () => "" });
+  await new Promise(setImmediate);
+  assert.equal(worker.posted.length, 0);
+  page.state.timers.find((timer) => timer.ms === 0).fn();
+  finishFetch({ ok: true, text: async () => "" });
+  await new Promise(setImmediate);
+  assert.equal(worker.posted.length, 1);
+  assert.deepEqual(Array.from(worker.posted[0].data.manifestEntries), []);
+});
+
+test("a rejected worker manifest cannot serve even its individually valid file", async () => {
+  const page = createPageContext();
+  page.setPayload({
+    revision: "a".repeat(64),
+    addons: [{ folder: "Foo", files: { "main.lua": "QQ==", "../bad": "Qg==" } }],
+  });
+  const worker = new page.context.Worker(WORKER_URL, { name: "em-pthread" });
+  await new Promise(setImmediate);
+  assert.equal(worker.posted[0].data.maskError, "manifest-path");
+  const port = page.channels[0].port1;
+  port.dispatch({
+    type: "lhAddonRequest", requestId: "file", method: "GET",
+    path: "/game/Interface/AddOns/Foo/main.lua",
+  });
+  assert.equal(port.posted.at(-1).status, 404);
+  assert.equal(port.posted.at(-1).base64, null);
+});
