@@ -132,8 +132,10 @@ class LauncherUiSmokeTest {
 
     compose.onNodeWithText("Settings").assertIsDisplayed()
     compose.onNodeWithText("Appearance").assertIsDisplayed()
-    val contentX = compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
-    val navigationX = compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
+    val contentX =
+      compose.onNodeWithText("Reduce motion").fetchSemanticsNode().boundsInRoot.center.x
+    val navigationX =
+      compose.onNodeWithText("Advanced settings").fetchSemanticsNode().boundsInRoot.center.x
     assertTrue("Settings navigation rail must be on the right", navigationX > contentX)
     compose.onNodeWithText("Performance").performClick()
     compose.onNodeWithText("App runtime heap").assertIsDisplayed()
