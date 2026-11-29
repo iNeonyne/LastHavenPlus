@@ -71,7 +71,8 @@ The utility pairs are unit-tested in `DesignTokensTest`; the light-scheme rows t
 - **Back overlay** (`GameMenuScreen`): `panelOverlay` panel over `scrim`, `labelSmall` frost eyebrow, primary button on Reload.
 - **Game states** (`GameScreen`): frost progress and Retry/Restore primary buttons.
 - **Home** (`HomeScreen`): gradient, brand block (`PLUS` in frost), card and badge shapes unified to `shapes.medium`, haptic on Play only.
-- **Settings / Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` (ink page, eyebrow header), shared `PageSection` (panel card, frost `titleSmall` heading).
+- **Settings** (`SettingsDialogs`): six destinations — Appearance, Performance, Addon preferences, Storage & data, Gaming mode, and Advanced settings. The content pane stays on the left and the scrollable category rail is on the right; the short title is “Settings”. Preferences are persisted in the existing Activity SharedPreferences store. Reduce motion affects the game-menu fade only; addon activation confirmation defaults on; keep-screen-awake defaults on and remains gameplay-only. Storage reports the app cache and addon directory separately, and cache clearing is restricted to `cacheDir` after confirmation. Performance reports the launcher JVM heap only, not GeckoView native memory or FPS. Existing server, update, diagnostics, and network-usage controls remain available in their new sections.
+- **Diagnostics / Update** (`SettingsDialogs`): shared `SettingsPageFrame` (ink page, eyebrow header), shared `PageSection` (panel card, frost `titleSmall` heading).
 
 ## Verification checklist
 
@@ -84,6 +85,6 @@ Repeatable, tooling-based checks shipped in this change:
 
 ## Verification and limits
 
-- `DesignTokensTest` runs in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
+- `DesignTokensTest`, `SettingsPreferencePolicyTest`, `LauncherStringsResourceTest`, and `LauncherUiSmokeTest` cover palette contrast, persisted preference defaults/policies, settings copy, and the six-section navigation/addon confirmation. They run in the exact-head unsigned PR validation along with `lintDebug spotlessCheck assembleRelease testDebugUnitTest`.
 - Compose previews are tooling artifacts; they do not prove physical ARM64 rendering, haptic behavior, or real-mask icon legibility, and no physical-device testing has been performed. Light-scheme rendering of the real screens is not implemented (screens consume fixed dark token constants); the light variant is token+preview only, with persistence/control deferred to #6.
 - Launcher icon artwork is owned by #133 (merged via PR #135; issue open with `agent:owner` for mask/physical signoff) and is out of scope here.
