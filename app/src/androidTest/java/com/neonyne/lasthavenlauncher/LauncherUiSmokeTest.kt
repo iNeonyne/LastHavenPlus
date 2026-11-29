@@ -3,6 +3,7 @@ package com.neonyne.lasthavenlauncher
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +153,52 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
+  }
+
+  @Test
+  fun settingsAddonPreferencesOpensManagerAndReturnsToSameSection() {
+    val selectedCategory = mutableStateOf("appearance")
+    val managerVisible = mutableStateOf(false)
+
+    compose.setContent {
+      val activityContext = compose.activity
+      CompositionLocalProvider(
+        LocalContext provides ContextWrapper(activityContext),
+        LocalLauncherPalette provides LauncherThemes.defaultPalette,
+      ) {
+        MaterialTheme(
+          colorScheme = LauncherThemes.defaultPalette.colorScheme(),
+          shapes = DesignTokens.shapes,
+        ) {
+          if (managerVisible.value) {
+            TextButton(onClick = { managerVisible.value = false }) {
+              androidx.compose.material3.Text("Back")
+            }
+          } else {
+            SettingsScreen(
+              usageMeter = remember { AppUsageMeter(activityContext) },
+              isCheckingUpdate = false,
+              gameUrl = DEFAULT_GAME_URL,
+              selectedCategory = selectedCategory.value,
+              onSelectedCategoryChange = { selectedCategory.value = it },
+              onOpenAddonManager = { managerVisible.value = true },
+              onGameUrlChange = {},
+              onBack = {},
+              onOpenDiagnostics = {},
+              onOpenUpdates = {},
+              onCheckUpdates = {},
+            )
+          }
+        }
+      }
+    }
+
+    compose.onNodeWithText("Addon preferences").performClick()
+    compose.onNodeWithText("Manage addons").performClick()
+    assertTrue(managerVisible.value)
+    compose.onNodeWithText("Back").performClick()
+    assertEquals("addons", selectedCategory.value)
+    compose.onNodeWithText("Confirm before enabling addons").assertIsDisplayed()
   }
 
   @Test
