@@ -224,14 +224,19 @@ class LauncherUiSmokeTest {
   }
 
   @Test
-  fun workerDiagnosticsPollingStopsWhenSectionIsRemoved() {
+  fun workerDiagnosticsPollingStopsWhenBackgroundedAndWhenSectionIsRemoved() {
     val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
     val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
     val visible = mutableStateOf(true)
+    val lifecycleContext = TestLifecycleContext(compose.activity).apply {
+      registry.currentState = Lifecycle.State.STARTED
+    }
 
     compose.setContent {
       MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
-        if (visible.value) WorkerDiagnosticsSection(provider, pollIntervalMs = 50L)
+        CompositionLocalProvider(LocalContext provides lifecycleContext) {
+          if (visible.value) WorkerDiagnosticsSection(provider, pollIntervalMs = 50L)
+        }
       }
     }
 
@@ -240,11 +245,27 @@ class LauncherUiSmokeTest {
     compose.waitUntil(2_000) { callbacks.size >= 2 }
     compose.runOnIdle {
       callbacks[1](workerSnapshot())
+      lifecycleContext.registry.currentState = Lifecycle.State.CREATED
+    }
+    val callbacksWhenBackgrounded = callbacks.size
+    Thread.sleep(180)
+    compose.runOnIdle { assertEquals(callbacksWhenBackgrounded, callbacks.size) }
+
+    lifecycleContext.registry.currentState = Lifecycle.State.STARTED
+    compose.waitUntil(2_000) { callbacks.size > callbacksWhenBackgrounded }
+    compose.runOnIdle {
+      callbacks.last()(workerSnapshot())
       visible.value = false
     }
     val callbacksWhenHidden = callbacks.size
-    Thread.sleep(200)
+    Thread.sleep(180)
     compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
+  }
+
+  private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
+    val registry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle
+      get() = registry
   }
 
   private fun addon(
