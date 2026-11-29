@@ -83,37 +83,61 @@ class GameSessionStateTest {
   }
 
   @Test
-  fun `reload must start the selected URL before successful completion`() {
-    val attempt = GameReloadAttempt(ALTERNATE_GAME_URL)
-    attempt.onPageStart(2, ALTERNATE_GAME_URL) // A previous load during bridge preparation.
-    assertTrue(attempt.requestNavigation(2))
+  fun `navigation only accepts the requested URL and current session generation`() {
+    val attempt = GameNavigationAttempt(ALTERNATE_GAME_URL, sessionGeneration = 2)
+    assertFalse(attempt.onPageStart(2, DEFAULT_GAME_URL))
+    assertFalse(attempt.onPageStart(1, ALTERNATE_GAME_URL))
     assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, ALTERNATE_GAME_URL)
+    assertTrue(attempt.onPageStart(2, ALTERNATE_GAME_URL))
     assertEquals(true, attempt.onPageStop(2, success = true))
+    assertEquals(GameNavigationStatus.Loaded, attempt.status)
   }
 
   @Test
-  fun `duplicate preparation completion cannot submit a second reload`() {
-    val attempt = GameReloadAttempt(DEFAULT_GAME_URL)
-    assertTrue(attempt.requestNavigation(2))
-    assertFalse(attempt.requestNavigation(2))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertEquals(false, attempt.onPageStop(2, success = false))
-    assertNull(attempt.onPageStop(2, success = true))
+  fun `duplicate reload preparation completion cannot submit a second navigation`() {
+    val bridgeAttempt = GameReloadAttempt(DEFAULT_GAME_URL)
+    assertTrue(bridgeAttempt.requestNavigation(2))
+    assertFalse(bridgeAttempt.requestNavigation(2))
+    val navigation = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 2)
+    assertTrue(navigation.onPageStart(2, DEFAULT_GAME_URL))
+    assertEquals(false, navigation.onPageStop(2, success = false))
+    assertEquals(GameNavigationStatus.Failed, navigation.status)
+    assertNull(navigation.onPageStop(2, success = true))
   }
 
   @Test
-  fun `replaced session callbacks cannot start finish or fail the current reload`() {
-    val attempt = GameReloadAttempt(DEFAULT_GAME_URL)
-    assertTrue(attempt.requestNavigation(2))
-    attempt.onPageStart(1, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(2, success = true))
-    attempt.onPageStart(2, DEFAULT_GAME_URL)
-    assertNull(attempt.onPageStop(1, success = false))
+  fun `callbacks from a replaced session cannot complete the navigation`() {
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 2)
+    assertFalse(attempt.onPageStart(1, DEFAULT_GAME_URL))
     assertNull(attempt.onPageStop(1, success = true))
+    assertTrue(attempt.onPageStart(2, DEFAULT_GAME_URL))
+    assertNull(attempt.onPageStop(1, success = false))
     assertEquals(true, attempt.onPageStop(2, success = true))
+  }
+
+  @Test
+  fun `navigation timeout is terminal and ignores late progress callbacks`() {
+    var now = 100L
+    val attempt = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 4) { now }
+    assertTrue(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    now += 30_000L
+    assertTrue(attempt.timeout())
+    assertEquals(GameNavigationStatus.TimedOut, attempt.status)
+    assertFalse(attempt.onPageStart(4, DEFAULT_GAME_URL))
+    assertNull(attempt.onPageStop(4, success = true))
+    assertFalse(attempt.timeout())
+  }
+
+  @Test
+  fun `cancelled navigation ignores late callbacks and a replacement gets a new identity`() {
+    val cancelled = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 5)
+    assertTrue(cancelled.onPageStart(5, DEFAULT_GAME_URL))
+    assertTrue(cancelled.cancel())
+    assertFalse(cancelled.onPageStart(5, DEFAULT_GAME_URL))
+    val replacement = GameNavigationAttempt(DEFAULT_GAME_URL, sessionGeneration = 5)
+    assertTrue(replacement.id != cancelled.id)
+    assertTrue(replacement.onPageStart(5, DEFAULT_GAME_URL))
+    assertEquals(true, replacement.onPageStop(5, success = true))
   }
 
   @Test
