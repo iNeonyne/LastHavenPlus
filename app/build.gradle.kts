@@ -100,7 +100,7 @@ val verifyNoGooglePlayServices =
 androidComponents {
   onVariants(selector().withBuildType("release")) { variant ->
     verifyNoGooglePlayServices.configure {
-      resolvedComponents.set(
+      resolvedModuleCoordinates.set(
         providers.provider {
           variant.runtimeConfiguration.incoming.resolutionResult.allComponents
             .mapNotNull { component ->
