@@ -45,8 +45,10 @@ differential patch when its integrity and size checks pass.
 Stable releases publish the primary APK as
 `LastHavenPlus-<version>-stable-arm64-v8a.apk`; the update manifest points
 to that asset. They also retain an identical `lasthavenplus-arm64.apk`
-compatibility alias because existing v2.5.0 clients look up that fixed name
-before reading the manifest. The release builder verifies matching SHA-256
-and size. Delta generation prefers the versioned asset and falls back to
-the alias for older releases. Keep the alias until the legacy updater
-compatibility window is intentionally ended.
+alias for manual installation and compatibility with the fixed asset lookup in
+v2.5.0. That updater also requires the alias in the manifest, so upgrading
+from v2.5.0 to a release with a versioned manifest requires manual installation.
+The workflow verifies the APKs' matching SHA-256 and size. Delta generation
+uses the APK named in the previous release's manifest, accepting either
+historical or versioned filenames.
+Retain the alias until the compatibility window ends.

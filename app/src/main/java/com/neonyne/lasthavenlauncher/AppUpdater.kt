@@ -6,8 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -55,7 +59,6 @@ sealed class UpdateCheckResult {
 object AppUpdater {
   private const val RELEASE_API =
     "https://api.github.com/repos/iNeonyne/LastHavenPlus/releases/latest"
-  private const val APK_ASSET_NAME = "lasthavenplus-arm64.apk"
   private const val MANIFEST_ASSET_NAME = "lasthavenplus-update.json"
   private const val MAX_APK_BYTES = 500L * 1024L * 1024L
   private const val MAX_PATCH_BYTES = 500L * 1024L * 1024L
@@ -170,8 +173,9 @@ object AppUpdater {
                 }
 
               val target = manifest.getJSONObject("apk")
-              val fullAsset =
-                assetByName[APK_ASSET_NAME] ?: error("Release is missing $APK_ASSET_NAME")
+              val apkName =
+                UpdateManifestPolicy.validatedApkAssetName(target.getString("name"), latestVersion)
+              val fullAsset = assetByName[apkName] ?: error("Release is missing $apkName")
               val fullUrl = requireGithubUrl(fullAsset.getString("browser_download_url"))
               val fullSha = requireSha256(target.getString("sha256"))
               val apiDigest = fullAsset.optString("digest")
@@ -190,15 +194,17 @@ object AppUpdater {
                 versionCode = versionCode,
                 expectedVersionCode = latestVersionCode,
                 installedVersionCode = packageInfo.longVersionCode,
-                apkName = target.getString("name"),
-                expectedApkName = APK_ASSET_NAME,
                 apkSize = targetSize,
                 releaseAssetSize = fullAsset.getLong("size"),
                 maximumApkBytes = MAX_APK_BYTES,
               )
 
-              val patch = runCatching {
-                manifest.optJSONObject("patch")?.let { patchJson ->
+              val patch =
+                UpdateManifestPolicy.optionalPatch(
+                  onInvalid = { message -> Diagnostics.warn(appContext, "Updater", message) },
+                ) {
+                  if (manifest.isNull("patch")) return@optionalPatch null
+                  val patchJson = manifest.getJSONObject("patch")
                   val patchName = patchJson.getString("name")
                   val patchAsset =
                     assetByName[patchName]
@@ -212,8 +218,14 @@ object AppUpdater {
                     }
                   }
                   val patchSize = patchJson.getLong("size")
-                  check(patchSize in 1..MAX_PATCH_BYTES) {
-                    "Differential patch size is invalid"
+                  if (
+                    !UpdateManifestPolicy.isPatchSizeEligible(
+                      patchSize,
+                      targetSize,
+                      MAX_PATCH_BYTES,
+                    )
+                  ) {
+                    return@optionalPatch null
                   }
                   check(patchAsset.getLong("size") == patchSize) {
                     "GitHub patch asset size does not match the update manifest"
@@ -235,8 +247,6 @@ object AppUpdater {
                       )
                     }
                 }
-              }
-                .getOrNull()
 
               UpdateCheckResult.Available(
                 AppUpdateInfo(
@@ -308,10 +318,8 @@ object AppUpdater {
           File(appContext.filesDir, "updates").apply {
             check(isDirectory || mkdirs()) { "Could not create the update download directory" }
           }
-        UpdateFileCleanup.removeObsoleteFiles(
-          updateDirectory,
-          UpdateFileCleanup.protectedApkNames(appContext),
-        )
+        // Keep the last verified APK until its replacement is verified and ready for handoff.
+        UpdateFileCleanup.removeObsoleteFiles(updateDirectory, keepFinalizedApks = true)
         val temporaryApk =
           File.createTempFile(
             "update-${update.versionCode}-",
@@ -332,12 +340,16 @@ object AppUpdater {
               installedInfo.versionName == patch.baseVersion &&
               installedInfo.longVersionCode == patch.baseVersionCode
 
-          val verifyCandidate: () -> Unit = {
+          fun verifyCandidate(verifyDigest: Boolean) {
             check(temporaryApk.length() == update.size) {
               "Reconstructed APK size does not match the release manifest"
             }
-            check(sha256(temporaryApk).equals(update.sha256, true)) {
-              "APK checksum verification failed"
+            // Full downloads were already hashed while streaming in copyAndVerify.
+            // Reconstructed deltas still need an explicit digest check here.
+            if (verifyDigest) {
+              check(sha256(temporaryApk).equals(update.sha256, true)) {
+                "APK checksum verification failed"
+              }
             }
             verifySignedUpdate(appContext, temporaryApk, update)
           }
@@ -358,6 +370,7 @@ object AppUpdater {
                 delta.baseSha256,
               )
 
+              requireStagingSpace(updateDirectory, update.size, delta.size)
               val patchFile =
                 File.createTempFile(
                   "update-${update.versionCode}-",
@@ -375,8 +388,8 @@ object AppUpdater {
                   progressTracker,
                   ::publishDownloadProgress,
                 )
-                BsdiffPatch.apply(baseApk, patchFile, temporaryApk, MAX_APK_BYTES)
-                verifyCandidate()
+                BsdiffPatch.apply(baseApk, patchFile, temporaryApk, update.size)
+                verifyCandidate(verifyDigest = true)
                 temporaryApk
               } finally {
                 patchFile.delete()
@@ -385,6 +398,7 @@ object AppUpdater {
             fullAttempt = {
               // Never let a failed or partially reconstructed delta reach the installer.
               temporaryApk.delete()
+              requireStagingSpace(updateDirectory, update.size)
               progressTracker.onAttemptStarted(1)
               setProgressStage(UpdateStage.FULL_DOWNLOAD)
               downloadToFileWithRetry(
@@ -397,15 +411,18 @@ object AppUpdater {
                 progressTracker,
                 ::publishDownloadProgress,
               )
-              verifyCandidate()
+              verifyCandidate(verifyDigest = false)
               temporaryApk
             },
             onDeltaFailure = { error ->
               progressTracker.onFallbackToFull()
+              val reason =
+                if (isNoSpaceFailure(error)) "device storage is insufficient"
+                else "download or verification failed"
               Diagnostics.warn(
                 appContext,
                 "Updater",
-                "Differential update failed; falling back to full APK: ${error.message}",
+                "Differential update failed ($reason); falling back to full APK",
               )
             },
           )
@@ -417,23 +434,63 @@ object AppUpdater {
               "${appContext.packageName}.updates",
               finalApk,
             )
+          UpdateFileCleanup.removeObsoleteFiles(
+            updateDirectory,
+            UpdateFileCleanup.protectedApkNames(appContext) + finalApk.name,
+          )
           setProgressStage(UpdateStage.READY)
           updateUri
         } finally {
           temporaryApk.delete()
         }
       }
+        .recoverCatching { error ->
+          if (isNoSpaceFailure(error)) {
+            throw IOException(
+              "Device storage ran out during the update. Free some space and try again.",
+              error,
+            )
+          }
+          throw error
+        }
 
       result
         .onSuccess {
           Diagnostics.info(appContext, "Updater", "Update download and validation succeeded")
         }
         .onFailure {
-          setProgressStage(UpdateStage.FAILED, it.message ?: "Update download failed")
-          Diagnostics.error(appContext, "Updater", "Update download failed: ${it.message}")
+          val failureMessage =
+            UpdateStoragePolicy.requirementMessage(it)
+              ?: if (isNoSpaceFailure(it)) {
+                "Device storage ran out during the update. Free some space and try again."
+              } else {
+                "Update download or verification failed. Check your connection and available storage, then retry."
+              }
+          setProgressStage(UpdateStage.FAILED, failureMessage)
+          val diagnostic =
+            if (isNoSpaceFailure(it)) "Update download failed (storage exhausted)"
+            else "Update download failed (redacted failure details)"
+          Diagnostics.error(appContext, "Updater", diagnostic)
         }
       mainHandler.post { callback(result) }
     }
+  }
+
+  private fun isNoSpaceFailure(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }
+      .any {
+        (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
+          (it is IOException && UpdateStoragePolicy.isNoSpaceMessage(it.message))
+      }
+
+  private fun requireStagingSpace(directory: File, apkSize: Long, patchSize: Long = 0) {
+    val availableBytes =
+      try {
+        StatFs(directory.absolutePath).availableBytes
+      } catch (_: IllegalArgumentException) {
+        null
+      }
+    UpdateStoragePolicy.requireSpace(availableBytes, apkSize, patchSize)
   }
 
   private fun verifySignedUpdate(context: Context, apkFile: File, update: AppUpdateInfo) {
@@ -445,16 +502,6 @@ object AppUpdater {
         PackageManager.GET_SIGNING_CERTIFICATES,
       ) ?: error("Downloaded file is not a valid Android APK")
 
-    check(archiveInfo.packageName == context.packageName) {
-      "Update package ID does not match this launcher"
-    }
-    check(archiveInfo.longVersionCode == update.versionCode) {
-      "Update APK versionCode does not match the release manifest"
-    }
-    check(archiveInfo.versionName == update.version) {
-      "Update APK version does not match the release tag"
-    }
-
     val installed = installedPackageInfo(context)
     val installedSigners =
       installed.signingInfo?.apkContentsSigners
@@ -462,20 +509,19 @@ object AppUpdater {
     val archiveSigners =
       archiveInfo.signingInfo?.apkContentsSigners
         ?: error("Update APK signing certificate could not be read")
-    check(installedSigners.isNotEmpty() && archiveSigners.isNotEmpty()) {
-      "Update APK has no signing certificate"
-    }
-
     val installedFingerprints = installedSigners.map { certificateSha256(it.toByteArray()) }.toSet()
     val updateFingerprints = archiveSigners.map { certificateSha256(it.toByteArray()) }.toSet()
-    check(RELEASE_CERT_SHA256 in installedFingerprints) {
-      "Installed app does not use the configured LastHaven release key"
-    }
-    check(
-      updateFingerprints == installedFingerprints && RELEASE_CERT_SHA256 in updateFingerprints,
-    ) {
-      "Update APK was not signed with the installed LastHaven release key"
-    }
+    UpdatePackagePolicy.validate(
+      packageName = archiveInfo.packageName,
+      expectedPackageName = context.packageName,
+      versionCode = archiveInfo.longVersionCode,
+      expectedVersionCode = update.versionCode,
+      versionName = archiveInfo.versionName,
+      expectedVersionName = update.version,
+      installedSignerFingerprints = installedFingerprints,
+      updateSignerFingerprints = updateFingerprints,
+      releaseSignerFingerprint = RELEASE_CERT_SHA256,
+    )
   }
 
   @Suppress("DEPRECATION")
@@ -564,7 +610,7 @@ object AppUpdater {
         input = connection.inputStream,
         destination = destination,
         expectedSize = expectedSize,
-        maximumBytes = maximumBytes,
+        maximumBytes = minOf(maximumBytes, expectedSize),
         expectedSha256 = expectedSha256,
         onBytesCopied = { delta ->
           progressTracker.onBytesWritten(delta)

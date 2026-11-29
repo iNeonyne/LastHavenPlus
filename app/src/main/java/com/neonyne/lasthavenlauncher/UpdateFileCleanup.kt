@@ -20,7 +20,7 @@ internal object UpdateFileCleanup {
   private const val MAX_ENTRIES_PER_CLEANUP = 256
   private val managedApkName =
     Regex(
-      """^LastHavenPlus-update-\d+-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.apk$"""
+      """^LastHavenPlus-update-\d+-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.apk$""",
     )
 
   /** Returns only a validated APK filename from this app's expected FileProvider URI. */
@@ -45,13 +45,18 @@ internal object UpdateFileCleanup {
     val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     return protectedApkNames(
       pendingUriName =
-        preferences.getString(KEY_PENDING_UPDATE_URI, null)?.let { value ->
-          runCatching { Uri.parse(value) }
-            .getOrNull()
-            ?.let { managedApkName(it, context.packageName) }
-        },
-      handoffApkName = preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null),
-      candidateApkName = preferences.getString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, null),
+        runCatching { preferences.getString(KEY_PENDING_UPDATE_URI, null) }
+          .getOrNull()
+          ?.let { value ->
+            runCatching { Uri.parse(value) }
+              .getOrNull()
+              ?.let { managedApkName(it, context.packageName) }
+          },
+      handoffApkName =
+        runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_APK_NAME, null) }.getOrNull(),
+      candidateApkName =
+        runCatching { preferences.getString(KEY_INSTALLER_HANDOFF_CANDIDATE_APK_NAME, null) }
+          .getOrNull(),
     )
   }
 
@@ -69,7 +74,11 @@ internal object UpdateFileCleanup {
    * Only direct regular files with updater-owned names are eligible; symlinks and subdirectories
    * are never followed or traversed.
    */
-  fun removeObsoleteFiles(directory: File, protectedApkNames: Set<String> = emptySet()) {
+  fun removeObsoleteFiles(
+    directory: File,
+    protectedApkNames: Set<String> = emptySet(),
+    keepFinalizedApks: Boolean = false,
+  ) {
     if (Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory) return
     val canonicalDirectory = runCatching { directory.canonicalFile }.getOrNull() ?: return
     runCatching {
@@ -86,7 +95,8 @@ internal object UpdateFileCleanup {
 
           when {
             file.name.endsWith(".part") -> file.delete()
-            isManagedApkName(file.name) && file.name !in protectedApkNames -> file.delete()
+            !keepFinalizedApks && isManagedApkName(file.name) && file.name !in protectedApkNames ->
+              file.delete()
           }
         }
       }

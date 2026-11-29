@@ -87,6 +87,7 @@ internal object AddonBridgeProtocol {
   private val BUNDLE_REVISION_PATTERN = Regex("[a-f0-9]{64}")
   private val DECIMAL_PATTERN = Regex("0|[1-9][0-9]*")
   private val BASE64_PATTERN = Regex("[A-Za-z0-9+/]*={0,2}")
+  private val FOLDER_PATTERN = Regex("[A-Za-z0-9_-]+")
 
   data class AddonBridgeRequest(
     val type: String,
@@ -437,13 +438,17 @@ internal object AddonBridgeProtocol {
     offset: Long,
     bytes: ByteArray,
   ): FileChunkResponse? {
-    val descriptor = manifest.filesByKey["$folder/$path"] ?: return null
     if (
       !isRequestIdValid(requestId) ||
         !isBundleRevisionValid(manifest.revision) ||
         !isFolderName(folder) ||
-        !isSafeRelativePath(path) ||
-        offset !in 0 until descriptor.sizeBytes ||
+        !isSafeRelativePath(path)
+    ) {
+      return null
+    }
+    val descriptor = manifest.filesByKey["$folder/$path"] ?: return null
+    if (
+      offset !in 0 until descriptor.sizeBytes ||
         bytes.isEmpty() ||
         bytes.size > MAX_FILE_CHUNK_BYTES ||
         offset + bytes.size > descriptor.sizeBytes
@@ -481,7 +486,7 @@ internal object AddonBridgeProtocol {
 
   private fun isFolderName(value: String): Boolean =
     value.length in 1..MAX_ITEM_CHARS &&
-      value.matches(Regex("[A-Za-z0-9_-]+")) &&
+      value.matches(FOLDER_PATTERN) &&
       !value.startsWith("blizzard_", ignoreCase = true)
 
   private fun isSafeRelativePath(value: String): Boolean =
