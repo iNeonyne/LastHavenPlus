@@ -170,3 +170,8 @@ tasks.configureEach {
     finalizedBy(verifyNoGooglePlayServicesInApk)
   }
 }
+
+// Asset-reading tests must be invalidated whenever bundled extension files change.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  inputs.dir("src/main/assets").withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+}

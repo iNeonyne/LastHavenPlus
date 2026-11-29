@@ -1,6 +1,6 @@
 "use strict";
 
-// Worker overlay for the Addon Manager runtime.
+
 
 (function installAddonWorkerOverlay(global) {
   const CORE_KEY = "__LHAddonWorkerOverlayCore";
@@ -246,8 +246,7 @@
       } catch (error) {
         return nativeFetch.call(self, input, init);
       }
-      // Route addon-file fetches through the existing worker XHR forwarder. This keeps
-      // payload validation and byte/range serving in the page bridge instead of duplicating it.
+      
       let addonCandidate = false;
       if (url.origin === self.location.origin && url.search === "" && url.hash === "") {
         const rawPath = url.pathname.startsWith("/game/")
@@ -393,7 +392,7 @@
       return { ok: false, reason: "url-chars" };
     }
 
-    // Reject traversal before URL normalization removes dot segments.
+    // Reject traversal.
     const withoutQueryOrHash = rawUrl.split(/[?#]/, 1)[0];
     const schemeSeparator = withoutQueryOrHash.indexOf("://");
     const pathStart = schemeSeparator === -1
@@ -608,7 +607,7 @@
           }
         }
       } catch (error) {
-        /* masking must never break the underlying read */
+        
       }
       return result;
     };
@@ -636,7 +635,7 @@
           }
         }
       } catch (error) {
-        /* wrapping must never break the original assignment */
+        
       }
       return result;
     };
@@ -1103,7 +1102,7 @@
     return workerFileResponse(404, "Not Found", "", null);
   }
 
-  function serveWorkerFileRequest(bridgePayload, request, xhrCore) {
+  function serveWorkerFileRequest(bridgePayload, request, xhrCore, enabledFolders) {
     if (!request || typeof request !== "object") return notFoundWorkerResponse();
     const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
     if (method !== "GET" && method !== "HEAD") {
@@ -1142,10 +1141,20 @@
         requestHeaders.push([name, value]);
       }
     }
+    const href = origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath);
+    if (enabledFolders) {
+      const route = xhrCore.resolveRoute(method, href, origin);
+      const folder = route.kind === "file" ? route.payloadPath.split("/")[2] : route.folder;
+      if (folder && !enabledFolders.has(folder)) {
+        return route.kind === "bundleMask"
+          ? workerFileResponse(0, "LH Native Passthrough", "", null)
+          : notFoundWorkerResponse();
+      }
+    }
     const result = xhrCore.servePayloadRequest(
       bridgePayload,
       method,
-      origin + (rawPath.startsWith("/") ? rawPath : "/" + rawPath),
+      href,
       origin + "/play",
       requestHeaders
     );
@@ -1228,21 +1237,21 @@
         entry.port.close();
       }
     } catch (error) {
-      /* port already closed */
+      
     }
     try {
       entry.instance.removeEventListener("message", entry.onMessage);
       entry.instance.removeEventListener("error", entry.onError);
       entry.instance.removeEventListener("messageerror", entry.onError);
     } catch (error) {
-      /* listeners already removed */
+      
     }
     try {
       if (entry.blobUrl) {
         global.URL.revokeObjectURL(entry.blobUrl);
       }
     } catch (error) {
-      /* blob URL already revoked */
+      
     }
     entry.blobUrl = null;
     entry.port = null;
@@ -1251,14 +1260,23 @@
       try {
         entry.instance.terminate();
       } catch (error) {
-        /* worker already terminated */
+        
       }
     }
   }
 
   let maskBootstrapCache = null;
 
-  function readMaskBootstrapData(global, core) {
+  function currentWorkerBundle() {
+    try {
+      const bridge = global[BRIDGE_KEY];
+      return bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function readMaskBootstrapData(global, core, payload) {
     const failed = (stage, enabledFolders, manifestEntries) => ({
       maskBuffer: new ArrayBuffer(0),
       indexSize: 0,
@@ -1266,13 +1284,6 @@
       manifestEntries: manifestEntries || [],
       error: stage
     });
-    let payload = null;
-    try {
-      const bridge = global[BRIDGE_KEY];
-      payload = bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
-    } catch (error) {
-      return failed("bundle-unavailable");
-    }
     if (!payload || !Array.isArray(payload.addons) || payload.addons.length > 128) {
       return failed("bundle-unavailable");
     }
@@ -1358,6 +1369,8 @@
       onMessage: null,
       onError: null,
       tornDown: false,
+      revision: null,
+      enabledFolders: new Set(),
       bootSent: false
     };
     entry.onMessage = function (event) {
@@ -1390,14 +1403,10 @@
         if (entry.tornDown || typeof data.requestId !== "string" || data.requestId.length > 64) {
           return;
         }
-        let payload = null;
-        try {
-          const bridge = global[BRIDGE_KEY];
-          payload = bridge && typeof bridge.getBundle === "function" ? bridge.getBundle() : null;
-        } catch (error) {
-          payload = null;
-        }
-        const response = core.serveWorkerFileRequest(payload, data, global[XHR_CORE_KEY] || null);
+        const payload = currentWorkerBundle();
+        const response = payload && typeof entry.revision === "string" && payload.revision === entry.revision
+          ? core.serveWorkerFileRequest(payload, data, global[XHR_CORE_KEY], entry.enabledFolders)
+          : notFoundWorkerResponse();
         try {
           entry.port.postMessage({
             type: RESPONSE_SIGNAL,
@@ -1443,30 +1452,33 @@
       try { instance.postMessage(bootData, [channel.port2, bootData.maskBuffer]); }
       catch (error) { teardownEntry(entry, "worker-error"); }
     };
-    try {
-      let maskData = maskBootstrapCache;
-      if (maskData === null) {
-        maskData = readMaskBootstrapData(global, core);
-        if (maskData && typeof maskData.then === "function") {
-          maskBootstrapCache = maskData.then((result) => {
-            if (result.error === "bundle-unavailable") {
-              maskBootstrapCache = null;
-            }
-            return result;
-          });
-          maskData = maskBootstrapCache;
-        } else if (maskData.error !== "bundle-unavailable") {
-          maskBootstrapCache = maskData;
+    // Bind reads to boot revision.
+    const prepareBoot = async function () {
+      if (entry.tornDown) return;
+      try {
+        const payload = currentWorkerBundle();
+        const bridge = global[BRIDGE_KEY];
+        if (!payload && (!bridge || (bridge.getState && !bridge.getState().ready))) {
+          global.setTimeout(prepareBoot, 50);
+          return;
         }
+        if (!maskBootstrapCache || maskBootstrapCache.bundle !== payload) {
+          maskBootstrapCache = { bundle: payload, data: readMaskBootstrapData(global, core, payload) };
+        }
+        const maskData = await maskBootstrapCache.data;
+        if (entry.tornDown) return;
+        if (currentWorkerBundle() !== payload) {
+          global.setTimeout(prepareBoot, 0);
+          return;
+        }
+        entry.revision = payload ? payload.revision : null;
+        entry.enabledFolders = new Set(maskData.enabledFolders);
+        sendBoot(maskData);
+      } catch (error) {
+        sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
       }
-      if (maskData && typeof maskData.then === "function") {
-        maskData.then(sendBoot).catch(() => sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "opfs-read" }));
-      } else {
-        sendBoot(maskData || { maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
-      }
-    } catch (error) {
-      sendBoot({ maskBuffer: new ArrayBuffer(0), indexSize: 0, enabledFolders: [], error: "mask-unavailable" });
-    }
+    };
+    prepareBoot();
     const nativeTerminate = instance.terminate.bind(instance);
     instance.terminate = function () {
       teardownEntry(entry, "terminated");
@@ -1478,7 +1490,7 @@
   function PatchedWorker(rawUrl, options) {
     let candidateUrl;
     try {
-      // The reference XPI stringifies URL objects as well as string inputs before resolving.
+      
       candidateUrl = String(rawUrl);
     } catch (error) {
       return new NativeWorker(rawUrl, options);

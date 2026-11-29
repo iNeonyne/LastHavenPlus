@@ -1043,6 +1043,7 @@
     releaseOutstanding(state);
     state.nativeActive = false;
     state.requestId += 1;
+    state.manifestText = null;
     state.method = upper;
     state.url = String(url);
     state.async = async === undefined ? true : Boolean(async);
@@ -1292,12 +1293,35 @@
     }
   });
 
+  // ZIP 0.5.1 runtime-core exposes the file inventory in the page's text XHR as well
+  // as the worker manifest. Both contexts use the same validated size/path records.
+  function pageManifestText(state, original) {
+    if (state.method !== "GET" || state.native.readyState !== DONE || state.native.status !== 200 ||
+        typeof original !== "string") return original;
+    if (state.manifestText !== null) return state.manifestText;
+    try {
+      const target = new URL("/game-manifest.txt", baseHref()).href;
+      if (state.native.responseURL !== target || new URL(state.url, baseHref()).href !== target) {
+        return original;
+      }
+      const core = global.__LHAddonWorkerOverlayCore;
+      const bridge = global[BRIDGE_KEY];
+      if (core && bridge) {
+        const plan = core.buildManifestEntries(bridge.getBundle(), original);
+        if (plan.ok) state.manifestText = core.appendAddonManifest(original, plan.entries);
+      }
+    } catch (_error) {
+      return original;
+    }
+    return state.manifestText === null ? original : state.manifestText;
+  }
+
   Object.defineProperty(prototype, "responseText", {
     enumerable: true,
     get: function () {
       const state = states.get(this);
       if (state.nativeActive) {
-        return state.native.responseText;
+        return pageManifestText(state, state.native.responseText);
       }
       if (state.responseType !== "" && state.responseType !== "text") {
         throw invalidStateError("responseText");
@@ -1325,7 +1349,8 @@
     get: function () {
       const state = states.get(this);
       if (state.nativeActive) {
-        return state.native.response;
+        return state.responseType === "" || state.responseType === "text"
+          ? pageManifestText(state, state.native.response) : state.native.response;
       }
       const type = state.responseType;
       if (type === "" || type === "text") {

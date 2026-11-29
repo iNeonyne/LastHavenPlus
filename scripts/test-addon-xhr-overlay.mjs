@@ -1661,3 +1661,23 @@ test("page fetch applies init overrides to Request inputs and serves empty files
   assert.equal(empty.status, 200);
   assert.equal(await empty.text(), "");
 });
+
+test("page manifest XHR publishes nested resources with upstream size and path records", () => {
+  const manifestURL = "https://lasthavens.com/game-manifest.txt";
+  const original = "5\tInterface/AddOns/BuiltIn/core.lua\n";
+  class ManifestXHR extends MockNativeXHR {
+    send() { this._deliver({ bodyText: original, url: manifestURL }); }
+  }
+  const payload = makePayload([
+    makeAddon("Builtin", { "conflict.lua": btoa("bad") }),
+    makeAddon("Sample", { "Sample.toc": btoa("UI/Panel.xml"), "UI/Panel.xml": btoa("<Ui/>") }),
+  ]);
+  const { context, XHR } = loadWrapper({ payload, nativeXhr: ManifestXHR });
+  vm.runInContext(readFileSync(new URL("worker-overlay.js", overlayPath), "utf8"), context);
+  const xhr = new XHR();
+  xhr.open("GET", "/game-manifest.txt", false);
+  xhr.send();
+  assert.equal(xhr.responseText, original +
+    "12\tInterface/AddOns/Sample/Sample.toc\n5\tInterface/AddOns/Sample/UI/Panel.xml\n");
+  assert.equal(xhr.response, xhr.responseText);
+});
