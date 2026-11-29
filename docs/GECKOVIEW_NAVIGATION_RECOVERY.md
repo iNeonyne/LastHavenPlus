@@ -8,11 +8,11 @@ Each app-requested top-level navigation receives a random local attempt ID and m
 
 **Navigation is unrestricted at the application layer.** LastHavenPlus does not filter destinations by scheme, host, port or URL syntax. GeckoView and Android handle destinations and schemes they support, including HTTP, HTTPS, JavaScript URLs, local/data URLs and custom schemes. A scheme that the platform cannot handle may still fail through GeckoView or Android; unrestricted application policy cannot make an unsupported scheme work. Android cleartext traffic is enabled so HTTP destinations are not blocked by the app's network security setting.
 
-GeckoView 161's `ProgressDelegate.onPageStart` and `onPageStop` callbacks do not expose a navigation/request ID. Because destinations are unrestricted, the controller correlates a page start with the active attempt using the current session generation and attempt state, without applying an origin or redirect allowlist. This means progress callbacks alone cannot distinguish every late same-session callback from a redirect to another origin. Late callbacks after timeout, cancellation or failure are ignored until a new explicit navigation begins.
+GeckoView 161's `ProgressDelegate.onPageStart` and `onPageStop` callbacks do not expose a navigation/request ID. Because destinations are unrestricted, the controller correlates a page start with the active attempt using the current session generation and attempt state, without applying an origin or redirect allowlist. This means progress callbacks alone cannot distinguish every late same-session callback from a redirect to another origin. Late callbacks after cancellation or failure are ignored until a new explicit navigation begins.
 
-Initial game navigation, explicit reloads and server changes have a 30-second navigation timeout. Addon-bridge preparation for explicit reloads has its own 30-second bound; if preparation does not complete, navigation proceeds without claiming that the bridge snapshot was refreshed. Duplicate reload requests are coalesced while preparation or navigation is active.
+Initial game navigation, explicit reloads and server changes have no fixed wall-clock deadline. The loading presentation remains active until GeckoView reports a successful or failed page stop, a load error arrives, the request itself fails, the user cancels/retries, or the content process terminates. This avoids treating slow but active loads as failures after 30 seconds. Addon-bridge preparation for explicit reloads retains a separate 30-second bound; if preparation does not complete, navigation proceeds without claiming that the bridge snapshot was refreshed. Duplicate reload requests are coalesced while preparation or navigation is active.
 
-A navigation timeout is not treated as proof that the GeckoView session or content process is dead. The controller does not close or destroy a session on timeout. It ends the loading presentation and exposes the existing recoverable failure UI with an explicit Retry action. GeckoView load errors retain their separate coarse category and numeric code.
+A slow navigation is not treated as proof that the GeckoView session or content process is dead. GeckoView load errors retain their separate coarse category and numeric code; failed page stops and request exceptions expose the existing recoverable failure UI with an explicit Retry action.
 
 ## Security and platform behavior
 
@@ -29,10 +29,10 @@ GeckoView 161 documents that both `GeckoSession.ContentDelegate.onCrash` and `on
 
 LastHavenPlus responds to either callback once per failed session. It replaces the unusable session through the existing process-scoped `GeckoRuntimeProvider`, reuses the app-private GeckoView profile, reinstalls the addon bridge, and reloads the selected game endpoint. It never clears cookies, storage, cache or profile data as a recovery shortcut.
 
-Automatic recovery is bounded to two attempts with delays of 1,000 ms and 2,500 ms. A successful navigation resets the counter. If recovery is exhausted or the recovered navigation fails, the existing Restore/Retry UI remains available for an explicit user action. A healthy session is not recreated solely because a navigation timed out.
+Automatic recovery is bounded to two attempts with delays of 1,000 ms and 2,500 ms. A successful navigation resets the counter. If recovery is exhausted or the recovered navigation fails, the existing Restore/Retry UI remains available for an explicit user action. A healthy session is not recreated solely because a navigation is slow.
 
 ## Validation limits
 
 - Diagnostics contain attempt IDs, elapsed time, event labels, safe GeckoView error categories/codes and exception class names only.
-- Attempt-state, timeout, cancellation, stale-callback, retry and bounded-recovery policy tests run as JVM tests without GeckoView native libraries.
+- Attempt-state, long-running navigation, cancellation, stale-callback, retry and bounded-recovery policy tests run as JVM tests without GeckoView native libraries.
 - The x86_64 UI smoke target does not validate real GeckoView rendering or gameplay. No physical-device validation is claimed by this change.
