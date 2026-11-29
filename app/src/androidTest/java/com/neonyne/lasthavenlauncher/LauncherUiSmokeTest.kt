@@ -1,9 +1,11 @@
 package com.neonyne.lasthavenlauncher
 
+import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,7 +14,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -140,6 +146,133 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("App diagnostics").assertIsDisplayed()
     compose.onNodeWithText("Back").performClick()
     assertEquals(1, backCalls)
+  }
+
+  private fun workerSnapshot(
+    workers: List<WorkerDiagnosticsEntry> =
+      listOf(WorkerDiagnosticsEntry(7L, "em-pthread", "ready", 10_000L, 20_000L)),
+  ): WorkerDiagnosticsSnapshot =
+    WorkerDiagnosticsSnapshot(
+      liveWorkers = workers.size.toLong(),
+      maxWorkers = 512L,
+      bootedTotal = 2L,
+      failedTotal = 1L,
+      terminatedTotal = 0L,
+      hardwareConcurrency = 4,
+      requestGranted = 1L,
+      requestPeakGranted = 2L,
+      requestQueued = 0L,
+      requestPeakQueued = 1L,
+      maxInflightRequests = 16L,
+      maxPendingRequests = 32L,
+      maskShared = true,
+      maskBytes = 64L,
+      maxMaskBytes = 128L,
+      maskBootsServed = 3L,
+      maskFallbackCopies = 0L,
+      maskAggregateBytes = 64L,
+      workers = workers,
+      capturedAtMs = 50_000L,
+    )
+
+  @Test
+  fun workerDiagnosticsRendersSnapshotRowsAndManualRefresh() {
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        WorkerDiagnosticsSection(provider)
+      }
+    }
+
+    compose.onNodeWithText("Reading worker diagnostics…").assertIsDisplayed()
+    compose.runOnIdle {
+      assertEquals(1, callbacks.size)
+      callbacks.single()(workerSnapshot())
+    }
+    compose.onNodeWithText("Live workers: 1 of 512").assertIsDisplayed()
+    compose.onNodeWithText("Lifecycle totals (booted/failed/terminated): 2/1/0").assertIsDisplayed()
+    compose.onNodeWithText("#7 · em-pthread · ready · up 40s · changed 30s ago").assertIsDisplayed()
+    compose.onNodeWithText("Emscripten pthread occupancy: unknown").assertIsDisplayed()
+
+    compose.onNodeWithText("Refresh").performClick()
+    compose.runOnIdle {
+      assertEquals(2, callbacks.size)
+      callbacks[1](workerSnapshot())
+    }
+  }
+
+  @Test
+  fun workerDiagnosticsShowsUnavailableAndEmptyStates() {
+    val callbacks = CopyOnWriteArrayList<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        WorkerDiagnosticsSection(provider)
+      }
+    }
+
+    compose.runOnIdle {
+      assertEquals(1, callbacks.size)
+      callbacks[0](null)
+    }
+    compose
+      .onNodeWithText("Worker diagnostics unavailable (no active game session).")
+      .assertIsDisplayed()
+
+    compose.onNodeWithText("Refresh").performClick()
+    compose.runOnIdle {
+      assertEquals(2, callbacks.size)
+      callbacks[1](workerSnapshot(emptyList()))
+    }
+    compose.onNodeWithText("Live workers: 0 of 512").assertIsDisplayed()
+    compose.onNodeWithText("No live intercepted workers.").assertIsDisplayed()
+  }
+
+  @Test
+  fun workerDiagnosticsPollingStopsWhenBackgroundedAndWhenSectionIsRemoved() {
+    val callbacks = mutableListOf<(WorkerDiagnosticsSnapshot?) -> Unit>()
+    val provider = WorkerDiagnosticsProvider { callback -> callbacks += callback }
+    val visible = mutableStateOf(true)
+    val lifecycleContext = TestLifecycleContext(compose.activity)
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        CompositionLocalProvider(LocalContext provides lifecycleContext) {
+          if (visible.value) WorkerDiagnosticsSection(provider, pollIntervalMs = 50L)
+        }
+      }
+    }
+
+    compose.waitUntil(2_000) { callbacks.isNotEmpty() }
+    compose.runOnIdle { callbacks.first()(workerSnapshot()) }
+    compose.waitUntil(2_000) { callbacks.size >= 2 }
+    compose.runOnIdle {
+      callbacks[1](workerSnapshot())
+      lifecycleContext.registry.currentState = Lifecycle.State.CREATED
+    }
+    val callbacksWhenBackgrounded = callbacks.size
+    Thread.sleep(180)
+    compose.runOnIdle { assertEquals(callbacksWhenBackgrounded, callbacks.size) }
+
+    compose.runOnIdle { lifecycleContext.registry.currentState = Lifecycle.State.STARTED }
+    compose.waitUntil(2_000) { callbacks.size > callbacksWhenBackgrounded }
+    compose.runOnIdle {
+      callbacks.last()(workerSnapshot())
+      visible.value = false
+    }
+    val callbacksWhenHidden = callbacks.size
+    Thread.sleep(180)
+    compose.runOnIdle { assertEquals(callbacksWhenHidden, callbacks.size) }
+  }
+
+  private class TestLifecycleContext(base: Context) : ContextWrapper(base), LifecycleOwner {
+    val registry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle
+      get() = registry
   }
 
   private fun addon(

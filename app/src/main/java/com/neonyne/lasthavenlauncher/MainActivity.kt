@@ -614,6 +614,7 @@ private fun LastHavenApp(
           connectionResult = connectionResult,
           onCheckConnection = checkConnection,
           onBack = { navigate(LauncherNavigationPolicy.popToReturn(navigation)) },
+          workerDiagnosticsController = addonBridgeController,
         )
 
       Screen.Update ->
