@@ -20,9 +20,10 @@ class AddonSystemSwitchTest {
       main.contains("SettingsPreferencePolicy.KEY_ADDONS_ENABLED,") &&
         main.contains("SettingsPreferencePolicy.DEFAULT_ADDONS_ENABLED,"),
     )
-    val update = main
-      .substringAfter("val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = {")
-      .substringBefore("val checkForUpdates")
+    val update =
+      main
+        .substringAfter("val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = {")
+        .substringBefore("val checkForUpdates")
     assertTrue(update.contains("KEY_ADDONS_ENABLED, enabled"))
     assertTrue(update.contains("addonBridgeController.activate()"))
     assertTrue(update.contains("addonBridgeController.deactivate(context)"))

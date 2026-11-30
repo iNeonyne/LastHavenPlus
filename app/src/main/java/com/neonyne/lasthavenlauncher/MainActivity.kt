@@ -540,26 +540,26 @@ private fun LastHavenApp(
     if (addonSystemReady) {
       val requestedAddonRevision = addonRevision
       gameSessionController.reloadGame(
-      context,
-      gameUrl,
-      prepareBridge = { onComplete ->
-        if (addonSystemEnabled) {
-          addonBridgeController.ensureInstalled(context) { installed ->
-            if (installed) {
-              addonBridgeController.refreshSnapshot(requireFresh = true) { refreshed ->
-                if (!refreshed)
-                  Diagnostics.warn(context, "AddonBridge", "Reload snapshot unavailable")
-                onComplete(refreshed)
+        context,
+        gameUrl,
+        prepareBridge = { onComplete ->
+          if (addonSystemEnabled) {
+            addonBridgeController.ensureInstalled(context) { installed ->
+              if (installed) {
+                addonBridgeController.refreshSnapshot(requireFresh = true) { refreshed ->
+                  if (!refreshed)
+                    Diagnostics.warn(context, "AddonBridge", "Reload snapshot unavailable")
+                  onComplete(refreshed)
+                }
+              } else {
+                onComplete(false)
               }
-            } else {
-              onComplete(false)
             }
+          } else {
+            onComplete(true)
           }
-        } else {
-          onComplete(true)
-        }
-      },
-      onSessionReady = addonBridgeController::setGameSession,
+        },
+        onSessionReady = addonBridgeController::setGameSession,
       ) { refreshed ->
         if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false
       }
