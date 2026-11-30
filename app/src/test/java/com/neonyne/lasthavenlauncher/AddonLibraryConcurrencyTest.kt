@@ -33,7 +33,7 @@ class AddonLibraryConcurrencyTest {
   @get:Rule val temporaryFolder = TemporaryFolder()
 
   @Test
-  fun `concurrent import and bridge snapshot read never roll back the active transaction`() {
+  fun `concurrent bridge snapshot read completes while replacement confirmation is pending`() {
     val root = temporaryFolder.newFolder("concurrent-import-read")
     val managerRepository = AddonLibraryRepository(root)
     val bridgeRepository = AddonLibraryRepository(root)
@@ -83,25 +83,33 @@ class AddonLibraryConcurrencyTest {
       }
     }
     reader.start()
+    reader.join(TimeUnit.SECONDS.toMillis(20))
+
+    assertFalse(
+      "a pending replacement confirmation must not retain the library lock",
+      reader.isAlive,
+    )
+    assertNull("snapshot read must not fail", readError.get())
+    val read = checkNotNull(readResult.get())
+    assertEquals(
+      "the pending import must not touch the committed library",
+      "1",
+      read.addons.single().version,
+    )
+    assertTrue(
+      "the staged extraction must survive concurrent sweep-enabled reads",
+      root.listFiles().orEmpty().any { it.name.startsWith(".extract-") },
+    )
 
     releaseConfirm.countDown()
     importer.join(TimeUnit.SECONDS.toMillis(20))
-    reader.join(TimeUnit.SECONDS.toMillis(20))
 
     assertFalse("import thread must finish", importer.isAlive)
-    assertFalse("reader thread must finish", reader.isAlive)
     assertNull("import must not fail", importError.get())
-    assertNull("snapshot read must not fail", readError.get())
 
     val imported = checkNotNull(importResult.get())
-    val read = checkNotNull(readResult.get())
     assertEquals(listOf("Sample"), imported.addons.map { it.folder })
     assertEquals("2", imported.addons.single().version)
-    assertEquals(
-      "the bridge read must observe the committed import, not a rolled-back state",
-      imported.revision,
-      read.revision,
-    )
     assertEquals("print('replacement')", File(root, "Sample/main.lua").readText())
     assertTrue(
       "no transaction, staging, extraction or backup leftovers may remain",
