@@ -146,7 +146,7 @@ class LauncherUiSmokeTest {
             usageMeter = remember { AppUsageMeter(activityContext) },
             isCheckingUpdate = false,
             gameUrl = DEFAULT_GAME_URL,
-            selectedCategory = "addon_preferences",
+            selectedCategory = "addons",
             addonsEnabled = addonsEnabled.value,
             onAddonsEnabledChange = { addonsEnabled.value = it },
             onOpenAddonManager = { openManagerCalls++ },
