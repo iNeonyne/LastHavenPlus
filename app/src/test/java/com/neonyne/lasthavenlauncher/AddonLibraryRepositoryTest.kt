@@ -122,10 +122,18 @@ class AddonLibraryRepositoryTest {
   fun replacementConfirmationFailureDiscardsStagingAndAllowsRetry() {
     val root = temporaryFolder.newFolder("pending-confirmation-failure")
     val repository = AddonLibraryRepository(root)
-    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
+    val original =
+      zipOf(
+        "Sample/Sample.toc" to "## Version: 1\n",
+        "Sample/main.lua" to "old",
+      )
     repository.importZip(ByteArrayInputStream(original), original.size.toLong())
 
-    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
+    val replacement =
+      zipOf(
+        "Sample/Sample.toc" to "## Version: 2\n",
+        "Sample/main.lua" to "new",
+      )
     assertThrows(IllegalStateException::class.java) {
       repository.importZip(
         ByteArrayInputStream(replacement),
@@ -142,7 +150,9 @@ class AddonLibraryRepositoryTest {
     val retried =
       repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
     assertEquals("2", retried.addons.single().version)
-    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+    assertTrue(
+      root.listFiles().orEmpty().none { it.name.startsWith(".extract-") },
+    )
   }
 
   @Test
@@ -217,7 +227,8 @@ class AddonLibraryRepositoryTest {
     assertTrue(unchanged.enabled)
     assertEquals("old", File(repository.addonDirectory("Sample"), "main.lua").readText())
 
-    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    val retried =
+      repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
     assertEquals("2", retried.addons.single().version)
   }
 

@@ -51,7 +51,7 @@ data class AddonLibrarySnapshot(
  * [AddonLibraryRepository.cancelImportZip].
  */
 class PendingAddonImport
-  internal constructor(
+internal constructor(
   internal val extractionDirectory: File,
   internal val imported: List<ImportedAddon>,
   internal val replacedFolders: List<String>,
@@ -311,9 +311,9 @@ class AddonLibraryRepository(
 
   /**
    * Commits a staged import after reacquiring the library lock and revalidating that the index is
-   * unchanged since [preflightImportZip]; a changed library fails the import deterministically.
-   * All archive validation and transaction safety apply exactly as before the split, and the
-   * staged extraction is always discarded.
+   * unchanged since [preflightImportZip]; a changed library fails the import deterministically. All
+   * archive validation and transaction safety apply exactly as before the split, and the staged
+   * extraction is always discarded.
    */
   fun commitImportZip(
     pending: PendingAddonImport,
