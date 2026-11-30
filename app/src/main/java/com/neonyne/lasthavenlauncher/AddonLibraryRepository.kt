@@ -258,8 +258,8 @@ class AddonLibraryRepository(
   /**
    * Validates and fully stages an import while holding the library lock, then returns without
    * waiting for any user decision. The staged extraction stays registered so concurrent
-   * sweep-enabled reads never treat it as stale, and the lock is released as soon as this
-   * returns, so a pending replacement confirmation never blocks other library operations.
+   * sweep-enabled reads never treat it as stale, and the lock is released as soon as this returns,
+   * so a pending replacement confirmation never blocks other library operations.
    */
   fun preflightImportZip(
     input: InputStream,
