@@ -7,9 +7,7 @@ import org.junit.Test
 class BackHintPolicyTest {
   @Test
   fun hintShowsOnlyForUndismissedPresentedGameWithClosedMenu() {
-    assertTrue(
-      BackHintPolicy.shouldShow(dismissed = false, menuVisible = false, gamePresented = true),
-    )
+    assertTrue(BackHintPolicy.shouldShow(dismissed = false, menuVisible = false, gamePresented = true))
     assertFalse(
       BackHintPolicy.shouldShow(dismissed = true, menuVisible = false, gamePresented = true),
     )
