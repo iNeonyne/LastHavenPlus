@@ -49,6 +49,10 @@ class GameBackHintContractTest {
     assertTrue(gate.contains("gameUiState.presentation == GameLoadPresentation.Game"))
     assertTrue(main.contains("BackMenuHint("))
     assertTrue(main.contains("Modifier.align(Alignment.BottomCenter)"))
+    val gameBranch = main.substringAfter("Screen.Game -> {").substringBefore("Screen.Settings ->")
+    assertTrue(gameBranch.contains("GameScreen("))
+    assertTrue(gameBranch.contains("session = gameSessionController.session"))
+    assertTrue(gameBranch.contains("Box(modifier = Modifier.fillMaxSize())"))
   }
 
   @Test
