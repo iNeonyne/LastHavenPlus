@@ -140,7 +140,8 @@ class AddonSystemSwitchTest {
     assertTrue(deactivate.contains("bridgeEnabled = false"))
     assertTrue(deactivate.contains("bridgeExtension = null"))
     assertTrue(deactivate.contains("setMessageDelegate(null"))
-    val setSession = controller.substringAfter("fun setGameSession(session: GeckoSession?)").substringBefore("fun")
+    val setSession =
+      controller.substringAfter("fun setGameSession(session: GeckoSession?)").substringBefore("fun")
     val refresh =
       controller
         .substringAfter("fun refreshSnapshot")
