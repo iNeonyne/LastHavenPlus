@@ -585,6 +585,7 @@ private fun LastHavenApp(
       if (addonSystemEnabled) {
         addonBridgeController.ensureInstalled(context) {
           if (addonSystemReady && addonSystemEnabled) {
+            addonBridgeController.setGameSession(gameSessionController.session)
             addonBridgeController.refreshSnapshot {
               if (selection == gameUrlRevision && !gameSessionController.uiState.reloadInProgress) {
                 gameSessionController.loadGameUrl(context, selectedUrl)
