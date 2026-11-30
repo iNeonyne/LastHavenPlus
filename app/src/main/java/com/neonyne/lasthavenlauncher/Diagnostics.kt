@@ -10,6 +10,11 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /** Bounded, local-only diagnostic log with basic credential/session redaction. */
 object Diagnostics {
@@ -36,11 +41,20 @@ object Diagnostics {
       """(?i)([?&](?:access[_-]?token|refresh[_-]?token|token|session(?:[_-]?id)?|auth|api[_-]?key|key|code|password|secret)=)[^&#\s]+""",
     )
 
-  @Synchronized
-  fun log(context: Context, level: String, tag: String, message: String) {
-    runCatching {
-      writeEntry(File(context.applicationContext.filesDir, "diagnostics"), level, tag, message)
+  /**
+   * Single writer thread for every diagnostics operation (append, read, clear, export) so event
+   * ordering is preserved, callers never perform disk I/O synchronously, and reads and clears
+   * serialize against pending writes. The thread is a daemon: normal lifecycle transitions keep
+   * the process alive long enough for accepted entries to drain; only process death can drop the
+   * last unwritten entries, which is acceptable for diagnostics.
+   */
+  private val operations: ExecutorService =
+    Executors.newSingleThreadExecutor { runnable ->
+      Thread(runnable, "diagnostics-writer").apply { isDaemon = true }
     }
+
+  fun log(context: Context, level: String, tag: String, message: String) {
+    enqueueWrite(File(context.applicationContext.filesDir, "diagnostics"), level, tag, message)
   }
 
   fun info(context: Context, tag: String, message: String) = log(context, "I", tag, message)
@@ -49,16 +63,45 @@ object Diagnostics {
 
   fun error(context: Context, tag: String, message: String) = log(context, "E", tag, message)
 
-  @Synchronized
-  fun read(context: Context): String {
-    return readEntries(File(context.applicationContext.filesDir, "diagnostics"))
+  /**
+   * Enqueues one append without performing disk I/O on the calling thread. The [executor]
+   * parameter exists so tests can intercept submission; production always uses the shared writer.
+   */
+  internal fun enqueueWrite(
+    directory: File,
+    level: String,
+    tag: String,
+    message: String,
+    executor: Executor = operations,
+  ) {
+    executor.execute { runCatching { writeEntry(directory, level, tag, message) } }
   }
 
-  @Synchronized
+  /** Blocks until every previously accepted operation has completed. */
+  internal fun flush() {
+    await {}
+  }
+
+  fun read(context: Context): String {
+    val directory = File(context.applicationContext.filesDir, "diagnostics")
+    return await { readEntries(directory) }
+  }
+
   fun clear(context: Context) {
     removeExports(context)
-    clearEntries(File(context.applicationContext.filesDir, "diagnostics"))
+    val directory = File(context.applicationContext.filesDir, "diagnostics")
+    await { clearEntries(directory) }
   }
+
+  private fun <T> await(operation: () -> T): T =
+    try {
+      operations.submit(Callable(operation)).get()
+    } catch (error: ExecutionException) {
+      throw error.cause ?: error
+    } catch (error: InterruptedException) {
+      Thread.currentThread().interrupt()
+      throw IllegalStateException("Diagnostics operation was interrupted.", error)
+    }
 
   private fun removeExports(context: Context) {
     File(context.cacheDir, "diagnostic-exports").listFiles()?.forEach {
@@ -66,9 +109,12 @@ object Diagnostics {
     }
   }
 
-  @Synchronized
   internal fun shareIntent(context: Context): android.content.Intent {
     val directory = File(context.filesDir, "diagnostics")
+    return await { buildShareIntent(context, directory) }
+  }
+
+  private fun buildShareIntent(context: Context, directory: File): android.content.Intent {
     val text = exportEntries(directory)
     removeExports(context)
     return android.content.Intent(android.content.Intent.ACTION_SEND).apply {
