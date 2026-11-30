@@ -1,3 +1,27 @@
+## v2.9.1 — 2026-11-30
+
+### Addon reliability and safety
+- Stage addon replacements before the final library transaction, allowing library reads to continue while the user confirms a replacement.
+- Reject DEL and C1 control characters in addon archive paths, matching the page-side bridge validators and preventing runtime bundle validation mismatches.
+
+### Diagnostics
+- Serialize diagnostic writes, reads, clears and exports on a dedicated writer thread so disk I/O does not block the UI thread.
+- Require explicit confirmation before clearing local diagnostic logs.
+- Record the pinned GeckoView runtime version at startup.
+- Relay uncaught page JavaScript errors as a bounded error kind and sanitized script basename/line/column frames; exception messages, function names, full paths and URLs are discarded.
+
+### Gameplay usability and verification
+- Add a dismissible Android Back discovery hint for opening the launcher menu without adding persistent gameplay chrome.
+- Expand regression coverage for addon import concurrency, archive-path parity, diagnostic ordering and redaction, page-error parsing, and Back-hint behavior.
+
+### Compatibility and known limitations
+- Android 10/API 29+, ARM64-only (`arm64-v8a`) and Mozilla GeckoView 161.
+- Preserve application ID `com.neonyne.lasthavenlauncher` and the established release-signing identity.
+- Emulator UI smoke is a logical landscape viewport, not physical-device or ARM64 hardware testing.
+- CI does not establish physical-device gameplay, actual in-game Lua initialization, addon compatibility or real update installation.
+- GeckoView uses a separate browser profile; a fresh game login may be required after upgrading.
+- Addon code runs with the capabilities of the game page. Only install addons from sources you trust; see [ADDON_SECURITY.md](docs/ADDON_SECURITY.md).
+
 ## v2.9.0 — 2026-11-30
 
 ### Launcher experience

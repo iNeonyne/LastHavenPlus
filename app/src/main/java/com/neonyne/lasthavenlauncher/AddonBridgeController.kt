@@ -351,6 +351,32 @@ internal class AddonBridgeController(
     }
   }
 
+  /** Converts the bounded page-error message to flat fields for [AddonBridgePageError]. */
+  private fun pageErrorFields(message: JSONObject): Map<String, Any?>? {
+    if (message.length() != 3) return null
+    if (message.opt(AddonBridgePageError.KEY_TYPE) != AddonBridgePageError.TYPE) return null
+    val kind = message.opt(AddonBridgePageError.KEY_KIND) as? String ?: return null
+    val frames = message.opt(AddonBridgePageError.KEY_FRAMES) as? JSONArray ?: return null
+    if (frames.length() !in 1..AddonBridgePageError.MAX_FRAMES) return null
+    val entries = ArrayList<Map<String, Any?>>(frames.length())
+    for (index in 0 until frames.length()) {
+      val frame = frames.optJSONObject(index) ?: return null
+      if (frame.length() != 3) return null
+      entries.add(
+        mapOf(
+          AddonBridgePageError.KEY_FILE to frame.opt(AddonBridgePageError.KEY_FILE),
+          AddonBridgePageError.KEY_LINE to frame.opt(AddonBridgePageError.KEY_LINE),
+          AddonBridgePageError.KEY_COLUMN to frame.opt(AddonBridgePageError.KEY_COLUMN),
+        ),
+      )
+    }
+    return mapOf(
+      AddonBridgePageError.KEY_TYPE to AddonBridgePageError.TYPE,
+      AddonBridgePageError.KEY_KIND to kind,
+      AddonBridgePageError.KEY_FRAMES to entries,
+    )
+  }
+
   private fun toFlatFields(message: Any?): Map<String, Any?>? {
     val json = message as? JSONObject ?: return null
     if (json.length() !in 2..AddonBridgeProtocol.MAX_MESSAGE_FIELDS) return null
@@ -682,6 +708,15 @@ internal class AddonBridgeController(
         }
         if (message is JSONObject && message.opt("type") == "workerDiagnostics") {
           handleWorkerDiagnosticsResponse(message)
+          return
+        }
+        if (message is JSONObject && message.opt("type") == AddonBridgePageError.TYPE) {
+          val fields = pageErrorFields(message)
+          if (fields != null && port in connectedPorts) {
+            AddonBridgePageError.parse(fields)?.let { (kind, frames) ->
+              reportDiagnostic(AddonBridgePageError.describe(kind, frames))
+            }
+          }
           return
         }
         if (message is JSONObject && message.opt("type") == "startupDiagnostic") {

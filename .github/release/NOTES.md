@@ -1,22 +1,20 @@
-# LastHavenPlus v2.9.0 — Immersive launcher, navigation and settings backup
+# LastHavenPlus v2.9.1 — Addon reliability and diagnostics
 
-This release makes the launcher window policy consistent, improves navigation failure handling, polishes Settings and diagnostics, and adds portable backups for allowlisted launcher preferences.
+This maintenance release hardens addon import and archive validation, improves diagnostic reliability and privacy, and makes the Android Back menu entry point easier to discover.
 
-## Launcher experience
-- Apply immersive landscape mode as an app-wide invariant, including before the first Compose frame.
-- Polish Settings navigation and live diagnostics surfaces.
-- Add versioned export and import of allowlisted launcher preferences, with validation and confirmation before applying a backup.
-- Exclude credentials, cookies, game data and addon contents from settings backups.
+## Addon reliability and safety
+- Stage addon replacement imports before the final library transaction so library reads are not blocked while replacement confirmation is pending.
+- Reject DEL and C1 control characters in addon archive paths, keeping native and page-side path validation consistent.
 
-## Navigation and session reliability
-- Allow GeckoView and Android to handle supported navigation destinations without application-level scheme, host, port or destination filtering.
-- Fail wedged navigation attempts when page loads report errors.
-- Pass explicit validated return destinations when opening Diagnostics.
-- Preserve session correlation so stale callbacks cannot overwrite the current game-session state.
+## Diagnostics
+- Serialize diagnostic writes, reads, clears and exports on a dedicated writer thread.
+- Require confirmation before clearing local diagnostic logs.
+- Record the pinned GeckoView runtime version at startup.
+- Include bounded, sanitized JavaScript error stack frames using only allowlisted script basenames and line/column numbers. Exception messages, function names, full paths and URLs are not recorded.
 
-## Localization and verification
-- Audit locale resource coverage and right-to-left layouts. Existing translated overlays remain partial and fall back to English for untranslated strings.
-- Expand cold-launch immersive-window regression coverage and retain the test-only landscape emulator profile.
+## Gameplay usability and verification
+- Add a dismissible Android Back hint that teaches users how to open the launcher menu without adding persistent gameplay chrome.
+- Expand regression coverage for addon import concurrency, archive-path validation, diagnostic ordering/redaction, page-error parsing and Back-hint behavior.
 
 ## Release and compatibility
 - Android 10 (API 29) or newer.
@@ -24,7 +22,6 @@ This release makes the launcher window policy consistent, improves navigation fa
 - Mozilla GeckoView 161.
 - Existing application ID and established release-signing identity are preserved.
 - Production APKs remain ARM64-only; x86_64 is test-only.
-- HTTP cleartext traffic is enabled; HTTP connections are unencrypted. GeckoView and Android determine which navigation destinations and schemes they support.
 
 ## Validation and limitations
 - The release is subject to the full stable-branch PR validation and signed ARM64 release pipeline.

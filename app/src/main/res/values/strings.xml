@@ -49,6 +49,7 @@
 
     <string tools:ignore="MissingTranslation" name="action_cancel">Cancel</string>
     <string tools:ignore="MissingTranslation" name="action_back">Back</string>
+    <string tools:ignore="MissingTranslation" name="action_dismiss">Dismiss</string>
     <string name="settings_brand_mark" translatable="false">LASTHAVENPLUS</string>
     <string tools:ignore="MissingTranslation" name="updates_title">App updates</string>
     <string tools:ignore="MissingTranslation" name="updates_status_section">Update status</string>
@@ -190,6 +191,7 @@
     <string tools:ignore="MissingTranslation" name="settings_haptics">Haptic feedback</string>
     <string tools:ignore="MissingTranslation" name="settings_haptics_hint">Use subtle vibration feedback for the Play action.</string>
     <string tools:ignore="MissingTranslation" name="settings_manage_addons">Manage addons</string>
+    <string tools:ignore="MissingTranslation" name="back_menu_hint">Tip: Android Back opens the launcher menu.</string>
     <string tools:ignore="MissingTranslation" name="settings_search">Search settings</string>
     <string tools:ignore="MissingTranslation" name="settings_search_no_results">No matching settings</string>
     <string tools:ignore="MissingTranslation" name="settings_server_change_title">Change game server?</string>
@@ -261,4 +263,7 @@
     <string tools:ignore="MissingTranslation" name="settings_backup_imported">Settings imported.</string>
     <string tools:ignore="MissingTranslation" name="settings_backup_import_failed">Couldn’t import settings.</string>
     <string tools:ignore="MissingTranslation" name="settings_backup_invalid">This file is not a valid launcher settings backup.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_title">Clear diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_message">This permanently deletes all diagnostic logs stored on this device, including current and rotated files. This cannot be undone.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_confirm">Clear</string>
 </resources>

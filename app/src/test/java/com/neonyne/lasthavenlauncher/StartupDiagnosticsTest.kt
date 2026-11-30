@@ -4,6 +4,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +25,34 @@ class StartupDiagnosticsTest {
     startup.begin()
     assertNotEquals(id, startup.event("start").substringBefore(" +"))
     assertTrue(startup.pageDetail(detail)!!.endsWith("+0ms | $detail"))
+  }
+
+  @Test
+  fun reportsPinnedGeckoViewRuntimeVersionOnce() {
+    var clock = 0L
+    val startup = StartupDiagnostics { clock }
+    val version = startup.versionEvent()!!
+    assertTrue(version.startsWith("Startup "))
+    assertTrue(version.endsWith("+0ms | GeckoView 161.0 (build 20261118180411)"))
+    clock += 7
+    assertNull(startup.versionEvent())
+    startup.begin()
+    clock += 3
+    assertNull(startup.versionEvent())
+  }
+
+  @Test
+  fun pageDetailsAcceptBoundedStackFramesAndRejectUnknownShapes() {
+    val startup = StartupDiagnostics { 0 }
+    assertNotNull(startup.pageDetail("uncaught typeerror main.js 1:25803 game.js 44:10"))
+    assertNotNull(startup.pageDetail("uncaught error unknown 198:18"))
+    assertNull(
+      startup.pageDetail(
+        "uncaught error main.js 1:2 main.js 3:4 main.js 5:6 main.js 7:8 main.js 9:10",
+      ),
+    )
+    assertNull(startup.pageDetail("uncaught error https://host.invalid/game.js 1:2"))
+    assertNull(startup.pageDetail("uncaught error main.js 1:25803; game.js 44:10"))
   }
 
   @Test

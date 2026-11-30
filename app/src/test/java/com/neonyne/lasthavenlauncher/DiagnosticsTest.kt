@@ -2,6 +2,8 @@ package com.neonyne.lasthavenlauncher
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -12,6 +14,70 @@ import org.junit.rules.TemporaryFolder
 
 class DiagnosticsTest {
   @get:Rule val temporaryFolder = TemporaryFolder()
+
+  @Test
+  fun enqueueWriteReturnsBeforeAnyDiskIoAndRunsQueuedWorkInOrder() {
+    val directory = Files.createTempDirectory("diagnostics-enqueue").toFile()
+    try {
+      val queued = mutableListOf<Runnable>()
+      val manual = Executor { command -> queued.add(command) }
+      Diagnostics.enqueueWrite(directory, "I", "Test", "first token=secret", manual)
+      Diagnostics.enqueueWrite(directory, "W", "Test", "second", manual)
+
+      assertEquals("No diagnostic entries yet.", Diagnostics.readEntries(directory))
+      assertEquals(2, queued.size)
+
+      queued.forEach { it.run() }
+      val disk = Diagnostics.readEntries(directory)
+      assertTrue(disk.indexOf("first") in 0 until disk.indexOf("second"))
+      assertTrue(disk.contains("token=[REDACTED]"))
+      assertFalse(disk.contains("secret"))
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun flushDrainsEnqueuedWritesSoReadsAndClearsObserveThem() {
+    val directory = Files.createTempDirectory("diagnostics-flush").toFile()
+    try {
+      Diagnostics.enqueueWrite(directory, "I", "Test", "flushed-entry")
+      Diagnostics.flush()
+      assertTrue(Diagnostics.readEntries(directory).contains("flushed-entry"))
+
+      Diagnostics.enqueueWrite(directory, "I", "Test", "cleared-too")
+      Diagnostics.flush()
+      Diagnostics.clearEntries(directory)
+      assertEquals("No diagnostic entries yet.", Diagnostics.readEntries(directory))
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun enqueuedWritesFromManyThreadsKeepEveryEntryWithoutLoss() {
+    val directory = Files.createTempDirectory("diagnostics-concurrent").toFile()
+    try {
+      val writers =
+        (1..4).map { id ->
+          Thread {
+            repeat(25) { n -> Diagnostics.enqueueWrite(directory, "I", "T$id", "entry $id-$n") }
+          }
+        }
+      writers.forEach { it.start() }
+      writers.forEach { it.join(10_000) }
+      Diagnostics.flush()
+
+      val disk = Diagnostics.readEntries(directory)
+      for (id in 1..4) {
+        for (n in 0 until 25) {
+          assertTrue(disk.contains("entry $id-$n"))
+        }
+      }
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
 
   @Test
   fun redactsAuthorizationCookiesTokensAndSensitiveQueryParameters() {

@@ -28,10 +28,30 @@ let reconnectFailed = false;
 let diagnosticsTabId = null;
 
 const diagnosticDetail = /^(?:uncaught (?:error|typeerror|referenceerror|syntaxerror|rangeerror|errorevent) (?:unknown|main\.js|game\.js|index\.js) [0-9]{1,6}:[0-9]{1,6}|unhandled rejection|bridge (?:publish_failed|plan_failed|bundle_failed|startup_timeout))$/;
+const diagnosticKind = /^(?:error|typeerror|referenceerror|syntaxerror|rangeerror|errorevent)$/;
+const diagnosticFiles = new Set(["unknown", "main.js", "game.js", "index.js"]);
+const MAX_PAGE_ERROR_FRAMES = 4;
+const MAX_COORDINATE = 999999;
+
+function validPageErrorFrame(frame) {
+  return frame !== null && typeof frame === "object" && !Array.isArray(frame) &&
+    Object.keys(frame).length === 3 &&
+    typeof frame.file === "string" && diagnosticFiles.has(frame.file) &&
+    Number.isInteger(frame.line) && frame.line > 0 && frame.line <= MAX_COORDINATE &&
+    Number.isInteger(frame.column) && frame.column > 0 && frame.column <= MAX_COORDINATE;
+}
 
 function postDiagnostic(detail) {
   try {
     port?.postMessage({ type: "startupDiagnostic", detail });
+  } catch (_error) {
+    // Best effort. Never consume an addon request slot or queue a stale document event.
+  }
+}
+
+function postPageError(kind, frames) {
+  try {
+    port?.postMessage({ type: "pageError", kind: kind, frames: frames });
   } catch (_error) {
     // Best effort. Never consume an addon request slot or queue a stale document event.
   }
@@ -302,6 +322,15 @@ browser.runtime.onMessage.addListener((message, sender) => {
     if (Object.keys(message).length === 2 && typeof message.detail === "string" &&
         message.detail.length <= 80 && diagnosticDetail.test(message.detail)) {
       postDiagnostic(message.detail);
+    }
+    return undefined;
+  }
+  if (message?.type === "pageError") {
+    if (Object.keys(message).length === 3 && typeof message.kind === "string" &&
+        diagnosticKind.test(message.kind) && Array.isArray(message.frames) &&
+        message.frames.length >= 1 && message.frames.length <= MAX_PAGE_ERROR_FRAMES &&
+        message.frames.every(validPageErrorFrame)) {
+      postPageError(message.kind, message.frames);
     }
     return undefined;
   }

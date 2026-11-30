@@ -246,7 +246,7 @@ object AddonArchive {
         !path.startsWith('/') &&
         !DRIVE_PREFIX_PATTERN.containsMatchIn(path) &&
         !path.contains(':') &&
-        !path.any { it.code in 0..31 } &&
+        !path.any { it.code in 0..31 || it.code in 0x7f..0x9f } &&
         segments.dropLast(if (path.endsWith('/')) 1 else 0).none {
           it.isEmpty() || it == "." || it == ".."
         },
