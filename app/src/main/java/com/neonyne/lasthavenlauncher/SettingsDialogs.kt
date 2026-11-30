@@ -1,5 +1,7 @@
 package com.neonyne.lasthavenlauncher
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -920,6 +923,12 @@ internal fun DiagnosticsScreen(
   val connectionSummary = connectionResult?.let {
     stringResource(R.string.connection_summary, it.dnsText(), it.httpsText())
   }
+  var timelineSearch by remember(log) { mutableStateOf("") }
+  var severityFilter by remember(log) { mutableStateOf<TimelineLevel?>(null) }
+  var componentFilter by remember(log) { mutableStateOf<String?>(null) }
+  var groupAttempts by remember(log) { mutableStateOf(false) }
+  var componentMenuOpen by remember(log) { mutableStateOf(false) }
+  var copyStatus by remember(log) { mutableStateOf<String?>(null) }
 
   LaunchedEffect(log, currentState) {
     if (currentState is DiagnosticsState.Loading) {
@@ -962,6 +971,25 @@ internal fun DiagnosticsScreen(
   }
 
   val busy = sharing || currentState is DiagnosticsState.Loading
+  val timelineEntries =
+    (currentState as? DiagnosticsState.Loaded)
+      ?.let { DiagnosticsTimeline.parse(it.content) }
+      .orEmpty()
+  val filteredEntries =
+    DiagnosticsTimeline.filtered(timelineEntries, severityFilter, componentFilter, timelineSearch)
+  val boundedEntries = DiagnosticsTimeline.bounded(filteredEntries)
+  val timelineComponents = timelineEntries.map { it.component }.distinct().sorted()
+  val filtersActive =
+    severityFilter != null || componentFilter != null || timelineSearch.isNotBlank()
+  val timelineSummary = DiagnosticsTimeline.summarize(timelineEntries)
+  val timelineGroups =
+    if (groupAttempts) DiagnosticsTimeline.groupForViewer(boundedEntries) else emptyList()
+  LaunchedEffect(copyStatus) {
+    if (copyStatus != null) {
+      delay(5_000L)
+      copyStatus = null
+    }
+  }
   val displayText =
     when (currentState) {
       is DiagnosticsState.Loading ->
@@ -1055,6 +1083,93 @@ internal fun DiagnosticsScreen(
           style = MaterialTheme.typography.labelSmall,
         )
       }
+      if (currentState is DiagnosticsState.Loaded && timelineEntries.isNotEmpty()) {
+        OutlinedTextField(
+          value = timelineSearch,
+          onValueChange = { timelineSearch = it },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+          placeholder = { Text(stringResource(R.string.diagnostics_timeline_search)) },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
+          FilterChip(
+            selected = severityFilter == null,
+            onClick = { severityFilter = null },
+            label = { Text(stringResource(R.string.diagnostics_severity_all)) },
+          )
+          FilterChip(
+            selected = severityFilter == TimelineLevel.INFO,
+            onClick = { severityFilter = TimelineLevel.INFO },
+            label = { Text(stringResource(R.string.diagnostics_severity_info)) },
+          )
+          FilterChip(
+            selected = severityFilter == TimelineLevel.WARNING,
+            onClick = { severityFilter = TimelineLevel.WARNING },
+            label = { Text(stringResource(R.string.diagnostics_severity_warning)) },
+          )
+          FilterChip(
+            selected = severityFilter == TimelineLevel.ERROR,
+            onClick = { severityFilter = TimelineLevel.ERROR },
+            label = { Text(stringResource(R.string.diagnostics_severity_error)) },
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
+          FilterChip(
+            selected = groupAttempts,
+            onClick = { groupAttempts = !groupAttempts },
+            label = { Text(stringResource(R.string.diagnostics_group_attempts)) },
+          )
+          Box {
+            OutlinedButton(onClick = { componentMenuOpen = true }) {
+              Text(
+                componentFilter
+                  ?: stringResource(R.string.diagnostics_component_all),
+              )
+            }
+            DropdownMenu(
+              expanded = componentMenuOpen,
+              onDismissRequest = { componentMenuOpen = false },
+            ) {
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.diagnostics_component_all)) },
+                onClick = {
+                  componentFilter = null
+                  componentMenuOpen = false
+                },
+              )
+              timelineComponents.forEach { component ->
+                DropdownMenuItem(
+                  text = { Text(component) },
+                  onClick = {
+                    componentFilter = component
+                    componentMenuOpen = false
+                  },
+                )
+              }
+            }
+          }
+        }
+        Text(
+          stringResource(
+            R.string.diagnostics_timeline_showing,
+            boundedEntries.size,
+            filteredEntries.size,
+          ),
+          color = LocalLauncherPalette.current.textSecondary,
+          style = MaterialTheme.typography.labelMedium,
+        )
+        Text(
+          stringResource(
+            R.string.diagnostics_timeline_summary,
+            timelineSummary.navigationFailures,
+            timelineSummary.recoveryAttempts,
+            timelineSummary.javascriptErrors,
+            timelineSummary.bridgeFailures,
+          ),
+          color = LocalLauncherPalette.current.textSecondary,
+          style = MaterialTheme.typography.labelMedium,
+        )
+      }
       Surface(
         modifier = Modifier.fillMaxWidth().height(240.dp),
         color = LocalLauncherPalette.current.logSurface,
@@ -1067,13 +1182,34 @@ internal fun DiagnosticsScreen(
               .verticalScroll(logScrollState)
               .padding(DesignTokens.spaceSection),
         ) {
-          Text(
-            displayText,
-            color =
-              if (currentState is DiagnosticsState.Failed) MaterialTheme.colorScheme.error
-              else LocalLauncherPalette.current.textBody,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-          )
+          if (currentState is DiagnosticsState.Loaded && timelineEntries.isNotEmpty()) {
+            if (boundedEntries.isEmpty()) {
+              Text(
+                stringResource(R.string.diagnostics_timeline_no_matches),
+                color = LocalLauncherPalette.current.textSecondary,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+              )
+            } else if (groupAttempts) {
+              timelineGroups.forEach { group -> TimelineGroupSection(group) }
+            } else {
+              boundedEntries.forEach { entry ->
+                Text(
+                  DiagnosticsTimeline.renderEntry(entry),
+                  color = TimelineEntryColor(entry.level),
+                  style =
+                    MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                )
+              }
+            }
+          } else {
+            Text(
+              displayText,
+              color =
+                if (currentState is DiagnosticsState.Failed) MaterialTheme.colorScheme.error
+                else LocalLauncherPalette.current.textBody,
+              style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            )
+          }
         }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.spaceSmall)) {
@@ -1093,6 +1229,55 @@ internal fun DiagnosticsScreen(
         ) {
           Text(stringResource(R.string.diagnostics_clear))
         }
+        OutlinedButton(
+          onClick = {
+            val loaded = currentState as? DiagnosticsState.Loaded ?: return@OutlinedButton
+            scope.launch {
+              val text =
+                withContext(Dispatchers.IO) {
+                  if (filtersActive) {
+                    DiagnosticsTimeline.formatForCopy(
+                      DiagnosticsTimeline.filtered(
+                        DiagnosticsTimeline.parse(loaded.content),
+                        severityFilter,
+                        componentFilter,
+                        timelineSearch,
+                      ),
+                    )
+                  } else {
+                    loaded.content
+                  }
+                }
+              copyStatus =
+                if (text.isBlank()) {
+                  context.getString(R.string.diagnostics_copy_empty)
+                } else {
+                  val clipboard =
+                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                  try {
+                    if (clipboard == null) {
+                      context.getString(R.string.diagnostics_copy_failed)
+                    } else {
+                      clipboard.setPrimaryClip(ClipData.newPlainText("diagnostics", text))
+                      context.getString(R.string.diagnostics_copy_done)
+                    }
+                  } catch (_: RuntimeException) {
+                    context.getString(R.string.diagnostics_copy_failed)
+                  }
+                }
+            }
+          },
+          enabled = !busy && currentState is DiagnosticsState.Loaded,
+        ) {
+          Text(stringResource(R.string.diagnostics_copy_logs))
+        }
+      }
+      copyStatus?.let {
+        Text(
+          it,
+          color = LocalLauncherPalette.current.textSecondary,
+          style = MaterialTheme.typography.labelSmall,
+        )
       }
       if (confirmClearLogs) {
         androidx.compose.material3.AlertDialog(
@@ -1164,6 +1349,45 @@ internal fun DiagnosticsScreen(
         WorkerDiagnosticsSection(workerDiagnosticsController)
       }
     }
+  }
+}
+
+/** Viewer color for one timeline entry's severity. */
+@Composable
+private fun TimelineEntryColor(level: TimelineLevel): Color =
+  when (level) {
+    TimelineLevel.ERROR -> MaterialTheme.colorScheme.error
+    TimelineLevel.WARNING -> MaterialTheme.colorScheme.tertiary
+    else -> LocalLauncherPalette.current.textBody
+  }
+
+/** One correlated attempt (or the explicit uncorrelated bucket) with its indented entries. */
+@Composable
+private fun TimelineGroupSection(group: TimelineGroup) {
+  val headerText =
+    if (group.id.isEmpty()) {
+      stringResource(R.string.diagnostics_timeline_uncorrelated)
+    } else {
+      stringResource(
+        R.string.diagnostics_timeline_group_header,
+        group.kind,
+        group.id.take(8),
+        group.entries.size,
+        DiagnosticsTimeline.formatElapsedRange(group.firstElapsedMs, group.lastElapsedMs),
+      )
+    }
+  Text(
+    headerText,
+    color = LocalLauncherPalette.current.textSecondary,
+    style = MaterialTheme.typography.labelSmall,
+  )
+  group.entries.forEach { entry ->
+    Text(
+      DiagnosticsTimeline.renderEntry(entry),
+      modifier = Modifier.padding(start = DesignTokens.spaceSmall),
+      color = TimelineEntryColor(entry.level),
+      style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+    )
   }
 }
 
