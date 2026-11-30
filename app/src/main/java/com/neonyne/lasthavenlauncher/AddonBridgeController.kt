@@ -357,6 +357,7 @@ internal class AddonBridgeController(
     if (message.opt(AddonBridgePageError.KEY_TYPE) != AddonBridgePageError.TYPE) return null
     val kind = message.opt(AddonBridgePageError.KEY_KIND) as? String ?: return null
     val frames = message.opt(AddonBridgePageError.KEY_FRAMES) as? JSONArray ?: return null
+    if (frames.length() !in 1..AddonBridgePageError.MAX_FRAMES) return null
     val entries = ArrayList<Map<String, Any?>>(frames.length())
     for (index in 0 until frames.length()) {
       val frame = frames.optJSONObject(index) ?: return null
