@@ -669,10 +669,8 @@ private fun LastHavenApp(
         val shouldReload = gameSessionController.uiState.hasLoadedGame
         addonSystemReady = false
         addonSystemDisableFailed = false
-        if (shouldReload) {
-          gameSessionController.cancelNavigation()
-          gameSessionController.cancelReload()
-        }
+        gameSessionController.cancelNavigation()
+        gameSessionController.cancelReload()
         addonBridgeController.deactivate(context) { ready ->
           addonSystemReady = ready
           addonSystemDisableFailed = !ready
