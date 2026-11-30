@@ -381,6 +381,7 @@ class GameSessionController {
           val matchedAttempt = attempt?.onPageStart(callbackGeneration, url) == true
           transition(GameSessionActions::onPageStart)
           startup.begin()
+          startup.versionEvent()?.let { Diagnostics.info(context, TAG, it) }
           Diagnostics.info(
             context,
             TAG,

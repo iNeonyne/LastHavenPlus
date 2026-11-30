@@ -6,6 +6,7 @@ internal class StartupDiagnostics(private val now: () -> Long) {
   private var attempt = UUID.randomUUID()
   private var started = now()
   private val reported = mutableSetOf<String>()
+  private var versionReported = false
 
   fun begin() {
     attempt = UUID.randomUUID()
@@ -14,6 +15,15 @@ internal class StartupDiagnostics(private val now: () -> Long) {
   }
 
   fun event(label: String): String = "Startup $attempt +${now() - started}ms | $label"
+
+  fun versionEvent(): String? {
+    if (versionReported) return null
+    versionReported = true
+    return event(
+      "GeckoView ${org.mozilla.geckoview.BuildConfig.GRE_MILESTONE} " +
+        "(build ${org.mozilla.geckoview.BuildConfig.MOZ_APP_BUILDID})",
+    )
+  }
 
   fun pageDetail(detail: String): String? {
     if (detail.length > 80 || !allowed.matches(detail)) return null
