@@ -131,6 +131,10 @@ class AddonSystemSwitchTest {
     assertTrue(ensure.contains("if (!addonSystemEnabled || deactivationInFlight)"))
     assertTrue(
       ensure.indexOf("if (!addonSystemEnabled || deactivationInFlight)") <
+        ensure.indexOf("GeckoRuntimeProvider.get(context)"),
+    )
+    assertTrue(
+      ensure.indexOf("if (!addonSystemEnabled || deactivationInFlight)") <
         ensure.indexOf("ensureBuiltIn("),
     )
     assertTrue(deactivate.contains("bridgeEnabled = false"))
