@@ -9,7 +9,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Offset
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -18,16 +19,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
@@ -375,7 +373,7 @@ class LauncherUiSmokeTest {
     // Back dismisses the confirmation without clearing either retained log generation.
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    compose.onRoot(isDialog = true).performKeyPress(KeyEvent(Key.Back))
+    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
@@ -385,7 +383,18 @@ class LauncherUiSmokeTest {
     // A tap outside the dialog is also a dismissal, not an implicit confirmation.
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    compose.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val downTime = SystemClock.uptimeMillis()
+    fun sendTouch(action: Int) {
+      val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 1f, 1f, 0)
+      try {
+        instrumentation.sendPointerSync(event)
+      } finally {
+        event.recycle()
+      }
+    }
+    sendTouch(MotionEvent.ACTION_DOWN)
+    sendTouch(MotionEvent.ACTION_UP)
     compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
