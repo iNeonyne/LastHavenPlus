@@ -55,11 +55,60 @@
     return Number.isInteger(value) && value > 0 && value <= 999999 ? value : 0;
   }
 
+  const PAGE_ERROR_KIND = /^(?:error|typeerror|referenceerror|syntaxerror|rangeerror|errorevent)$/;
+  const FRAME_SCRIPTS = ["main.js", "game.js", "index.js"];
+  const MAX_PAGE_ERROR_FRAMES = 4;
+  const MAX_COORDINATE = 999999;
+  const MAX_STACK_CHARS = 2048;
+
+  // Gecko stack lines are `functionName@file:line:column`. Function names are discarded; only a
+  // validated script basename (or `unknown`) plus bounded coordinates survive.
+  function pageErrorFrame(rawFrame) {
+    const at = rawFrame.lastIndexOf("@");
+    if (at === -1) return null;
+    const location = rawFrame.slice(at + 1);
+    const columnStart = location.lastIndexOf(":") + 1;
+    if (columnStart === 0) return null;
+    const lineStart = location.lastIndexOf(":", columnStart - 2) + 1;
+    const line = Number(location.slice(lineStart, columnStart - 1));
+    const column = Number(location.slice(columnStart));
+    if (!Number.isInteger(line) || !Number.isInteger(column)) return null;
+    if (line <= 0 || line > MAX_COORDINATE || column <= 0 || column > MAX_COORDINATE) return null;
+    const path = location.slice(0, lineStart - 1);
+    const slash = path.lastIndexOf("/");
+    const base = (slash === -1 ? path : path.slice(slash + 1)).split(/[?#]/, 1)[0];
+    return { file: FRAME_SCRIPTS.includes(base) ? base : "unknown", line: line, column: column };
+  }
+
+  function parsePageErrorStack(stack) {
+    const frames = [];
+    if (typeof stack !== "string") return frames;
+    for (const rawFrame of stack.slice(0, MAX_STACK_CHARS).split("\n")) {
+      if (frames.length >= MAX_PAGE_ERROR_FRAMES) break;
+      const frame = pageErrorFrame(rawFrame);
+      if (frame) frames.push(frame);
+    }
+    return frames;
+  }
+
+  function reportPageError(kind, frames) {
+    const detail =
+      kind + "|" + frames.map((frame) => `${frame.file}:${frame.line}:${frame.column}`).join("|");
+    if (seenDiagnostics.size >= 16 || seenDiagnostics.has(detail)) return;
+    seenDiagnostics.add(detail);
+    try {
+      browser.runtime.sendMessage({ type: "pageError", kind: kind, frames: frames }).catch(() => {});
+    } catch (_error) {
+      // Diagnostics must never interrupt the game or addon bootstrap.
+    }
+  }
+
   window.addEventListener?.("error", (event) => {
     if (!event.isTrusted || typeof event.message !== "string") return;
     const prefix = event.message.slice(0, 80);
     const kind = /^uncaught exception: \[object ErrorEvent\]/i.test(prefix) ? "errorevent" : /^(?:uncaught(?: exception)?:? )?(TypeError|ReferenceError|SyntaxError|RangeError|ErrorEvent)(?:[: ]|$)/i
       .exec(prefix)?.[1]?.toLowerCase() || "error";
+    if (!PAGE_ERROR_KIND.test(kind)) return;
     let source = "unknown";
     try {
       const name = new URL(event.filename).pathname.split("/").pop();
@@ -67,7 +116,23 @@
     } catch (_error) {
       // Opaque and inline script sources have no safe filename.
     }
-    reportDiagnostic(`uncaught ${kind} ${source} ${coordinate(event.lineno)}:${coordinate(event.colno)}`);
+    let stack = null;
+    try {
+      const rawError = event.error;
+      if (typeof rawError?.stack === "string") {
+        stack = rawError.stack;
+      } else if (typeof rawError?.wrappedJSObject?.stack === "string") {
+        stack = rawError.wrappedJSObject.stack;
+      }
+    } catch (_error) {
+      // Cross-realm and opaque error objects yield no usable stack.
+    }
+    const frames = parsePageErrorStack(stack);
+    if (frames.length === 0) {
+      reportDiagnostic(`uncaught ${kind} ${source} ${coordinate(event.lineno)}:${coordinate(event.colno)}`);
+      return;
+    }
+    reportPageError(kind, frames);
   });
   window.addEventListener?.("unhandledrejection", (event) => {
     if (event.isTrusted) reportDiagnostic("unhandled rejection");

@@ -9,10 +9,11 @@ Entries include a timestamp, severity (Info, Warning or Error), component tag an
 - Application and Activity lifecycle transitions, app version and Android API level.
 - Startup attempts, page-load completion/failure, navigation timeouts and recovery events, using a per-startup correlation identifier and elapsed time where available.
 - GeckoView runtime setup and session lifecycle.
+- Uncaught page JavaScript errors, as an allowlisted error kind plus at most four sanitized stack frames. Each frame is only a validated script basename (`main.js`, `game.js`, `index.js`) or `unknown`, with positive line/column numbers. Exception messages, function names, full paths, URLs, query strings, arguments and page/addon content are never recorded. Stacks that cannot be read (missing or cross-realm) fall back to the existing coarse `uncaught <kind> <source> <line>:<column>` entry.
 - Addon bridge installation and bridge failure events. The live worker snapshot is displayed separately in debug builds.
 - Update checks, download/verification outcomes and Android installer handoff failures.
 
-Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected.
+Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected. Page error entries are validated against the same strict allowlist schema at the extension background and native boundaries; malformed, oversized or unexpected fields are dropped.
 
 ## Live diagnostics screen
 
