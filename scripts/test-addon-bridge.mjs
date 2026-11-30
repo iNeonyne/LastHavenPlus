@@ -342,10 +342,15 @@ test("missing, malformed, oversized and cross-realm stacks remain bounded", () =
     detail: "uncaught referenceerror game.js 198:18",
   });
 
-  relay.listeners.error({ ...base, error: { stack: "not a Gecko stack frame" } });
+  relay.listeners.error({
+    ...base,
+    lineno: 199,
+    colno: 19,
+    error: { stack: "not a Gecko stack frame" },
+  });
   assert.deepEqual(relay.posted.pop(), {
     type: "startupDiagnostic",
-    detail: "uncaught referenceerror game.js 198:18",
+    detail: "uncaught referenceerror game.js 199:19",
   });
 
   relay.listeners.error({
@@ -360,11 +365,13 @@ test("missing, malformed, oversized and cross-realm stacks remain bounded", () =
 
   relay.listeners.error({
     ...base,
+    lineno: 200,
+    colno: 20,
     error: { stack: "x".repeat(2050) + "\nframe@https://host/main.js:1:2" },
   });
   assert.deepEqual(relay.posted.pop(), {
     type: "startupDiagnostic",
-    detail: "uncaught referenceerror game.js 198:18",
+    detail: "uncaught referenceerror game.js 200:20",
   });
 
   const manyFrames = Array.from({ length: 5 }, (_, index) =>
