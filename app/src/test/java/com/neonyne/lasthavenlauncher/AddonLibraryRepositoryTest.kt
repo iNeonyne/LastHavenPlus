@@ -114,10 +114,10 @@ class AddonLibraryRepositoryTest {
   fun replacementConfirmationFailureDiscardsStagingAndAllowsRetry() {
     val root = temporaryFolder.newFolder("pending-confirmation-failure")
     val repository = AddonLibraryRepository(root)
-    val original = zipOf("Sample/Sample.toc" to "## Version: 1\\n", "Sample/main.lua" to "old")
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
     repository.importZip(ByteArrayInputStream(original), original.size.toLong())
 
-    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\\n", "Sample/main.lua" to "new")
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
     assertThrows(IllegalStateException::class.java) {
       repository.importZip(
         ByteArrayInputStream(replacement),
