@@ -243,11 +243,15 @@ class AddonLibraryRepository(
     confirmReplacement: (List<String>) -> Boolean = { true },
   ): AddonLibrarySnapshot {
     val pending = preflightImportZip(input, compressedSize, onStage)
-    if (pending.replacedFolders.isNotEmpty() && !confirmReplacement(pending.replacedFolders)) {
-      cancelImportZip(pending)
-      throw CancellationException("Addon replacement was cancelled.")
+    try {
+      if (pending.replacedFolders.isNotEmpty() && !confirmReplacement(pending.replacedFolders)) {
+        throw CancellationException("Addon replacement was cancelled.")
+      }
+      return commitImportZip(pending, onStage)
+    } catch (error: Throwable) {
+      runCatching { cancelImportZip(pending) }.exceptionOrNull()?.let(error::addSuppressed)
+      throw error
     }
-    return commitImportZip(pending, onStage)
   }
 
   /**
@@ -314,9 +318,9 @@ class AddonLibraryRepository(
     pending: PendingAddonImport,
     onStage: (AddonImportStage) -> Unit = {},
   ): AddonLibrarySnapshot = withLibraryLock {
-    recoverBeforeOperation(performStaleSweep = false)
     val extraction = pending.extractionDirectory
     try {
+      recoverBeforeOperation(performStaleSweep = false)
       val current =
         readLibraryIndex(requireAddonDirectories = true)
           ?: AddonLibrarySnapshot("empty", emptyList())

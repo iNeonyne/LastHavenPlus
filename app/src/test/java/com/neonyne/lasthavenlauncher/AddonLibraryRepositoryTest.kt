@@ -111,6 +111,30 @@ class AddonLibraryRepositoryTest {
   }
 
   @Test
+  fun replacementConfirmationFailureDiscardsStagingAndAllowsRetry() {
+    val root = temporaryFolder.newFolder("pending-confirmation-failure")
+    val repository = AddonLibraryRepository(root)
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\\n", "Sample/main.lua" to "old")
+    repository.importZip(ByteArrayInputStream(original), original.size.toLong())
+
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\\n", "Sample/main.lua" to "new")
+    assertThrows(IllegalStateException::class.java) {
+      repository.importZip(
+        ByteArrayInputStream(replacement),
+        replacement.size.toLong(),
+        confirmReplacement = { throw IllegalStateException("confirmation failed") },
+      )
+    }
+
+    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+    assertEquals("1", repository.readLibrary().addons.single().version)
+
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    assertEquals("2", retried.addons.single().version)
+    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+  }
+
+  @Test
   fun pendingReplacementDoesNotRetainLibraryLockAndSurvivesConcurrentSweep() {
     val root = temporaryFolder.newFolder("pending-lock")
     val managerRepository = AddonLibraryRepository(root)

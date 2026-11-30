@@ -120,7 +120,7 @@ fun AddonManagerHost(
         AddonImportStage.COMMITTING -> committingLabel
         AddonImportStage.COMPLETE -> importingLabel
       }
-    mainHandler.post { operationLabel = label }
+    if (!disposed.get()) mainHandler.post { operationLabel = label }
   }
 
   val commitStagedImport: (PendingAddonImport) -> Unit = { pending ->
@@ -159,11 +159,17 @@ fun AddonManagerHost(
         pending?.let { documentIo.cancelImport(it) }
       } else {
         pending?.let { unclaimedImport.set(it) }
-        mainHandler.post {
+        if (disposed.get()) {
+          pending?.let { candidate ->
+            if (unclaimedImport.compareAndSet(candidate, null)) {
+              documentIo.cancelImport(candidate)
+            }
+          }
+        } else mainHandler.post {
           val claimed =
             pending?.let { candidate -> unclaimedImport.compareAndSet(candidate, null) }
           when {
-            disposed.get() -> pending?.let { documentIo.cancelImport(it) }
+            disposed.get() -> Unit
             claimed == false -> {}
             pending == null -> {
               busy = false
@@ -268,6 +274,7 @@ fun AddonManagerHost(
         executor.execute {
           val result = runCatching { documentIo.cancelImport(pending) }
           mainHandler.post {
+            if (disposed.get()) return@post
             busy = false
             message = if (result.isSuccess) importCancelled else operationFailed
           }
