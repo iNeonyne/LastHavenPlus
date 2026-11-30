@@ -373,7 +373,8 @@ class LauncherUiSmokeTest {
     // Back dismisses the confirmation without clearing either retained log generation.
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+    InstrumentationRegistry.getInstrumentation()
+      .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
