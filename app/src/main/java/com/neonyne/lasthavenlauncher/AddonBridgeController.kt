@@ -267,29 +267,30 @@ internal class AddonBridgeController(
     snapshotGeneration += 1
     snapshotInFlight = false
     requestGeneration += 1
+    val installed = bridgeExtension
+    bridgeExtension = null
+    if (installed != null || pendingInstallation == null) {
+      completeInstallation(false)
+    } else {
+      failInstallationCallbacks()
+    }
     completeSnapshot(false)
     cachedSnapshot = null
     cachedPayloadManifest = null
     payloadErrorCode = "unavailable"
     try {
-      bridgeExtension?.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+      installed?.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
     } catch (_: Exception) {
       Diagnostics.warn(context, TAG, "bridge deactivate_failed")
     }
-    val installed = bridgeExtension
-    bridgeExtension = null
     disconnectAllPorts()
     clearPendingRequests()
     completeWorkerDiagnostics(null)
     gameSession = null
 
     if (installed != null) {
-      completeInstallation(false)
       uninstallExtension(context, installed) { success -> finishDeactivation(success) }
-    } else if (pendingInstallation != null) {
-      failInstallationCallbacks()
-    } else {
-      completeInstallation(false)
+    } else if (pendingInstallation == null) {
       uninstallPersistedExtension(context)
     }
   }
