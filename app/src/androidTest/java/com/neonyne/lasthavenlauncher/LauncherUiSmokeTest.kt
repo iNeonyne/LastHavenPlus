@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertDoesNotExist
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -374,7 +377,7 @@ class LauncherUiSmokeTest {
     // Back dismisses the confirmation without clearing either retained log generation.
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.onRoot(isDialog = true).performKeyPress(KeyEvent(Key.Back))
     compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
