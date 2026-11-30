@@ -93,7 +93,8 @@ internal object LauncherNavigationPolicy {
     returnTo: Screen,
     addonsEnabled: Boolean = true,
   ): LauncherNavigationState {
-    if (!addonsEnabled || state.screen != Screen.Settings || returnTo != Screen.Settings) return state
+    if (!addonsEnabled || state.screen != Screen.Settings || returnTo != Screen.Settings)
+      return state
     return state.copy(
       screen = Screen.AddonManager,
       menuVisible = false,

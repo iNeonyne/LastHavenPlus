@@ -14,12 +14,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasRole
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -123,6 +131,48 @@ class LauncherUiSmokeTest {
     assertEquals(listOf("ExampleAddon" to false), toggles)
     assertEquals(listOf("ExampleAddon"), exports)
     assertEquals(listOf("ExampleAddon"), removals)
+  }
+
+  @Test
+  fun addonSystemSwitchControlsManagerEntryAndSettingsSearch() {
+    val addonsEnabled = mutableStateOf(true)
+    var openManagerCalls = 0
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        val activityContext = compose.activity
+        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            selectedCategory = "addon_preferences",
+            addonsEnabled = addonsEnabled.value,
+            onAddonsEnabledChange = { addonsEnabled.value = it },
+            onOpenAddonManager = { openManagerCalls++ },
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Enable Addon System").assertIsDisplayed()
+    compose.onAllNodes(hasRole(Role.Switch)).onFirst().assertIsOn()
+    compose.onNodeWithText("Manage addons").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").performTextInput("Manage addons")
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(2)
+    compose.onNodeWithText("Search settings").performTextClearance()
+
+    compose.onAllNodes(hasRole(Role.Switch)).onFirst().performClick()
+    compose.onAllNodes(hasRole(Role.Switch)).onFirst().assertIsOff()
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(0)
+    compose.onNodeWithText("Search settings").performTextInput("Manage addons")
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(0)
+    assertEquals(0, openManagerCalls)
   }
 
   @Test

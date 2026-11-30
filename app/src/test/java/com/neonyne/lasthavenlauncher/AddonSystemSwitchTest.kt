@@ -71,7 +71,8 @@ class AddonSystemSwitchTest {
       Regex(
         "LauncherNavigationPolicy\\.openAddonManager\\(\\s*navigation," +
           "\\s*Screen\\.Settings,\\s*addonSystemEnabled,",
-      ).containsMatchIn(main),
+      )
+        .containsMatchIn(main),
     )
     val managerBranch =
       main.substringAfter("Screen.AddonManager ->").substringBefore("Screen.Diagnostics ->")
