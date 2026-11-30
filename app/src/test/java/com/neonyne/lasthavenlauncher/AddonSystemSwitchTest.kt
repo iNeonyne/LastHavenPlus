@@ -137,7 +137,7 @@ class AddonSystemSwitchTest {
       ensure.indexOf("if (!addonSystemEnabled || deactivationInFlight)") <
         ensure.indexOf("ensureBuiltIn("),
     )
-    assertTrue(deactivate.contains("bridgeEnabled = false"))
+    assertTrue(deactivate.contains("addonSystemEnabled = false"))
     assertTrue(deactivate.contains("bridgeExtension = null"))
     assertTrue(deactivate.contains("setMessageDelegate(null"))
     val setSession =
