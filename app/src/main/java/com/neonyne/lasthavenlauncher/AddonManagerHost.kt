@@ -167,8 +167,9 @@ fun AddonManagerHost(
           }
         } else {
           mainHandler.post {
-            val claimed =
-              pending?.let { candidate -> unclaimedImport.compareAndSet(candidate, null) }
+            val claimed = pending?.let { candidate ->
+              unclaimedImport.compareAndSet(candidate, null)
+            }
             when {
               disposed.get() -> Unit
               claimed == false -> {}

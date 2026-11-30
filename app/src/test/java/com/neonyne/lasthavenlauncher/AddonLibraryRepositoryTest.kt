@@ -147,8 +147,7 @@ class AddonLibraryRepositoryTest {
     )
     assertEquals("1", repository.readLibrary().addons.single().version)
 
-    val retried =
-      repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
     assertEquals("2", retried.addons.single().version)
     assertTrue(
       root.listFiles().orEmpty().none { it.name.startsWith(".extract-") },
@@ -174,14 +173,13 @@ class AddonLibraryRepositoryTest {
 
     val read = AtomicReference<AddonLibrarySnapshot?>()
     val readError = AtomicReference<Throwable?>()
-    val reader =
-      Thread {
-        try {
-          read.set(bridgeRepository.readLibrary())
-        } catch (error: Throwable) {
-          readError.set(error)
-        }
+    val reader = Thread {
+      try {
+        read.set(bridgeRepository.readLibrary())
+      } catch (error: Throwable) {
+        readError.set(error)
       }
+    }
     reader.start()
     reader.join(TimeUnit.SECONDS.toMillis(20))
 
