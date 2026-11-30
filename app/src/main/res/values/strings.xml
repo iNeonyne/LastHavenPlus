@@ -209,8 +209,10 @@
     <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_title">Clear app cache?</string>
     <string tools:ignore="MissingTranslation" name="settings_clear_cache_confirm_message">Only temporary files in the app cache directory will be removed. The addon library and game data will not be removed.</string>
     <string tools:ignore="MissingTranslation" name="settings_clear_cache_done">App cache cleared.</string>
-    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake">Keep screen awake while playing</string>
-    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake_hint">Prevent the display from sleeping during gameplay.</string>
+    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake">Keep screen awake while playing</string>    <string tools:ignore="MissingTranslation" name="settings_keep_screen_awake_hint">Prevent the display from sleeping during gameplay.</string>
+    <string tools:ignore="MissingTranslation" name="settings_diagnostics_retention_section">Diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_diagnostics_on_restart">Clear logs on app restart</string>
+    <string tools:ignore="MissingTranslation" name="settings_clear_diagnostics_on_restart_hint">Automatically delete the current and rotated diagnostic logs when LastHavenPlus starts. Turn this off to keep logs between restarts.</string>
     <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_title">Enable addon?</string>
     <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_message">Enable %1$s in the game? Addons can access game-page data. Only enable addons from sources you trust.</string>
     <string tools:ignore="MissingTranslation" name="addon_manager_enable_confirm_action">Enable addon</string>

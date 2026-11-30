@@ -5,6 +5,7 @@ internal object SettingsPreferencePolicy {
   const val KEY_REDUCE_MOTION = "settings_reduce_motion"
   const val KEY_CONFIRM_ADDON_ENABLE = "settings_confirm_addon_enable"
   const val KEY_KEEP_SCREEN_AWAKE = "settings_keep_screen_awake"
+  const val KEY_CLEAR_DIAGNOSTICS_ON_RESTART = "settings_clear_diagnostics_on_restart"
   const val KEY_HAPTICS_ENABLED = "settings_haptics_enabled"
   const val KEY_THEME = "settings_theme"
   const val KEY_ACCENT = "settings_accent"
@@ -14,6 +15,7 @@ internal object SettingsPreferencePolicy {
   const val DEFAULT_CONFIRM_ADDON_ENABLE = true
   const val DEFAULT_KEEP_SCREEN_AWAKE = true
   const val DEFAULT_HAPTICS_ENABLED = true
+  const val DEFAULT_CLEAR_DIAGNOSTICS_ON_RESTART = true
 
   fun keepScreenAwake(gameplay: Boolean, enabled: Boolean): Boolean = gameplay && enabled
 

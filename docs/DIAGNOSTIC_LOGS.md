@@ -22,8 +22,8 @@ The separate worker diagnostics section is read-only and debug-build-only. It re
 
 ## Storage, retention and privacy
 
-- The log is held in the app-private filesDir/diagnostics directory and is not uploaded.
-- The active file is limited to 512 KiB; the previous file is retained as a single rotated generation.
+- The log is held in the app-private filesDir/diagnostics directory and is not uploaded.- The active file is limited to 512 KiB; the previous file is retained as a single rotated generation.
+- **Clear logs on app restart** is enabled by default. At each new application-process start, both retained log generations and temporary diagnostic exports are cleared before the new startup entry is written. Disable this setting under Settings → Advanced settings → Diagnostic logs to preserve logs across restarts. Returning to the app from the background does not clear logs.
 - The viewer reads a bounded tail of up to 80,000 characters.
 - URLs are redacted. Authorization and cookie headers, bearer credentials, tokens, passwords, session identifiers, secrets and API keys are redacted before entries are written and before they are exported.
 - Sharing is initiated explicitly by the user from the diagnostics screen. Review the content before sending it. Connection-check results are included only when the user selects the corresponding checkbox.

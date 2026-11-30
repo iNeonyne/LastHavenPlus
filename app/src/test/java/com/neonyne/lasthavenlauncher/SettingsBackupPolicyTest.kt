@@ -16,6 +16,7 @@ class SettingsBackupPolicyTest {
     assertEquals(LauncherThemes.DEFAULT_ACCENT, entries[SettingsPreferencePolicy.KEY_ACCENT])
     assertEquals("false", entries[SettingsPreferencePolicy.KEY_REDUCE_MOTION])
     assertEquals("true", entries[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE])
+    assertEquals("true", entries[SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART])
     assertEquals(DEFAULT_GAME_URL, entries[SettingsPreferencePolicy.KEY_GAME_URL])
   }
 
@@ -90,7 +91,8 @@ class SettingsBackupPolicyTest {
 
     val unknown =
       SettingsBackupPolicy.decode(
-        SettingsBackupPolicy.encode(validValues).replace("backup_version=1", "backup_version=9"),
+        SettingsBackupPolicy.encode(validValues)
+          .replace("backup_version=${SettingsBackupPolicy.VERSION}", "backup_version=9"),
       )
     assertTrue(unknown is SettingsBackupPolicy.ImportResult.Invalid)
   }
@@ -111,6 +113,26 @@ class SettingsBackupPolicyTest {
         encoded.replace("backup_version=1", "pending_update_uri=file:///apk\nbackup_version=1"),
       )
     assertTrue(sensitive is SettingsBackupPolicy.ImportResult.Invalid)
+  }
+
+  @Test
+  fun legacyVersionOneBackupsDefaultTheNewDiagnosticsPreference() {
+    val current = SettingsBackupPolicy.encode(SettingsBackupPolicy.exportEntries(FakePreferences()))
+    val legacy = current
+      .replace("backup_version=${SettingsBackupPolicy.VERSION}", "backup_version=1")
+      .lineSequence()
+      .filterNot { it.startsWith(SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART + "=") }
+      .joinToString("\n")
+
+    val result = SettingsBackupPolicy.decode(legacy)
+
+    assertTrue(result is SettingsBackupPolicy.ImportResult.Valid)
+    assertEquals(
+      "true",
+      (result as SettingsBackupPolicy.ImportResult.Valid).values[
+        SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART
+      ],
+    )
   }
 
   @Test

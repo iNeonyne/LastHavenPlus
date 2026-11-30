@@ -430,6 +430,14 @@ private fun LastHavenApp(
       ),
     )
   }
+  var clearDiagnosticsOnRestart by remember {
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART,
+        SettingsPreferencePolicy.DEFAULT_CLEAR_DIAGNOSTICS_ON_RESTART,
+      ),
+    )
+  }
   var themeId by remember {
     mutableStateOf(
       SettingsPreferencePolicy.normalizeThemeId(
@@ -634,6 +642,8 @@ private fun LastHavenApp(
       confirmAddonEnable =
         values[SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE].orEmpty().toBoolean()
       keepScreenAwake = values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
+      clearDiagnosticsOnRestart =
+        values[SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART].orEmpty().toBoolean()
       val importedUrl = GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
       if (importedUrl != gameUrl) {
         gameUrl = importedUrl
@@ -899,6 +909,15 @@ private fun LastHavenApp(
               if (saved) {
                 keepScreenAwake = enabled
               }
+            },
+            clearDiagnosticsOnRestart = clearDiagnosticsOnRestart,
+            onClearDiagnosticsOnRestartChange = { enabled ->
+              val saved =
+                preferences
+                  .edit()
+                  .putBoolean(SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART, enabled)
+                  .commit()
+              if (saved) clearDiagnosticsOnRestart = enabled
             },
             gameUrl = gameUrl,
             onGameUrlChange = { selectedUrl ->

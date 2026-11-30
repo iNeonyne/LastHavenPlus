@@ -16,7 +16,8 @@ import java.util.Properties
  */
 internal object SettingsBackupPolicy {
   const val FORMAT_ID = "lasthaven-launcher-settings"
-  const val VERSION = 1
+  const val VERSION = 2
+  private const val LEGACY_VERSION = 1
   const val EXPORT_FILE_NAME = "lasthaven-launcher-settings.properties"
   const val MAX_BACKUP_BYTES = 64 * 1024
 
@@ -33,6 +34,7 @@ internal object SettingsBackupPolicy {
       SettingsPreferencePolicy.KEY_REDUCE_MOTION to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE to SettingType.BOOLEAN,
+      SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_GAME_URL to SettingType.STRING,
     )
 
@@ -117,7 +119,7 @@ internal object SettingsBackupPolicy {
       return ImportResult.Invalid("unknown backup format")
     }
     val version = properties.getProperty(KEY_VERSION)
-    if (version != VERSION.toString()) {
+    if (version != VERSION.toString() && version != LEGACY_VERSION.toString()) {
       return ImportResult.Invalid("unsupported backup version: ${version ?: "missing"}")
     }
     val values = mutableMapOf<String, String>()
@@ -146,7 +148,15 @@ internal object SettingsBackupPolicy {
       values[key] = value
     }
     for ((key, type) in schema) {
-      if (key !in values) return ImportResult.Invalid("missing field: $key")
+      if (key !in values) {
+        if (version == LEGACY_VERSION.toString() &&
+          key == SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART
+        ) {
+          values[key] = defaultFor(key)
+        } else {
+          return ImportResult.Invalid("missing field: $key")
+        }
+      }
       when (type) {
         SettingType.STRING -> values[key] = normalizeString(key, values.getValue(key))
         SettingType.BOOLEAN -> Unit
@@ -178,6 +188,8 @@ internal object SettingsBackupPolicy {
         SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE.toString()
       SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE ->
         SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE.toString()
+      SettingsPreferencePolicy.KEY_CLEAR_DIAGNOSTICS_ON_RESTART ->
+        SettingsPreferencePolicy.DEFAULT_CLEAR_DIAGNOSTICS_ON_RESTART.toString()
       SettingsPreferencePolicy.KEY_HAPTICS_ENABLED ->
         SettingsPreferencePolicy.DEFAULT_HAPTICS_ENABLED.toString()
       SettingsPreferencePolicy.KEY_GAME_URL -> DEFAULT_GAME_URL

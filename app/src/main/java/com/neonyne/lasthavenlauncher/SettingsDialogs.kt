@@ -113,6 +113,8 @@ fun SettingsScreen(
   onConfirmAddonEnableChange: (Boolean) -> Unit = {},
   keepScreenAwake: Boolean = true,
   onKeepScreenAwakeChange: (Boolean) -> Unit = {},
+  clearDiagnosticsOnRestart: Boolean = true,
+  onClearDiagnosticsOnRestartChange: (Boolean) -> Unit = {},
   onGameUrlChange: (String) -> Unit,
   onBack: () -> Unit,
   onOpenDiagnostics: () -> Unit,
@@ -463,6 +465,14 @@ fun SettingsScreen(
               )
             }
           }
+        }
+        PageSection(title = stringResource(R.string.settings_diagnostics_retention_section)) {
+          PreferenceSwitch(
+            title = stringResource(R.string.settings_clear_diagnostics_on_restart),
+            hint = stringResource(R.string.settings_clear_diagnostics_on_restart_hint),
+            checked = clearDiagnosticsOnRestart,
+            onCheckedChange = onClearDiagnosticsOnRestartChange,
+          )
         }
         PageSection(title = stringResource(R.string.settings_backup_section)) {
           Text(

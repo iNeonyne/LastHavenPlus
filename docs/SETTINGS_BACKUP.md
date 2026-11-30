@@ -12,27 +12,29 @@ the suggested name `lasthaven-launcher-settings.properties`:
 ```
 #lasthaven-launcher-settings v1 - only non-sensitive launcher settings; ...
 backup_format=lasthaven-launcher-settings
-backup_version=1
+backup_version=2
 settings_theme=default
 settings_accent=default
 settings_haptics_enabled=true
 settings_reduce_motion=false
 settings_confirm_addon_enable=true
 settings_keep_screen_awake=true
+settings_clear_diagnostics_on_restart=true
 game_url=https\://lasthavens.com/play
 ```
 
 - `backup_format` must be exactly `lasthaven-launcher-settings`.
-- `backup_version` must be exactly `1`. Newer or unknown versions are rejected so a backup written
-  by a future schema is never partially applied by an older app.
+- `backup_version` must be exactly `2`. Newer or unknown versions are rejected so a backup written
+  by a future schema is never partially applied by an older app. Version 1 backups remain importable;
+  the new diagnostics-retention preference defaults to enabled when it is absent.
 - Every remaining line must be an allowlisted settings key with a valid value for its type. Unknown
   fields, missing fields, malformed booleans and unknown game-server URLs are all rejected.
 
 ## Privacy boundaries
 
-The export allowlist contains exactly seven non-sensitive launcher preferences: theme, accent,
-haptics, reduce motion, addon-enable confirmation, gameplay keep-awake, and the selected game
-server URL (limited to the two built-in servers).
+The export allowlist contains exactly eight non-sensitive launcher preferences: theme, accent,
+haptics, reduce motion, addon-enable confirmation, gameplay keep-awake, clear diagnostic logs on
+app restart, and the selected game server URL (limited to the two built-in servers).
 
 Backups never contain credentials, cookies or tokens, GeckoView profile or site data, game session
 or cache data, addon libraries or addon content, update/installer state, network usage counters, or
