@@ -30,6 +30,21 @@ The separate worker diagnostics section is read-only and debug-build-only. It re
 - Sharing is initiated explicitly by the user from the diagnostics screen. Review the content before sending it. Connection-check results are included only when the user selects the corresponding checkbox.
 - Clear removes the local log and temporary diagnostic exports.
 
+## Export header
+
+User-initiated exports (the share output, both the inline text and the large-attachment file) start with a short metadata header. It is generated only when the export is created and is never written to the persisted log. It contains exactly:
+
+- `App version` — the launcher version name, or `unknown` when it cannot be read.
+- `Android API level`.
+- `GeckoView build` — the pinned GeckoView milestone and build identifier, omitted when unavailable.
+- `Exported` — UTC export timestamp.
+
+The header contains no account identifiers, device identifiers, filesystem paths, game content, URLs or credentials. Log content after the header passes the same redaction as before; the header itself consists only of the four approved fields.
+
+## Storage and export boundary
+
+The diagnostics screen and structured producers interact with the log through a small storage/export boundary (`DiagnosticsStorage`) with one file-backed production implementation. Producers record allowlisted structured events (`level`, `tag`, `message`); recording enqueues onto the same writer and sanitized write path as the existing `log`/`info`/`warn`/`error` calls and never broadens the persisted log format. Storage, read, clear and export failures are exercised through injected fakes in unit tests and remain non-fatal to gameplay.
+
 ## Writer and operation ordering
 
 Log appends are submitted to a dedicated single-thread writer. Submission is non-blocking for
