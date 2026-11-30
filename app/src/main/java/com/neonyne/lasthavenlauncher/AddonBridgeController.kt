@@ -310,31 +310,37 @@ internal class AddonBridgeController(
         finishDeactivation(false)
         return
       }
-    currentRuntime.webExtensionController.list().accept(
-      { extensions ->
-        mainHandler.post {
-          if (!deactivationInFlight) return@post
-          val installed =
-            extensions?.firstOrNull { it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID }
-          if (installed == null) {
-            finishDeactivation(true)
-          } else {
-            try {
-              installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
-            } catch (_: Exception) {
-              Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+    currentRuntime.webExtensionController
+      .list()
+      .accept(
+        { extensions ->
+          mainHandler.post {
+            if (!deactivationInFlight) return@post
+            val installed =
+              extensions?.firstOrNull {
+                it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID
+              }
+            if (installed == null) {
+              finishDeactivation(true)
+            } else {
+              try {
+                installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+              } catch (_: Exception) {
+                Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+              }
+              uninstallExtension(context, installed) { success ->
+                finishDeactivation(success)
+              }
             }
-            uninstallExtension(context, installed) { success -> finishDeactivation(success) }
           }
-        }
-      },
-      { _ ->
-        mainHandler.post {
-          Diagnostics.warn(context, TAG, "bridge deactivate_failed")
-          finishDeactivation(false)
-        }
-      },
-    )
+        },
+        { _ ->
+          mainHandler.post {
+            Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+            finishDeactivation(false)
+          }
+        },
+      )
   }
 
   private fun uninstallExtension(
