@@ -261,4 +261,7 @@
     <string tools:ignore="MissingTranslation" name="settings_backup_imported">Settings imported.</string>
     <string tools:ignore="MissingTranslation" name="settings_backup_import_failed">Couldn’t import settings.</string>
     <string tools:ignore="MissingTranslation" name="settings_backup_invalid">This file is not a valid launcher settings backup.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_title">Clear diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_message">This permanently deletes all diagnostic logs stored on this device, including current and rotated files. This cannot be undone.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_clear_confirm_confirm">Clear</string>
 </resources>

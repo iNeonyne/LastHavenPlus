@@ -13,14 +13,21 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
@@ -30,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -319,6 +327,66 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Violet").performClick()
     assertEquals(listOf("royal-gold"), themes)
     assertEquals(listOf("violet"), accents)
+  }
+
+  @Test
+  fun diagnosticsClearRequiresConfirmationAndCancelPreservesLogs() {
+    val context = compose.activity.applicationContext
+    val preservedEntry = "clear-confirm-cancel-preserves-entry"
+    Diagnostics.info(context, "Smoke", preservedEntry)
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        DiagnosticsScreen(
+          context = context,
+          connectionBusy = false,
+          connectionResult = null,
+          onCheckConnection = {},
+          onBack = {},
+        )
+      }
+    }
+
+    compose.waitUntil(5_000L) {
+      runCatching { compose.onNodeWithText("Clear logs").assertIsEnabled() }.isSuccess
+    }
+    compose.onNodeWithText("Clear logs").performClick()
+
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose
+      .onNodeWithText(
+        "This permanently deletes all diagnostic logs stored on this device, including current " +
+          "and rotated files. This cannot be undone.",
+      )
+      .assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+
+    // Back dismisses the confirmation without clearing either retained log generation.
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+
+    // A tap outside the dialog is also a dismissal, not an implicit confirmation.
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear").performClick()
+    compose.waitUntil(10_000L) {
+      compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
+    }
+    compose.onNodeWithText("Logs cleared.").assertIsDisplayed()
+    assertFalse(Diagnostics.read(context).contains(preservedEntry))
   }
 
   @Test
