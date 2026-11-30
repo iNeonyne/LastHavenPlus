@@ -13,19 +13,25 @@ class AddonSystemSwitchTest {
     File(sourceRoot, "com/neonyne/lasthavenlauncher/$name").readText()
 
   @Test
-  fun `main activity persists the switch and deactivates the bridge when disabled`() {
+  fun `main activity persists the switch and waits for shutdown before reloading`() {
     val main = source("MainActivity.kt")
 
     assertTrue(
       main.contains("SettingsPreferencePolicy.KEY_ADDONS_ENABLED,") &&
         main.contains("SettingsPreferencePolicy.DEFAULT_ADDONS_ENABLED,"),
     )
-    val toggle =
-      main
-        .substringAfter("addonsEnabled = addonSystemEnabled,")
-        .substringBefore("keepScreenAwake =")
-    assertTrue(toggle.contains("SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled)"))
-    assertTrue(toggle.contains("if (!enabled) addonBridgeController.deactivate(context)"))
+    val update = main
+      .substringAfter("val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = {")
+      .substringBefore("val checkForUpdates")
+    assertTrue(update.contains("KEY_ADDONS_ENABLED, enabled"))
+    assertTrue(update.contains("addonBridgeController.activate()"))
+    assertTrue(update.contains("addonBridgeController.deactivate(context)"))
+    assertTrue(update.contains("gameSessionController.cancelNavigation()"))
+    assertTrue(update.contains("gameSessionController.cancelReload()"))
+    assertTrue(update.contains("if (ready && shouldReload) reloadGame()"))
+    assertTrue(main.contains("LaunchedEffect(Unit) {\n    if (!addonSystemEnabled)"))
+    assertTrue(main.contains("pendingInitialStart"))
+    assertTrue(main.contains("LaunchedEffect(addonSystemReady, pendingInitialStart)"))
   }
 
   @Test
@@ -97,32 +103,28 @@ class AddonSystemSwitchTest {
   }
 
   @Test
-  fun `deactivation detaches native hooks and uninstalls the built-in bridge extension`() {
+  fun `deactivation waits for in-flight installation and removes persisted extensions`() {
     val controller = source("AddonBridgeController.kt")
     val deactivate =
       controller
-        .substringAfter("fun deactivate(context: Context) {")
-        .substringBefore("fun teardown()")
+        .substringAfter("fun deactivate(context: Context, onComplete: (Boolean) -> Unit = {})")
+        .substringBefore("private fun failInstallationCallbacks()")
+    val ensure =
+      controller
+        .substringAfter("fun ensureInstalled(context: Context")
+        .substringBefore("fun setGameSession")
 
+    assertTrue(deactivate.contains("deactivationInFlight = true"))
+    assertTrue(deactivate.contains("pendingInstallation"))
+    assertTrue(deactivate.contains("completeSnapshot(false)"))
+    assertTrue(deactivate.contains("disconnectAllPorts()"))
+    assertTrue(deactivate.contains("clearPendingRequests()"))
+    assertTrue(deactivate.contains("gameSession = null"))
+    assertTrue(deactivate.contains("uninstallPersistedExtension(context)"))
+    assertTrue(deactivate.contains("uninstallExtension(context, installed)"))
+    assertTrue(ensure.contains("if (!addonSystemEnabled || deactivationInFlight)"))
     assertTrue(
-      "deactivation must fail in-flight preparation and detach the native delegate",
-      deactivate.contains("completeInstallation(false)") &&
-        deactivate.contains("completeSnapshot(false)") &&
-        deactivate.contains("setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)"),
-    )
-    assertTrue(
-      "deactivation must disconnect ports, drop pending requests and forget the session",
-      deactivate.contains("disconnectAllPorts()") &&
-        deactivate.contains("clearPendingRequests()") &&
-        deactivate.contains("gameSession = null"),
-    )
-    assertTrue(
-      "deactivation must uninstall the built-in extension so content scripts stop injecting",
-      deactivate.contains("webExtensionController?.uninstall(installed)") &&
-        deactivate.contains("bridgeExtension = null"),
-    )
-    assertTrue(
-      "deactivation must clear cached runtime payloads without touching the addon library",
+      "deactivation clears runtime payloads without deleting installed addon files",
       deactivate.contains("cachedSnapshot = null") &&
         deactivate.contains("payloadErrorCode = \"unavailable\"") &&
         !deactivate.contains("deleteRecursively"),

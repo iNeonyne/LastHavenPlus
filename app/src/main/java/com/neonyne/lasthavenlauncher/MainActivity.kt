@@ -803,9 +803,16 @@ private fun LastHavenApp(
     onDispose { onAppWindowUiChanged(AppWindowUiState.Launcher) }
   }
 
+  var pendingInitialStart by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
-    // Start/resume the game immediately. Update checks are explicit from the Update screen.
-    startGame()
+    // Start/resume the game immediately, but wait for persisted addon shutdown when disabled.
+    if (addonSystemReady) startGame() else pendingInitialStart = true
+  }
+  LaunchedEffect(addonSystemReady, pendingInitialStart) {
+    if (addonSystemReady && pendingInitialStart) {
+      pendingInitialStart = false
+      startGame()
+    }
   }
 
   BackHandler(enabled = navigation.screen != Screen.Home || navigation.menuVisible) {
