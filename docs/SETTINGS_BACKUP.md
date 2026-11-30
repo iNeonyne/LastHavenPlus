@@ -18,6 +18,7 @@ settings_accent=default
 settings_haptics_enabled=true
 settings_reduce_motion=false
 settings_confirm_addon_enable=true
+settings_addons_enabled=true
 settings_keep_screen_awake=true
 game_url=https\://lasthavens.com/play
 ```
