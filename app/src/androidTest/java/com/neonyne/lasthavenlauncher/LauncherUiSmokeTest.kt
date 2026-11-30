@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertDoesNotExist
@@ -22,9 +23,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
@@ -357,6 +360,22 @@ class LauncherUiSmokeTest {
       )
       .assertIsDisplayed()
     compose.onNodeWithText("Cancel").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+
+    // Back dismisses the confirmation without clearing either retained log generation.
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+
+    // A tap outside the dialog is also a dismissal, not an implicit confirmation.
+    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    compose.onRoot().performTouchInput { click(Offset(1f, 1f)) }
     compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
