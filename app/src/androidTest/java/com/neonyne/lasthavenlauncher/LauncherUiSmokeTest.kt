@@ -161,7 +161,8 @@ class LauncherUiSmokeTest {
     compose.onNodeWithContentDescription("Enable Addon System").assertIsOn()
     compose.onNodeWithText("Manage addons").assertIsDisplayed()
     compose.onNodeWithText("Search settings").performTextInput("Manage addons")
-    compose.onAllNodesWithText("Manage addons").assertCountEquals(2)
+    // The query matches the search field value plus the manager entry and result.
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(3)
     compose.onNodeWithText("Search settings").performTextClearance()
 
     compose.onNodeWithContentDescription("Enable Addon System").performClick()
