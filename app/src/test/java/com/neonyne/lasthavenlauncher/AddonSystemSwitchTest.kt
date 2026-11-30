@@ -131,7 +131,7 @@ class AddonSystemSwitchTest {
     assertTrue(ensure.contains("if (!addonSystemEnabled || deactivationInFlight)"))
     assertTrue(
       ensure.indexOf("if (!addonSystemEnabled || deactivationInFlight)") <
-        ensure.indexOf("ensureBuiltIn(context)"),
+        ensure.indexOf("ensureBuiltIn("),
     )
     assertTrue(deactivate.contains("bridgeEnabled = false"))
     assertTrue(deactivate.contains("bridgeExtension = null"))
