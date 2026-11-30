@@ -18,16 +18,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -37,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -368,7 +368,7 @@ class LauncherUiSmokeTest {
       )
       .assertIsDisplayed()
     compose.onNodeWithText("Cancel").performClick()
-    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)
@@ -378,7 +378,7 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
     compose.onRoot(isDialog = true).performKeyPress(KeyEvent(Key.Back))
-    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)
@@ -387,8 +387,8 @@ class LauncherUiSmokeTest {
     // A tap outside the dialog is also a dismissal, not an implicit confirmation.
     compose.onNodeWithText("Clear logs").performClick()
     compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
-    compose.onRoot(isDialog = true).performTouchInput { click(Offset(1f, 1f)) }
-    compose.onNodeWithText("Clear diagnostic logs").assertDoesNotExist()
+    compose.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)
