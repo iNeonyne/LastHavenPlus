@@ -25,19 +25,12 @@ abstract class VerifyNoGooglePlayServicesInApkTask : DefaultTask() {
 
   @TaskAction
   fun verifyApk() {
-    val apk =
-      unsignedApk.orNull?.asFile?.takeIf(File::isFile)
-        ?: signedApk.orNull?.asFile?.takeIf(File::isFile)
+    val apks =
+      listOfNotNull(unsignedApk.orNull?.asFile, signedApk.orNull?.asFile)
+        .filter(File::isFile)
+        .distinctBy(File::getAbsolutePath)
 
-    check(apk != null) {
-      "Release APK was not found for Google Play services verification."
-    }
-
-    check(!ReleaseVerificationChecks.apkContainsGooglePlayServicesClasses(apk)) {
-      "Google Play services class definitions were found in the release APK."
-    }
-
-    ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(apk)
+    ReleaseVerificationChecks.verifyReleaseApks(apks)
   }
 }
 
