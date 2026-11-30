@@ -85,11 +85,19 @@ class AddonLibraryRepositoryTest {
   @Test
   fun replacementCancellationPreservesExistingAddonAndReportsExactFolder() {
     val repository = AddonLibraryRepository(temporaryFolder.newFolder("cancel-replacement"))
-    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
+    val original =
+      zipOf(
+        "Sample/Sample.toc" to "## Version: 1\n",
+        "Sample/main.lua" to "old",
+      )
     repository.importZip(ByteArrayInputStream(original), original.size.toLong())
     repository.setEnabled("Sample", true)
 
-    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
+    val replacement =
+      zipOf(
+        "Sample/Sample.toc" to "## Version: 2\n",
+        "Sample/main.lua" to "new",
+      )
     var requestedFolders = emptyList<String>()
 
     assertThrows(CancellationException::class.java) {
@@ -126,10 +134,13 @@ class AddonLibraryRepositoryTest {
       )
     }
 
-    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+    assertTrue(
+      root.listFiles().orEmpty().none { it.name.startsWith(".extract-") },
+    )
     assertEquals("1", repository.readLibrary().addons.single().version)
 
-    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    val retried =
+      repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
     assertEquals("2", retried.addons.single().version)
     assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
   }

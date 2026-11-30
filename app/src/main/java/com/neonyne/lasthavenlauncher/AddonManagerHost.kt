@@ -165,23 +165,25 @@ fun AddonManagerHost(
               documentIo.cancelImport(candidate)
             }
           }
-        } else mainHandler.post {
-          val claimed =
-            pending?.let { candidate -> unclaimedImport.compareAndSet(candidate, null) }
-          when {
-            disposed.get() -> Unit
-            claimed == false -> {}
-            pending == null -> {
-              busy = false
-              val error = result.exceptionOrNull()
-              message =
-                if (error is java.util.concurrent.CancellationException) importCancelled
-                else error?.message ?: operationFailed
-            }
-            pending.replacedFolders.isEmpty() -> commitStagedImport(pending)
-            else -> {
-              pendingImport = pending
-              replacementFolders = pending.replacedFolders
+        } else {
+          mainHandler.post {
+            val claimed =
+              pending?.let { candidate -> unclaimedImport.compareAndSet(candidate, null) }
+            when {
+              disposed.get() -> Unit
+              claimed == false -> {}
+              pending == null -> {
+                busy = false
+                val error = result.exceptionOrNull()
+                message =
+                  if (error is java.util.concurrent.CancellationException) importCancelled
+                  else error?.message ?: operationFailed
+              }
+              pending.replacedFolders.isEmpty() -> commitStagedImport(pending)
+              else -> {
+                pendingImport = pending
+                replacementFolders = pending.replacedFolders
+              }
             }
           }
         }

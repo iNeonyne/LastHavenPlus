@@ -50,7 +50,8 @@ data class AddonLibrarySnapshot(
  * discarded by [AddonLibraryRepository.commitImportZip] or
  * [AddonLibraryRepository.cancelImportZip].
  */
-class PendingAddonImport internal constructor(
+class PendingAddonImport
+  internal constructor(
   internal val extractionDirectory: File,
   internal val imported: List<ImportedAddon>,
   internal val replacedFolders: List<String>,
