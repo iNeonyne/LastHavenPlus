@@ -20,7 +20,12 @@ if grep -q "uiSmokeNoNativeLibs" app/build.gradle.kts; then
     status="$(cat "$RUNNER_TEMP/smoke-build-status")"
     if [ "$status" != "0" ]; then
       echo "::error::Background androidTest build failed with status $status."
-      tail -40 "$RUNNER_TEMP/smoke-build.log" || true
+      echo "Relevant compiler/build diagnostics:"
+      grep -n -E '(^e: |error:|Exception|OutOfMemory|FAILURE:|What went wrong)' "$RUNNER_TEMP/smoke-build.log" | tail -80 || true
+      echo "Background Gradle build log (last 160 lines):"
+      tail -160 "$RUNNER_TEMP/smoke-build.log" || true
+      mkdir -p app/build/reports/androidTests
+      cp "$RUNNER_TEMP/smoke-build.log" app/build/reports/androidTests/smoke-build.log || true
       exit 1
     fi
     echo "Background androidTest build finished successfully; APKs should be up to date."

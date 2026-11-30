@@ -4,6 +4,7 @@ package com.neonyne.lasthavenlauncher
 internal object SettingsPreferencePolicy {
   const val KEY_REDUCE_MOTION = "settings_reduce_motion"
   const val KEY_CONFIRM_ADDON_ENABLE = "settings_confirm_addon_enable"
+  const val KEY_BACK_MENU_HINT_DISMISSED = "settings_back_menu_hint_dismissed"
   const val KEY_KEEP_SCREEN_AWAKE = "settings_keep_screen_awake"
   const val KEY_HAPTICS_ENABLED = "settings_haptics_enabled"
   const val KEY_THEME = "settings_theme"
@@ -12,6 +13,7 @@ internal object SettingsPreferencePolicy {
 
   const val DEFAULT_REDUCE_MOTION = false
   const val DEFAULT_CONFIRM_ADDON_ENABLE = true
+  const val DEFAULT_BACK_MENU_HINT_DISMISSED = false
   const val DEFAULT_KEEP_SCREEN_AWAKE = true
   const val DEFAULT_HAPTICS_ENABLED = true
 
