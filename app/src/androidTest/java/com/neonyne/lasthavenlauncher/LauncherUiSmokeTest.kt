@@ -408,7 +408,7 @@ class LauncherUiSmokeTest {
       compose.waitUntil(5_000L) {
         compose.onAllNodesWithText("Clear diagnostic logs").fetchSemanticsNodes().isEmpty()
       }
-      assertClearConfirmationHidden()
+      compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
     }
 
     // The diagnostics page exceeds the landscape viewport; reveal the action before tapping.
