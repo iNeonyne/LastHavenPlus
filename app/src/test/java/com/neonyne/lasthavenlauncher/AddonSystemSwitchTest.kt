@@ -129,6 +129,13 @@ class AddonSystemSwitchTest {
     assertTrue(deactivate.contains("uninstallPersistedExtension(context)"))
     assertTrue(deactivate.contains("uninstallExtension(context, installed)"))
     assertTrue(ensure.contains("if (!addonSystemEnabled || deactivationInFlight)"))
+    assertTrue(
+      ensure.indexOf("if (!addonSystemEnabled || deactivationInFlight)") <
+        ensure.indexOf("ensureBuiltIn(context)"),
+    )
+    assertTrue(deactivate.contains("bridgeEnabled = false"))
+    assertTrue(deactivate.contains("bridgeExtension = null"))
+    assertTrue(deactivate.contains("setMessageDelegate(null"))
     val setSession = controller.substringAfter("fun setGameSession(session: GeckoSession?)").substringBefore("fun")
     assertTrue(setSession.contains("if (!addonSystemEnabled || deactivationInFlight)"))
     assertTrue(
