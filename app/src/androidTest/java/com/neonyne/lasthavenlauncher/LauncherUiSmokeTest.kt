@@ -3,6 +3,8 @@ package com.neonyne.lasthavenlauncher
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
@@ -16,6 +18,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -32,9 +35,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -367,6 +373,105 @@ class LauncherUiSmokeTest {
     compose.onNodeWithText("Violet").performClick()
     assertEquals(listOf("royal-gold"), themes)
     assertEquals(listOf("violet"), accents)
+  }
+
+  @Test
+  fun diagnosticsClearRequiresConfirmationAndCancelPreservesLogs() {
+    val context = compose.activity.applicationContext
+    val preservedEntry = "clear-confirm-cancel-preserves-entry"
+    val rotatedEntry = "clear-confirm-rotated-entry"
+    Diagnostics.info(context, "Smoke", preservedEntry)
+    val rotatedLog = File(context.filesDir, "diagnostics/lasthavenplus.log.1")
+    rotatedLog.parentFile?.mkdirs()
+    rotatedLog.writeText(rotatedEntry)
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        DiagnosticsScreen(
+          context = context,
+          connectionBusy = false,
+          connectionResult = null,
+          onCheckConnection = {},
+          onBack = {},
+        )
+      }
+    }
+
+    compose.waitUntil(5_000L) {
+      runCatching { compose.onNodeWithText("Clear logs").assertIsEnabled() }.isSuccess
+    }
+    fun assertClearConfirmationVisible() {
+      compose.waitUntil(5_000L) {
+        compose.onAllNodesWithText("Clear diagnostic logs").fetchSemanticsNodes().isNotEmpty()
+      }
+      compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    }
+
+    // The diagnostics page exceeds the landscape viewport; reveal the action before tapping.
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
+
+    assertClearConfirmationVisible()
+    compose
+      .onNodeWithText(
+        "This permanently deletes all diagnostic logs stored on this device, including current " +
+          "and rotated files. This cannot be undone.",
+      )
+      .assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+    assertTrue(rotatedLog.isFile)
+    assertTrue(rotatedLog.readText().contains(rotatedEntry))
+
+    // Back dismisses the confirmation without clearing either retained log generation.
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
+    assertClearConfirmationVisible()
+    InstrumentationRegistry.getInstrumentation()
+      .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+    assertTrue(rotatedLog.isFile)
+    assertTrue(rotatedLog.readText().contains(rotatedEntry))
+
+    // A tap outside the dialog is also a dismissal, not an implicit confirmation.
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
+    assertClearConfirmationVisible()
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val downTime = SystemClock.uptimeMillis()
+    fun sendTouch(action: Int) {
+      val event =
+        MotionEvent.obtain(
+          downTime,
+          SystemClock.uptimeMillis(),
+          action,
+          1f,
+          80f,
+          0,
+        )
+      try {
+        instrumentation.sendPointerSync(event)
+      } finally {
+        event.recycle()
+      }
+    }
+    sendTouch(MotionEvent.ACTION_DOWN)
+    sendTouch(MotionEvent.ACTION_UP)
+    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
+    assertTrue(Diagnostics.read(context).contains(preservedEntry))
+    assertTrue(rotatedLog.isFile)
+    assertTrue(rotatedLog.readText().contains(rotatedEntry))
+
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
+    compose.onNodeWithText("Clear").performClick()
+    compose.waitUntil(10_000L) {
+      compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
+    }
+    compose.onNodeWithText("Logs cleared.").assertIsDisplayed()
+    assertFalse(Diagnostics.read(context).contains(preservedEntry))
+    assertFalse(rotatedLog.exists())
   }
 
   @Test
