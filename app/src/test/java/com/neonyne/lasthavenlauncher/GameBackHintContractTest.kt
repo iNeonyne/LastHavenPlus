@@ -25,7 +25,10 @@ class GameBackHintContractTest {
       state.contains("SettingsPreferencePolicy.KEY_BACK_MENU_HINT_DISMISSED,") &&
         state.contains("SettingsPreferencePolicy.DEFAULT_BACK_MENU_HINT_DISMISSED,"),
     )
-    val dismiss = main.substringAfter("val dismissBackHint: () -> Unit = {").substringBefore("\n  }")
+    val dismiss =
+      main
+        .substringAfter("val dismissBackHint: () -> Unit = {")
+        .substringBefore("\n  }")
     assertTrue(
       dismiss.contains(".putBoolean(SettingsPreferencePolicy.KEY_BACK_MENU_HINT_DISMISSED, true)") &&
         dismiss.contains(".commit()"),
@@ -73,7 +76,7 @@ class GameBackHintContractTest {
 
   private fun defaultStrings(): String =
     (File("src/main/res/values/strings.xml").takeIf(File::isFile)
-    ?: File("app/src/main/res/values/strings.xml"))
+      ?: File("app/src/main/res/values/strings.xml"))
       .readText()
 
   @Test
