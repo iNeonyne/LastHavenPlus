@@ -87,6 +87,17 @@ in the game page, it has the page's capabilities; the launcher cannot and does n
   copies or migrates game profile data; handling game-site data is a decision you make in the game
   or browser context, not something the launcher performs silently.
 
+## Addon system master switch
+
+Settings → Addon preferences has a single **Enable Addon System** switch (enabled by default). With
+it off, the Addon Manager is hidden and unreachable through navigation, the addon runtime and
+bridge are never initialized or installed, and the built-in bridge extension is uninstalled from
+the GeckoView runtime, so no LastHavenPlus addon code or resources reach the game on the next game
+load. Installed addon files, GeckoView profile/site data and game data are untouched; re-enabling
+restores the manager and reactivates the runtime on the next game load without reinstalling. The
+switch does not affect scripts the hosted game itself loads, addons managed outside this launcher,
+or data changes addons already made to game-origin storage.
+
 ## Scope of this document
 
 This describes the launcher's addon runtime as implemented on `beta`. It makes no claims about

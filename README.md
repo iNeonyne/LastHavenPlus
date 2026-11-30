@@ -35,7 +35,7 @@ The application ID and established release-signing identity are preserved so exi
 - Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
 - Uses an app-private GeckoView browser profile; navigation waits for GeckoView's success or failure callbacks without a fixed deadline, while addon-bridge preparation and automatic content-process recovery remain bounded.
 - Provides user-initiated app update checks and Android package-installer handoff.
-- Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
+- Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources, with a single Settings switch that disables the whole addon system (manager hidden, runtime not initialized, no injection into the game; installed addon files are kept).
 - Supports versioned export and import of allowlisted launcher preferences, with validation and confirmation before applying; backups exclude credentials, cookies, game data and addon contents.
 - Provides a local diagnostic event log for app lifecycle, game navigation, GeckoView, addon-bridge and updater events, with a fixed-height live viewer, severity summary and explicit sharing. Debug builds also include read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 

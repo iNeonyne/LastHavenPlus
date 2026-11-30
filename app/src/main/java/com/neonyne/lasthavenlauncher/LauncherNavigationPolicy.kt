@@ -91,8 +91,9 @@ internal object LauncherNavigationPolicy {
   fun openAddonManager(
     state: LauncherNavigationState,
     returnTo: Screen,
+    addonsEnabled: Boolean = true,
   ): LauncherNavigationState {
-    if (state.screen != Screen.Settings || returnTo != Screen.Settings) return state
+    if (!addonsEnabled || state.screen != Screen.Settings || returnTo != Screen.Settings) return state
     return state.copy(
       screen = Screen.AddonManager,
       menuVisible = false,

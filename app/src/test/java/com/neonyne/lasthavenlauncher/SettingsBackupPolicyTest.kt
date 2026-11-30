@@ -124,6 +124,53 @@ class SettingsBackupPolicyTest {
   }
 
   @Test
+  fun addonSystemSwitchExportsEnabledByDefaultAndRoundTrips() {
+    val entries = SettingsBackupPolicy.exportEntries(FakePreferences())
+
+    assertEquals("true", entries[SettingsPreferencePolicy.KEY_ADDONS_ENABLED])
+
+    val result = SettingsBackupPolicy.decode(SettingsBackupPolicy.encode(entries))
+
+    assertTrue(result is SettingsBackupPolicy.ImportResult.Valid)
+    assertEquals(
+      "true",
+      (result as SettingsBackupPolicy.ImportResult.Valid)
+        .values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED],
+    )
+  }
+
+  @Test
+  fun olderVersionOneBackupsWithoutTheAddonSwitchImportWithDefaultEnabled() {
+    val base = SettingsBackupPolicy.exportEntries(FakePreferences())
+    val legacy = base - SettingsPreferencePolicy.KEY_ADDONS_ENABLED
+
+    val result = SettingsBackupPolicy.decode(SettingsBackupPolicy.encode(legacy))
+
+    assertTrue(result is SettingsBackupPolicy.ImportResult.Valid)
+    assertEquals(
+      SettingsPreferencePolicy.DEFAULT_ADDONS_ENABLED.toString(),
+      (result as SettingsBackupPolicy.ImportResult.Valid)
+        .values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED],
+    )
+  }
+
+  @Test
+  fun disabledAddonSystemSwitchRoundTripsThroughBackup() {
+    val base =
+      SettingsBackupPolicy.exportEntries(FakePreferences()) +
+        (SettingsPreferencePolicy.KEY_ADDONS_ENABLED to "false")
+
+    val result = SettingsBackupPolicy.decode(SettingsBackupPolicy.encode(base))
+
+    assertTrue(result is SettingsBackupPolicy.ImportResult.Valid)
+    assertEquals(
+      "false",
+      (result as SettingsBackupPolicy.ImportResult.Valid)
+        .values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED],
+    )
+  }
+
+  @Test
   fun invalidBooleanValuesAreRejected() {
     val base = SettingsBackupPolicy.exportEntries(FakePreferences())
     val corrupted = base + (SettingsPreferencePolicy.KEY_HAPTICS_ENABLED to "maybe")

@@ -221,6 +221,38 @@ internal class AddonBridgeController(
     callbacks.forEach { callback -> callback(installed) }
   }
 
+  /**
+   * Renders the bridge inert for a disabled addon system (issue #350): in-flight preparation fails,
+   * the native delegate detaches, ports disconnect and the built-in extension is uninstalled from
+   * the runtime so no bridge content scripts inject into future game loads. Re-enabling reinstalls
+   * through [ensureInstalled] on the next game load or reload; installed addon files are untouched.
+   */
+  fun deactivate(context: Context) {
+    installationGeneration += 1
+    snapshotGeneration += 1
+    installInFlight = false
+    snapshotInFlight = false
+    requestGeneration += 1
+    completeInstallation(false)
+    completeSnapshot(false)
+    cachedSnapshot = null
+    cachedPayloadManifest = null
+    payloadErrorCode = "unavailable"
+    bridgeExtension?.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+    val installed = bridgeExtension
+    bridgeExtension = null
+    disconnectAllPorts()
+    clearPendingRequests()
+    completeWorkerDiagnostics(null)
+    gameSession = null
+    if (installed == null) return
+    try {
+      runtime?.webExtensionController?.uninstall(installed)
+    } catch (_: Exception) {
+      Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+    }
+  }
+
   /** Detaches the delegate and drops all session/port/pending state. */
   fun teardown() {
     installationGeneration += 1
