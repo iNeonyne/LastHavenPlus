@@ -432,6 +432,7 @@ private fun LastHavenApp(
   }
   var addonSystemReady by remember { mutableStateOf(addonSystemEnabled) }
   var addonSystemDisableFailed by remember { mutableStateOf(false) }
+  var pendingInitialStart by remember { mutableStateOf(false) }
   var keepScreenAwake by remember {
     mutableStateOf(
       preferences.getBoolean(
@@ -710,7 +711,10 @@ private fun LastHavenApp(
   }
 
   val startGame: () -> Unit = {
-    if (addonSystemReady) {
+    if (!addonSystemReady) {
+      pendingInitialStart = true
+    } else {
+      pendingInitialStart = false
       if (addonSystemEnabled) {
         addonBridgeController.ensureInstalled(context) {
           if (addonSystemReady && addonSystemEnabled) {
@@ -718,6 +722,8 @@ private fun LastHavenApp(
               addonBridgeController.setGameSession(session)
             }
             navigate(LauncherNavigationPolicy.startGame(navigation))
+          } else if (!gameSessionController.uiState.hasLoadedGame) {
+            pendingInitialStart = true
           }
         }
       } else {
@@ -803,16 +809,12 @@ private fun LastHavenApp(
     onDispose { onAppWindowUiChanged(AppWindowUiState.Launcher) }
   }
 
-  var pendingInitialStart by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
     // Start/resume the game immediately, but wait for persisted addon shutdown when disabled.
-    if (addonSystemReady) startGame() else pendingInitialStart = true
+    startGame()
   }
   LaunchedEffect(addonSystemReady, pendingInitialStart) {
-    if (addonSystemReady && pendingInitialStart) {
-      pendingInitialStart = false
-      startGame()
-    }
+    if (addonSystemReady && pendingInitialStart) startGame()
   }
 
   BackHandler(enabled = navigation.screen != Screen.Home || navigation.menuVisible) {
