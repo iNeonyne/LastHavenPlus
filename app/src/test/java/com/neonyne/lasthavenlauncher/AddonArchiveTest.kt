@@ -306,6 +306,35 @@ class AddonArchiveTest {
     }
   }
 
+  /**
+   * DEL and C1 control characters must be rejected exactly like the page-realm validators
+   * (bridge/background/xhr/worker overlays reject `[\u007f-\u009f]`). A name the Kotlin gate
+   * accepts but every page-side validator rejects would fail the whole runtime bundle fetch
+   * (`invalidResponse`) at game startup, disabling every installed addon.
+   */
+  @Test
+  fun rejectsDelAndC1ControlCharactersInEntryPaths() {
+    assertThrows(IllegalArgumentException::class.java) {
+      AddonArchive.validateEntryPath("na\u007fme.lua")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      AddonArchive.validateEntryPath("Sample/na\u0085me.lua")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      AddonArchive.validateEntryPath("Sample/na\u009fme.lua")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      AddonArchive.importZip(
+        ByteArrayInputStream(
+          zipOf("Sample/Sample.toc" to "## Interface: 30300\n", "Sample/na\u007fme.lua" to "x"),
+        ),
+        null,
+        temporaryFolder.newFolder("del-character"),
+      )
+    }
+    assertEquals("Sample/main.lua", AddonArchive.validateEntryPath("Sample/main.lua"))
+  }
+
   @Test
   fun rejectsReservedAndInvalidAddonFolderNames() {
     val archive = zipOf("Blizzard_Test/Blizzard_Test.toc" to "## Title: Blizzard\n")
