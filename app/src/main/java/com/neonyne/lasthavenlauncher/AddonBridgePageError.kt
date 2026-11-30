@@ -4,10 +4,9 @@ package com.neonyne.lasthavenlauncher
  * Pure schema for trusted page JavaScript error frames relayed by the addon bridge (issue #349).
  *
  * Only an allowlisted error kind and a bounded list of sanitized frames are accepted. Frames carry
- * a validated script basename (or `unknown`) plus positive line/column numbers; exception
- * messages, function names, URLs, query strings and addon source are discarded before anything
- * leaves the page. The background script and this native layer validate the exact same schema
- * independently.
+ * a validated script basename (or `unknown`) plus positive line/column numbers; exception messages,
+ * function names, URLs, query strings and addon source are discarded before anything leaves the
+ * page. The background script and this native layer validate the exact same schema independently.
  */
 internal object AddonBridgePageError {
   const val TYPE = "pageError"
@@ -35,17 +34,16 @@ internal object AddonBridgePageError {
     if (kind !in kinds) return null
     val raw = fields[KEY_FRAMES] as? List<*> ?: return null
     if (raw.isEmpty() || raw.size > MAX_FRAMES) return null
-    val frames =
-      raw.map { entry ->
-        if (entry !is Map<*, *>) return null
-        if (entry.keys != setOf(KEY_FILE, KEY_LINE, KEY_COLUMN)) return null
-        val file = entry[KEY_FILE] as? String ?: return null
-        val line = entry[KEY_LINE] as? Int ?: return null
-        val column = entry[KEY_COLUMN] as? Int ?: return null
-        if (file !in files) return null
-        if (line !in 1..MAX_COORDINATE || column !in 1..MAX_COORDINATE) return null
-        Frame(file, line, column)
-      }
+    val frames = raw.map { entry ->
+      if (entry !is Map<*, *>) return null
+      if (entry.keys != setOf(KEY_FILE, KEY_LINE, KEY_COLUMN)) return null
+      val file = entry[KEY_FILE] as? String ?: return null
+      val line = entry[KEY_LINE] as? Int ?: return null
+      val column = entry[KEY_COLUMN] as? Int ?: return null
+      if (file !in files) return null
+      if (line !in 1..MAX_COORDINATE || column !in 1..MAX_COORDINATE) return null
+      Frame(file, line, column)
+    }
     return kind to frames
   }
 

@@ -39,7 +39,7 @@ internal class StartupDiagnostics(private val now: () -> Long) {
           "(?: (?:unknown|(?:main|game|index)\\.js) [0-9]{1,6}:[0-9]{1,6}){0,3}" +
           "|unhandled rejection" +
           "|bridge (?:publish_failed|plan_failed|bundle_failed|startup_timeout" +
-            "|handshake_failed|reconnect_failed|port_disconnected)",
+          "|handshake_failed|reconnect_failed|port_disconnected)",
       )
   }
 }

@@ -110,9 +110,10 @@ class AddonBridgePageErrorTest {
 
     assertTrue(described.startsWith("uncaught typeerror main.js 1:25803"))
     assertTrue(described.length <= 80)
-    for (frame in frames) {
-      assertTrue(described.contains(frame.file))
-    }
+    assertTrue(described.contains("main.js 1:25803"))
+    assertTrue(described.contains("unknown 198:18"))
+    assertTrue(described.contains("game.js 44:10"))
+    assertFalse(described.contains("999999:999999"))
     assertNotNull(startupDiagnosticsAccepts(described))
   }
 
