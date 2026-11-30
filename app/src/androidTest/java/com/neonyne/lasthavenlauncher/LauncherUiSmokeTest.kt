@@ -3,14 +3,14 @@ package com.neonyne.lasthavenlauncher
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import android.os.SystemClock
-import android.view.MotionEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -386,7 +386,15 @@ class LauncherUiSmokeTest {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val downTime = SystemClock.uptimeMillis()
     fun sendTouch(action: Int) {
-      val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 1f, 1f, 0)
+      val event =
+        MotionEvent.obtain(
+          downTime,
+          SystemClock.uptimeMillis(),
+          action,
+          1f,
+          80f,
+          0,
+        )
       try {
         instrumentation.sendPointerSync(event)
       } finally {
