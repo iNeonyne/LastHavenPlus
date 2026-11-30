@@ -53,8 +53,25 @@ object Diagnostics {
   }
 
   fun log(context: Context, level: String, tag: String, message: String) {
-    enqueueWrite(File(context.applicationContext.filesDir, "diagnostics"), level, tag, message)
+    enqueueWrite(diagnosticsDirectory(context), level, tag, message)
   }
+
+  /** Records one allowlisted structured event on the existing sanitized write path. */
+  fun record(context: Context, event: DiagnosticsEvent): Boolean =
+    recordEvent(diagnosticsDirectory(context), event)
+
+  internal fun recordEvent(
+    directory: File,
+    event: DiagnosticsEvent,
+    executor: Executor = operations,
+  ): Boolean =
+    enqueueWrite(
+      directory,
+      event.level.toLevelCode(),
+      event.tag,
+      event.message,
+      executor,
+    )
 
   fun info(context: Context, tag: String, message: String) = log(context, "I", tag, message)
 
@@ -72,11 +89,12 @@ object Diagnostics {
     tag: String,
     message: String,
     executor: Executor = operations,
-  ) {
+  ): Boolean =
     runCatching {
       executor.execute { runCatching { writeEntry(directory, level, tag, message) } }
+      true
     }
-  }
+      .getOrDefault(false)
 
   /** Blocks until every previously accepted operation has completed. */
   internal fun flush() {
@@ -84,12 +102,12 @@ object Diagnostics {
   }
 
   fun read(context: Context): String {
-    val directory = File(context.applicationContext.filesDir, "diagnostics")
+    val directory = diagnosticsDirectory(context)
     return await { readEntries(directory) }
   }
 
   fun clear(context: Context) {
-    val directory = File(context.applicationContext.filesDir, "diagnostics")
+    val directory = diagnosticsDirectory(context)
     await {
       removeExports(context)
       clearEntries(directory)
@@ -112,13 +130,20 @@ object Diagnostics {
     }
   }
 
-  internal fun shareIntent(context: Context): android.content.Intent {
-    val directory = File(context.filesDir, "diagnostics")
-    return await { buildShareIntent(context, directory) }
+  internal fun shareIntent(
+    context: Context,
+    metadata: DiagnosticsExportMetadata = currentExportMetadata(context),
+  ): android.content.Intent {
+    val directory = diagnosticsDirectory(context)
+    return await { buildShareIntent(context, directory, metadata) }
   }
 
-  private fun buildShareIntent(context: Context, directory: File): android.content.Intent {
-    val text = exportEntries(directory)
+  private fun buildShareIntent(
+    context: Context,
+    directory: File,
+    metadata: DiagnosticsExportMetadata,
+  ): android.content.Intent {
+    val text = buildExportText(directory, metadata)
     removeExports(context)
     return android.content.Intent(android.content.Intent.ACTION_SEND).apply {
       type = "text/plain"
@@ -144,6 +169,11 @@ object Diagnostics {
       }
     }
   }
+
+  /** Export representation: metadata header followed by the persisted, sanitized entries. */
+  @Synchronized
+  internal fun buildExportText(directory: File, metadata: DiagnosticsExportMetadata): String =
+    buildExportHeader(metadata) + "\n" + exportEntries(directory)
 
   @Synchronized
   internal fun exportEntries(directory: File): String =
@@ -219,3 +249,45 @@ object Diagnostics {
       .replace(jsonSecretPattern) { match -> "${match.groupValues[1]}[REDACTED]" }
       .replace(querySecretPattern) { match -> "${match.groupValues[1]}[REDACTED]" }
 }
+
+/** Safe build/runtime facts for the user-initiated diagnostics export header. */
+internal data class DiagnosticsExportMetadata(
+  val appVersion: String?,
+  val androidApiLevel: Int,
+  val geckoViewBuild: String?,
+  val exportedAt: String,
+)
+
+/** Builds the clearly labeled export header. Only the approved fields may appear. */
+internal fun buildExportHeader(metadata: DiagnosticsExportMetadata): String =
+  buildString {
+    appendLine("LastHavenPlus diagnostics export")
+    append("App version: ")
+    appendLine(metadata.appVersion ?: "unknown")
+    append("Android API level: ")
+    appendLine(metadata.androidApiLevel)
+    metadata.geckoViewBuild?.let { build ->
+      append("GeckoView build: ")
+      appendLine(build)
+    }
+    append("Exported: ")
+    appendLine(metadata.exportedAt)
+  }
+    .removeSuffix("\n")
+
+internal fun currentExportMetadata(context: Context): DiagnosticsExportMetadata =
+  DiagnosticsExportMetadata(
+    appVersion =
+      runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+        .getOrNull(),
+    androidApiLevel = android.os.Build.VERSION.SDK_INT,
+    geckoViewBuild =
+      "milestone ${org.mozilla.geckoview.BuildConfig.GRE_MILESTONE} " +
+        "(build ${org.mozilla.geckoview.BuildConfig.MOZ_APP_BUILDID})",
+    exportedAt = exportTimestamp(),
+  )
+
+private fun exportTimestamp(): String =
+  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+    .format(Date())

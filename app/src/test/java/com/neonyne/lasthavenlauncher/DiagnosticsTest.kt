@@ -364,4 +364,144 @@ class DiagnosticsTest {
     assertFalse(File(directory, "lasthavenplus.log.1").exists())
     assertEquals("No diagnostic entries yet.", Diagnostics.readEntries(directory))
   }
+
+  @Test
+  fun exportHeaderContainsOnlyTheApprovedFields() {
+    val header =
+      Diagnostics.buildExportHeader(
+        DiagnosticsExportMetadata(
+          appVersion = "1.2.3",
+          androidApiLevel = 34,
+          geckoViewBuild = "milestone 133 (build 20241127000000)",
+          exportedAt = "2025-01-01T00:00:00Z",
+        ),
+      )
+
+    assertEquals(
+      listOf(
+        "LastHavenPlus diagnostics export",
+        "App version: 1.2.3",
+        "Android API level: 34",
+        "GeckoView build: milestone 133 (build 20241127000000)",
+        "Exported: 2025-01-01T00:00:00Z",
+      ),
+      header.lines(),
+    )
+  }
+
+  @Test
+  fun exportHeaderOmitsTheGeckoViewLineWhenTheBuildIsUnavailable() {
+    val header =
+      Diagnostics.buildExportHeader(
+        DiagnosticsExportMetadata(
+          appVersion = null,
+          androidApiLevel = 29,
+          geckoViewBuild = null,
+          exportedAt = "2025-01-01T00:00:00Z",
+        ),
+      )
+
+    assertEquals(
+      listOf(
+        "LastHavenPlus diagnostics export",
+        "App version: unknown",
+        "Android API level: 29",
+        "Exported: 2025-01-01T00:00:00Z",
+      ),
+      header.lines(),
+    )
+  }
+
+  @Test
+  fun exportPrependsTheHeaderOnlyToTheExportRepresentation() {
+    val directory = temporaryFolder.newFolder("export-header")
+    Diagnostics.writeEntry(directory, "I", "Test", "persisted entry")
+    val metadata =
+      DiagnosticsExportMetadata(
+        appVersion = "1.2.3",
+        androidApiLevel = 34,
+        geckoViewBuild = "milestone 133",
+        exportedAt = "2025-01-01T00:00:00Z",
+      )
+
+    val exported = Diagnostics.buildExportText(directory, metadata)
+
+    assertTrue(exported.startsWith("LastHavenPlus diagnostics export\n"))
+    assertTrue(exported.contains("App version: 1.2.3"))
+    assertTrue(exported.contains("persisted entry"))
+
+    val persisted = Diagnostics.readEntries(directory)
+    assertTrue(persisted.contains("persisted entry"))
+    assertFalse(persisted.contains("LastHavenPlus diagnostics export"))
+    assertFalse(persisted.contains("App version:"))
+  }
+
+  @Test
+  fun exportCoversEmptyLogsAndBothRetainedGenerations() {
+    val empty = temporaryFolder.newFolder("export-empty")
+    val metadata =
+      DiagnosticsExportMetadata("1.2.3", 34, "milestone 133", "2025-01-01T00:00:00Z")
+
+    assertEquals(
+      buildExportHeader(metadata) + "\n" + "No diagnostic entries yet.",
+      Diagnostics.buildExportText(empty, metadata),
+    )
+
+    val rotated = temporaryFolder.newFolder("export-generations")
+    File(rotated, "lasthavenplus.log.1").writeText("legacy older entry\n")
+    Diagnostics.writeEntry(rotated, "I", "Test", "newer entry")
+
+    val exported = Diagnostics.buildExportText(rotated, metadata)
+    assertTrue(exported.indexOf("legacy older entry") < exported.indexOf("newer entry"))
+  }
+
+  @Test
+  fun exportHeaderPrecedesEntriesAlsoForLargeExports() {
+    val directory = temporaryFolder.newFolder("export-large")
+    repeat(25) {
+      Diagnostics.writeEntry(directory, "I", "Test", "bulk entry ${"x".repeat(10_000)}")
+    }
+    val metadata =
+      DiagnosticsExportMetadata("1.2.3", 34, "milestone 133", "2025-01-01T00:00:00Z")
+
+    val exported = Diagnostics.buildExportText(directory, metadata)
+
+    assertTrue(exported.length > 80 * 1024)
+    assertTrue(exported.startsWith("LastHavenPlus diagnostics export\n"))
+    assertTrue(exported.contains("bulk entry"))
+  }
+
+  @Test
+  fun recordEnqueuesStructuredEventsOnTheExistingWritePath() {
+    val directory = temporaryFolder.newFolder("record")
+
+    assertTrue(
+      Diagnostics.recordEvent(
+        directory,
+        DiagnosticsEvent(DiagnosticsEventLevel.WARNING, "Test", "structured token=secret"),
+      ),
+    )
+    Diagnostics.flush()
+
+    val disk = Diagnostics.readEntries(directory)
+    assertTrue(disk.contains("W/Test: structured token=[REDACTED]"))
+    assertFalse(disk.contains("secret"))
+  }
+
+  @Test
+  fun recordReportsSubmissionFailuresInsteadOfThrowing() {
+    val directory = temporaryFolder.newFolder("record-rejected")
+    val rejected = Executor { throw java.util.concurrent.RejectedExecutionException("closed") }
+
+    assertFalse(
+      Diagnostics.enqueueWrite(directory, "I", "Test", "after shutdown", rejected),
+    )
+    assertFalse(
+      Diagnostics.recordEvent(
+        directory,
+        DiagnosticsEvent(DiagnosticsEventLevel.ERROR, "Test", "after shutdown"),
+        executor = rejected,
+      ),
+    )
+  }
 }

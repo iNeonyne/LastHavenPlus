@@ -57,7 +57,12 @@ internal class DiagnosticsLog(
 ) {
   constructor(
     context: Context,
-  ) : this({ Diagnostics.read(context) }, { Diagnostics.clear(context) })
+  ) : this(LocalDiagnosticsStorage(context))
+
+  constructor(
+    storage: DiagnosticsStorage,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  ) : this({ storage.read() }, { storage.clear() }, dispatcher)
 
   suspend fun execute(action: DiagnosticsAction): DiagnosticsState =
     withContext(dispatcher) {
