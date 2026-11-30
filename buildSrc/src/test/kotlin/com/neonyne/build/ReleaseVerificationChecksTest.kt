@@ -52,6 +52,30 @@ class ReleaseVerificationChecksTest {
   }
 
   @Test
+  fun verifiesEveryAvailableReleaseApk() {
+    val validUnsignedApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.DEFLATED,
+        ),
+      )
+    val invalidSignedApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.STORED,
+        ),
+      )
+
+    val error =
+      assertThrows(IllegalStateException::class.java) {
+        ReleaseVerificationChecks.verifyReleaseApks(listOf(validUnsignedApk, invalidSignedApk))
+      }
+    assertTrue(error.message!!.contains("lib/arm64-v8a/libxul.so"))
+  }
+
+  @Test
   fun acceptsDeflateCompressedArm64GeckoViewJniLibs() {
     val apk =
       createJniApk(
