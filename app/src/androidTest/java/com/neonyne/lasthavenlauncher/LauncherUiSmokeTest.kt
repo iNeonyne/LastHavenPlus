@@ -14,14 +14,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasRole
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -161,14 +158,14 @@ class LauncherUiSmokeTest {
     }
 
     compose.onNodeWithText("Enable Addon System").assertIsDisplayed()
-    compose.onAllNodes(hasRole(Role.Switch)).onFirst().assertIsOn()
+    compose.onNodeWithContentDescription("Enable Addon System").assertIsOn()
     compose.onNodeWithText("Manage addons").assertIsDisplayed()
     compose.onNodeWithText("Search settings").performTextInput("Manage addons")
     compose.onAllNodesWithText("Manage addons").assertCountEquals(2)
     compose.onNodeWithText("Search settings").performTextClearance()
 
-    compose.onAllNodes(hasRole(Role.Switch)).onFirst().performClick()
-    compose.onAllNodes(hasRole(Role.Switch)).onFirst().assertIsOff()
+    compose.onNodeWithContentDescription("Enable Addon System").performClick()
+    compose.onNodeWithContentDescription("Enable Addon System").assertIsOff()
     compose.onAllNodesWithText("Manage addons").assertCountEquals(0)
     compose.onNodeWithText("Search settings").performTextInput("Manage addons")
     compose.onAllNodesWithText("Manage addons").assertCountEquals(0)
