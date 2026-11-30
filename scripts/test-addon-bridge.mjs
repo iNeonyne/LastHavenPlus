@@ -87,6 +87,17 @@ function loadCore() {
   return context.__LHAddonRuntimeCore;
 }
 
+test("path validator rejects DEL and C1 control characters like the native gate", () => {
+  const core = loadCore();
+  // The native AddonArchive path gate rejects these ranges (issue parity); the page-side
+  // validators must keep rejecting them so a mismatch can never fail the whole bundle fetch.
+  for (const codePoint of [0x7f, 0x80, 0x85, 0x9f]) {
+    const path = `na${String.fromCharCode(codePoint)}me.lua`;
+    assert.equal(core.isSafeRelativePath(path), false, `U+${codePoint.toString(16)}`);
+  }
+  assert.equal(core.isSafeRelativePath("Sample/main.lua"), true);
+});
+
 function makeAddon(folder = "UnitFrame", files = {}) {
   return {
     folder,
