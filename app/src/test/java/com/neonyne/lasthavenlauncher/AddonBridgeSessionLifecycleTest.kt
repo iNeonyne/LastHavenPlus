@@ -86,10 +86,10 @@ class AddonBridgeSessionLifecycleTest {
     val setGameSession = setGameSessionSource()
 
     assertTrue(
-      "an unchanged session identity must be an early-return no-op",
-      setGameSession
-        .trimStart()
-        .startsWith("session: GeckoSession?) {\n    if (session === gameSession) return"),
+      "disabled or deactivating bridge state must clear the session before identity checks",
+      setGameSession.indexOf("if (!addonSystemEnabled || deactivationInFlight)") >= 0 &&
+        setGameSession.indexOf("if (session === gameSession) return") >
+          setGameSession.indexOf("if (!addonSystemEnabled || deactivationInFlight)"),
     )
   }
 
