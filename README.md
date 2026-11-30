@@ -4,7 +4,7 @@ LastHavenPlus is a lightweight Android launcher for [Lasthavens](https://lasthav
 
 **This is not a full World of Warcraft client.** LastHavenPlus is an Android app that opens websites in an embedded browser (Mozilla GeckoView). The game, its client code and game content are provided by the Lasthavens website; LastHavenPlus does not independently implement, package or replace them.
 
-- **Latest stable release:** [v2.8.0](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.8.0)
+- **Latest stable release:** [v2.9.1](https://github.com/iNeonyne/LastHavenPlus/releases/tag/v2.9.1)
 - **Download:** [Latest Android release](https://github.com/iNeonyne/LastHavenPlus/releases/latest)
 - **Play:** [lasthavens.com/play](https://lasthavens.com/play)
 
@@ -16,7 +16,7 @@ LastHavenPlus is an unofficial third-party launcher. It is not the game itself, 
 
 ## Compatibility
 
-| Item | Stable v2.8.0 |
+| Item | Stable v2.9.1 |
 |---|---|
 | Android | Android 10 (API 29) and later |
 | CPU architecture | ARM64 only (arm64-v8a) |
@@ -32,12 +32,12 @@ The application ID and established release-signing identity are preserved so exi
 - Allows unrestricted navigation through GeckoView without application-level scheme, host, port or destination filtering; GeckoView and Android handle the schemes they support.
 - Enables HTTP cleartext traffic. HTTP is unencrypted; JavaScript, file, data and custom schemes may execute code, expose local content or invoke platform behavior depending on platform support.
 - Provides a native Android launcher shell with four-section Settings (Appearance, Addon preferences, Storage & data, and Advanced), six selectable launcher themes, custom accent presets, and launcher-only appearance, performance, storage and gaming preferences.
-- Places Addon Manager under Settings while preserving the hosted game session and addon security warnings.
+- Places Addon Manager under Settings while preserving the hosted game session and addon security warnings. A dismissible hint teaches the Android Back gesture as the launcher-menu entry point.
 - Uses an app-private GeckoView browser profile; navigation waits for GeckoView's success or failure callbacks without a fixed deadline, while addon-bridge preparation and automatic content-process recovery remain bounded.
 - Provides user-initiated app update checks and Android package-installer handoff.
-- Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources.
+- Includes local addon ZIP import/export, library management and a bounded runtime resource bridge for supported game resources. Replacement imports are staged before the final library transaction, and unsafe control characters in archive paths are rejected consistently.
 - Supports versioned export and import of allowlisted launcher preferences, with validation and confirmation before applying; backups exclude credentials, cookies, game data and addon contents.
-- Provides a local diagnostic event log for app lifecycle, game navigation, GeckoView, addon-bridge and updater events, with a fixed-height live viewer, severity summary and explicit sharing. Debug builds also include read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
+- Provides a local diagnostic event log for app lifecycle, game navigation, GeckoView, addon-bridge and updater events, with a fixed-height live viewer, severity summary and explicit sharing. Writes are serialized off the UI thread, clearing requires confirmation, and page errors may include bounded, sanitized stack frames. Debug builds also include read-only worker lifecycle and resource-pressure diagnostics for intercepted addon pthread workers.
 
 The game still runs as a website. An internet connection and a Lasthavens account are required for the game. GeckoView uses its own browser profile, so a fresh game login may be required after moving from the former browser engine. Addon compatibility and in-game Lua behavior are not guaranteed; automated bridge tests do not replace testing inside the game.
 
