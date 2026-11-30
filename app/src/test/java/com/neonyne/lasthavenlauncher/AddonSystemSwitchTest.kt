@@ -31,7 +31,11 @@ class AddonSystemSwitchTest {
     assertTrue(update.contains("gameSessionController.cancelReload()"))
     assertTrue(update.contains("if (ready && shouldReload) reloadGame()"))
     assertTrue(main.contains("LaunchedEffect(Unit) {\n    if (!addonSystemEnabled)"))
-    assertTrue(main.contains("updateAddonSystemEnabled(\n        values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED]"))
+    assertTrue(
+      main.contains(
+        "updateAddonSystemEnabled(\n        values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED]",
+      ),
+    )
     assertTrue(main.contains("pendingInitialStart"))
     assertTrue(main.contains("LaunchedEffect(addonSystemReady, pendingInitialStart)"))
   }
@@ -77,9 +81,9 @@ class AddonSystemSwitchTest {
 
     assertTrue(
       Regex(
-        "LauncherNavigationPolicy\\.openAddonManager\\(\\s*navigation," +
-          "\\s*Screen\\.Settings,\\s*addonSystemEnabled,",
-      )
+          "LauncherNavigationPolicy\\.openAddonManager\\(\\s*navigation," +
+            "\\s*Screen\\.Settings,\\s*addonSystemEnabled,",
+        )
         .containsMatchIn(main),
     )
     val managerBranch =
@@ -125,10 +129,7 @@ class AddonSystemSwitchTest {
     assertTrue(deactivate.contains("uninstallPersistedExtension(context)"))
     assertTrue(deactivate.contains("uninstallExtension(context, installed)"))
     assertTrue(ensure.contains("if (!addonSystemEnabled || deactivationInFlight)"))
-    val setSession =
-      controller
-        .substringAfter("fun setGameSession(session: GeckoSession?)")
-        .substringBefore("fun")
+    val setSession = controller.substringAfter("fun setGameSession(session: GeckoSession?)").substringBefore("fun")
     assertTrue(setSession.contains("if (!addonSystemEnabled || deactivationInFlight)"))
     assertTrue(
       "deactivation clears runtime payloads without deleting installed addon files",

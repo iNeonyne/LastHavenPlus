@@ -650,10 +650,7 @@ private fun LastHavenApp(
   val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = { enabled, persist ->
     val saved =
       if (persist) {
-        preferences
-          .edit()
-          .putBoolean(SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled)
-          .commit()
+        preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled).commit()
       } else {
         true
       }
