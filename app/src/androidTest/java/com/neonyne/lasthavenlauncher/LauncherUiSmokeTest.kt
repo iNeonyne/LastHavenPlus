@@ -361,7 +361,7 @@ class LauncherUiSmokeTest {
       compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
     }
 
-    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
 
     assertClearConfirmationVisible()
     compose
@@ -378,7 +378,7 @@ class LauncherUiSmokeTest {
     assertTrue(rotatedLog.readText().contains(rotatedEntry))
 
     // Back dismisses the confirmation without clearing either retained log generation.
-    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
     assertClearConfirmationVisible()
     InstrumentationRegistry.getInstrumentation()
       .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -389,7 +389,7 @@ class LauncherUiSmokeTest {
     assertTrue(rotatedLog.readText().contains(rotatedEntry))
 
     // A tap outside the dialog is also a dismissal, not an implicit confirmation.
-    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
     assertClearConfirmationVisible()
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val downTime = SystemClock.uptimeMillis()
@@ -417,7 +417,7 @@ class LauncherUiSmokeTest {
     assertTrue(rotatedLog.isFile)
     assertTrue(rotatedLog.readText().contains(rotatedEntry))
 
-    compose.onNodeWithText("Clear logs").performClick()
+    compose.onNodeWithText("Clear logs").performScrollTo().performClick()
     compose.onNodeWithText("Clear").performClick()
     compose.waitUntil(10_000L) {
       compose.onAllNodesWithText("Logs cleared.").fetchSemanticsNodes().isNotEmpty()
