@@ -1,5 +1,6 @@
 package com.neonyne.lasthavenlauncher
 
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.BackHandler
@@ -13,8 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import java.io.File
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Stateful Android host for the local addon library. File-provider I/O and ZIP processing are
@@ -59,11 +61,22 @@ fun AddonManagerHost(
   var operationLabel by remember { mutableStateOf(loadingLabel) }
   var initialRevision by remember { mutableStateOf<String?>(null) }
   var libraryChanged by remember { mutableStateOf(false) }
+  var pendingImport by remember { mutableStateOf<PendingAddonImport?>(null) }
   var replacementFolders by remember { mutableStateOf<List<String>?>(null) }
-  var replacementDecision by remember { mutableStateOf<CompletableFuture<Boolean>?>(null) }
+  val unclaimedImport = remember { AtomicReference<PendingAddonImport?>(null) }
+  val disposed = remember { AtomicBoolean(false) }
 
   DisposableEffect(executor) {
-    onDispose { executor.shutdown() }
+    onDispose {
+      disposed.set(true)
+      val stale = listOfNotNull(unclaimedImport.getAndSet(null), pendingImport)
+      pendingImport = null
+      replacementFolders = null
+      stale.forEach { pending ->
+        executor.execute { runCatching { documentIo.cancelImport(pending) } }
+      }
+      executor.shutdown()
+    }
   }
 
   // Do not leave the manager mid-commit; archive and index transactions must finish first.
@@ -97,39 +110,91 @@ fun AddonManagerHost(
       }
     }
 
+  val reportImportStage: (AddonImportStage) -> Unit = { stage ->
+    val label =
+      when (stage) {
+        AddonImportStage.COPYING_ARCHIVE -> copyingLabel
+        AddonImportStage.VALIDATING_ARCHIVE -> validatingLabel
+        AddonImportStage.EXTRACTING_FILES -> extractingLabel
+        AddonImportStage.INDEXING_ADDONS -> indexingLabel
+        AddonImportStage.COMMITTING -> committingLabel
+        AddonImportStage.COMPLETE -> importingLabel
+      }
+    if (!disposed.get()) mainHandler.post { operationLabel = label }
+  }
+
+  val commitStagedImport: (PendingAddonImport) -> Unit = { pending ->
+    busy = true
+    operationLabel = committingLabel
+    executor.execute {
+      val result = runCatching { documentIo.commitImport(pending, reportImportStage) }
+      mainHandler.post {
+        if (disposed.get()) return@post
+        busy = false
+        result
+          .onSuccess {
+            snapshot = it
+            if (initialRevision == null || it.revision != initialRevision) {
+              libraryChanged = true
+            }
+            message = importSuccess
+          }
+          .onFailure { error ->
+            message =
+              if (error is java.util.concurrent.CancellationException) importCancelled
+              else error.message ?: operationFailed
+          }
+      }
+    }
+  }
+
+  val startImport: (Uri) -> Unit = { uri ->
+    busy = true
+    operationLabel = importingLabel
+    message = null
+    executor.execute {
+      val result = runCatching { documentIo.preflightImport(uri, reportImportStage) }
+      val pending = result.getOrNull()
+      if (disposed.get()) {
+        pending?.let { documentIo.cancelImport(it) }
+      } else {
+        pending?.let { unclaimedImport.set(it) }
+        if (disposed.get()) {
+          pending?.let { candidate ->
+            if (unclaimedImport.compareAndSet(candidate, null)) {
+              documentIo.cancelImport(candidate)
+            }
+          }
+        } else {
+          mainHandler.post {
+            val claimed = pending?.let { candidate ->
+              unclaimedImport.compareAndSet(candidate, null)
+            }
+            when {
+              disposed.get() -> Unit
+              claimed == false -> {}
+              pending == null -> {
+                busy = false
+                val error = result.exceptionOrNull()
+                message =
+                  if (error is java.util.concurrent.CancellationException) importCancelled
+                  else error?.message ?: operationFailed
+              }
+              pending.replacedFolders.isEmpty() -> commitStagedImport(pending)
+              else -> {
+                pendingImport = pending
+                replacementFolders = pending.replacedFolders
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   val pickers =
     rememberAddonDocumentPickers(
-      onImportSelected = { uri ->
-        finishOperation(
-          {
-            documentIo.importZip(
-              uri,
-              onStage = { stage ->
-                val label =
-                  when (stage) {
-                    AddonImportStage.COPYING_ARCHIVE -> copyingLabel
-                    AddonImportStage.VALIDATING_ARCHIVE -> validatingLabel
-                    AddonImportStage.EXTRACTING_FILES -> extractingLabel
-                    AddonImportStage.INDEXING_ADDONS -> indexingLabel
-                    AddonImportStage.COMMITTING -> committingLabel
-                    AddonImportStage.COMPLETE -> importingLabel
-                  }
-                mainHandler.post { operationLabel = label }
-              },
-              confirmReplacement = { folders ->
-                val decision = CompletableFuture<Boolean>()
-                mainHandler.post {
-                  replacementFolders = folders
-                  replacementDecision = decision
-                }
-                decision.get()
-              },
-            )
-          },
-          importSuccess,
-          importingLabel,
-        )
-      },
+      onImportSelected = startImport,
       onExportSelected = { folder, uri ->
         busy = true
         operationLabel = exportingLabel
@@ -198,14 +263,26 @@ fun AddonManagerHost(
     operationLabel = operationLabel,
     replacementFolders = replacementFolders,
     onConfirmReplacement = {
-      replacementDecision?.complete(true)
-      replacementDecision = null
+      val pending = pendingImport
+      pendingImport = null
       replacementFolders = null
+      if (pending != null) commitStagedImport(pending)
     },
     onCancelReplacement = {
-      replacementDecision?.complete(false)
-      replacementDecision = null
+      val pending = pendingImport
+      pendingImport = null
       replacementFolders = null
+      if (pending != null) {
+        busy = true
+        executor.execute {
+          val result = runCatching { documentIo.cancelImport(pending) }
+          mainHandler.post {
+            if (disposed.get()) return@post
+            busy = false
+            message = if (result.isSuccess) importCancelled else operationFailed
+          }
+        }
+      }
     },
   )
 }

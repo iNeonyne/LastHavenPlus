@@ -36,5 +36,6 @@ The snapshot contains no worker URLs, page URLs, request URLs, query strings, ad
 - Debug builds only (`FLAG_DEBUGGABLE`); release builds do not render this section.
 - The view refreshes on entry and every five seconds while the view is visible and the activity is started. Refresh can also be requested manually.
 - The view is read-only and does not reload, navigate, pause or otherwise control the GeckoView game session.
+- Clearing local diagnostic logs is a separate action and requires explicit confirmation; canceling or dismissing that dialog leaves the existing logs unchanged.
 - Values are local runtime diagnostics, not a performance benchmark or a complete view of every browser worker.
 - Automated JavaScript and JVM tests cover the overlay lifecycle, bridge allowlist/relay, malformed data handling and parser bounds. Compose UI smoke tests cover loading, available, empty and unavailable states, manual refresh, and polling cancellation when the section is hidden or the activity is backgrounded. CI validates build and tests; physical-device rendering and behavior still require device testing.

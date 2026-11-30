@@ -138,6 +138,46 @@ class AddonBridgeAssetsTest {
   }
 
   @Test
+  fun `bridge parses trusted error stacks into bounded sanitized frames only`() {
+    val bridge = File(assetsDir, "extensions/addon-bridge/bridge.js").readText()
+    assertTrue(bridge.contains("function pageErrorFrame(rawFrame)"))
+    assertTrue(bridge.contains("function parsePageErrorStack(stack)"))
+    assertTrue(bridge.contains("function reportPageError(kind, frames)"))
+    assertTrue(bridge.contains("MAX_PAGE_ERROR_FRAMES = 4"))
+    assertTrue(bridge.contains("MAX_STACK_CHARS = 2048"))
+    assertTrue(bridge.contains("const at = rawFrame.lastIndexOf(\"@\")"))
+    assertTrue(bridge.contains("FRAME_SCRIPTS.includes(base) ? base : \"unknown\""))
+    assertTrue(bridge.contains("type: \"pageError\", kind: kind, frames: frames"))
+    assertTrue(
+      "unusable stacks keep the existing coarse fallback",
+      bridge.contains(
+        "reportDiagnostic(`uncaught \${kind} \${source} " +
+          "\${coordinate(event.lineno)}:\${coordinate(event.colno)}`)",
+      ),
+    )
+    assertFalse(bridge.contains("JSON.stringify"))
+    assertFalse(bridge.contains("rawError?.message"))
+    assertFalse(bridge.contains("arguments"))
+  }
+
+  @Test
+  fun `background validates the page error schema before relaying it natively`() {
+    val background = File(assetsDir, "extensions/addon-bridge/background.js").readText()
+    assertTrue(background.contains("function validPageErrorFrame(frame)"))
+    assertTrue(background.contains("function postPageError(kind, frames)"))
+    assertTrue(background.contains("diagnosticKind"))
+    assertTrue(background.contains("diagnosticFiles.has(frame.file)"))
+    assertTrue(
+      background.contains(
+        "message.frames.length >= 1 && message.frames.length <= MAX_PAGE_ERROR_FRAMES",
+      ),
+    )
+    assertTrue(background.contains("message.frames.every(validPageErrorFrame)"))
+    assertTrue(background.contains("frame.line > 0 && frame.line <= MAX_COORDINATE"))
+    assertTrue(background.contains("frame.column > 0 && frame.column <= MAX_COORDINATE"))
+  }
+
+  @Test
   fun `background script uses only the launcher native namespace`() {
     val background = File(assetsDir, "extensions/addon-bridge/background.js").readText()
     assertTrue(background.contains(AddonBridgePolicy.NATIVE_MESSAGING_NAME))
