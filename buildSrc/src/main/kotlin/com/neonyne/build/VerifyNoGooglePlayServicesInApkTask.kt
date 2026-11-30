@@ -36,13 +36,48 @@ abstract class VerifyNoGooglePlayServicesInApkTask : DefaultTask() {
     check(!ReleaseVerificationChecks.apkContainsGooglePlayServicesClasses(apk)) {
       "Google Play services class definitions were found in the release APK."
     }
+
+    ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(apk)
   }
 }
 
 /** Pure verification helpers shared by the task actions and unit tests. */
 internal object ReleaseVerificationChecks {
+  private val requiredGeckoViewNativeLibs =
+    setOf("lib/arm64-v8a/libmozglue.so", "lib/arm64-v8a/libxul.so")
+
   fun forbiddenGooglePlayServices(coordinates: Iterable<String>): List<String> =
     coordinates.filter { it.substringBefore(':') == "com.google.android.gms" }.sorted()
+
+  fun verifyLegacyArm64JniPackaging(apk: File) {
+    ZipFile(apk).use { archive ->
+      val nativeEntries =
+        archive
+          .entries()
+          .asSequence()
+          .filter { it.name.startsWith("lib/") && it.name.endsWith(".so") }
+          .toList()
+
+      check(nativeEntries.isNotEmpty()) { "Release APK does not contain any JNI libraries." }
+
+      val abis = nativeEntries.map { it.name.removePrefix("lib/").substringBefore('/') }.toSet()
+      check(abis == setOf("arm64-v8a")) {
+        "Release APK must package arm64-v8a JNI libraries only, found: ${abis.sorted()}."
+      }
+
+      val entryNames = nativeEntries.map { it.name }.toSet()
+      val missingRequired = requiredGeckoViewNativeLibs - entryNames
+      check(missingRequired.isEmpty()) {
+        "Release APK is missing required GeckoView JNI libraries: ${missingRequired.sorted()}."
+      }
+
+      val uncompressed =
+        nativeEntries.filter { it.method != java.util.zip.ZipEntry.DEFLATED }.map { it.name }
+      check(uncompressed.isEmpty()) {
+        "Release APK JNI libraries must use legacy Deflate compression: ${uncompressed.sorted()}."
+      }
+    }
+  }
 
   fun apkContainsGooglePlayServicesClasses(apk: File): Boolean =
     ZipFile(apk).use { archive ->
