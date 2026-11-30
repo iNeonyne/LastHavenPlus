@@ -646,6 +646,41 @@ private fun LastHavenApp(
     }
   }
 
+  val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = { enabled, persist ->
+    val saved =
+      if (persist) {
+        preferences
+          .edit()
+          .putBoolean(SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled)
+          .commit()
+      } else {
+        true
+      }
+    if (saved && enabled != addonSystemEnabled) {
+      addonSystemEnabled = enabled
+      if (enabled) {
+        addonBridgeController.activate()
+        if (!addonBridgeController.isDeactivating) {
+          addonSystemReady = true
+          addonSystemDisableFailed = false
+        }
+      } else {
+        val shouldReload = gameSessionController.uiState.hasLoadedGame
+        addonSystemReady = false
+        addonSystemDisableFailed = false
+        if (shouldReload) {
+          gameSessionController.cancelNavigation()
+          gameSessionController.cancelReload()
+        }
+        addonBridgeController.deactivate(context) { ready ->
+          addonSystemReady = ready
+          addonSystemDisableFailed = !ready
+          if (ready && shouldReload) reloadGame()
+        }
+      }
+    }
+  }
+
   val applyImportedSettings: (SettingsBackupPolicy.ImportResult.Valid) -> Unit = { import ->
     val values = import.values
     val edit = preferences.edit()
@@ -729,41 +764,6 @@ private fun LastHavenApp(
       } else {
         gameSessionController.startGame(context, gameUrl)
         navigate(LauncherNavigationPolicy.startGame(navigation))
-      }
-    }
-  }
-
-  val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = { enabled, persist ->
-    val saved =
-      if (persist) {
-        preferences
-          .edit()
-          .putBoolean(SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled)
-          .commit()
-      } else {
-        true
-      }
-    if (saved && enabled != addonSystemEnabled) {
-      addonSystemEnabled = enabled
-      if (enabled) {
-        addonBridgeController.activate()
-        if (!addonBridgeController.isDeactivating) {
-          addonSystemReady = true
-          addonSystemDisableFailed = false
-        }
-      } else {
-        val shouldReload = gameSessionController.uiState.hasLoadedGame
-        addonSystemReady = false
-        addonSystemDisableFailed = false
-        if (shouldReload) {
-          gameSessionController.cancelNavigation()
-          gameSessionController.cancelReload()
-        }
-        addonBridgeController.deactivate(context) { ready ->
-          addonSystemReady = ready
-          addonSystemDisableFailed = !ready
-          if (ready && shouldReload) reloadGame()
-        }
       }
     }
   }

@@ -315,7 +315,7 @@ internal class AddonBridgeController(
         mainHandler.post {
           if (!deactivationInFlight) return@post
           val installed =
-            extensions.firstOrNull { it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID }
+            extensions?.firstOrNull { it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID }
           if (installed == null) {
             finishDeactivation(true)
           } else {
