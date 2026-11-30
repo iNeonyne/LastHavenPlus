@@ -27,6 +27,20 @@ class StartupDiagnosticsTest {
   }
 
   @Test
+  fun reportsPinnedGeckoViewRuntimeVersionOnce() {
+    var clock = 0L
+    val startup = StartupDiagnostics { clock }
+    val version = startup.versionEvent()!!
+    assertTrue(version.startsWith("Startup "))
+    assertTrue(version.endsWith("+0ms | GeckoView 161.0 (build 20261118180411)"))
+    clock += 7
+    assertNull(startup.versionEvent())
+    startup.begin()
+    clock += 3
+    assertNull(startup.versionEvent())
+  }
+
+  @Test
   fun onlyAllowlistedDetailsReachDiskAndExport() {
     val directory = Files.createTempDirectory("startup-test").toFile()
     try {
