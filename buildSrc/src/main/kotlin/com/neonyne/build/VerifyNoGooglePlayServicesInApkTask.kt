@@ -42,6 +42,19 @@ internal object ReleaseVerificationChecks {
   fun forbiddenGooglePlayServices(coordinates: Iterable<String>): List<String> =
     coordinates.filter { it.substringBefore(':') == "com.google.android.gms" }.sorted()
 
+  fun verifyReleaseApks(apks: List<File>) {
+    check(apks.isNotEmpty()) {
+      "Release APK was not found for Google Play services verification."
+    }
+
+    for (apk in apks) {
+      check(!apkContainsGooglePlayServicesClasses(apk)) {
+        "Google Play services class definitions were found in release APK: ${apk.name}."
+      }
+      verifyLegacyArm64JniPackaging(apk)
+    }
+  }
+
   fun verifyLegacyArm64JniPackaging(apk: File) {
     ZipFile(apk).use { archive ->
       val nativeEntries =
