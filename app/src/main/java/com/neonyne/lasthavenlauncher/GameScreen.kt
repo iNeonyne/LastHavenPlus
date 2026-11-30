@@ -187,7 +187,7 @@ internal fun BackMenuHint(
     onDismiss()
   }
   Surface(
-    modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    modifier = modifier,
     shape = RoundedCornerShape(DesignTokens.cornerCard),
     color = LocalLauncherPalette.current.panel,
   ) {
@@ -197,6 +197,7 @@ internal fun BackMenuHint(
     ) {
       Text(
         stringResource(R.string.back_menu_hint),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = LocalLauncherPalette.current.textPrimary,
         style = MaterialTheme.typography.bodyMedium,
       )
