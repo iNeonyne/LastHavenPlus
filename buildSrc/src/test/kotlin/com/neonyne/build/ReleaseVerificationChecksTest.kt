@@ -52,6 +52,15 @@ class ReleaseVerificationChecksTest {
   }
 
   @Test
+  fun rejectsWhenNoReleaseApkExists() {
+    val error =
+      assertThrows(IllegalStateException::class.java) {
+        ReleaseVerificationChecks.verifyReleaseApks(emptyList())
+      }
+    assertTrue(error.message!!.contains("Release APK was not found"))
+  }
+
+  @Test
   fun verifiesEveryAvailableReleaseApk() {
     val validUnsignedApk =
       createJniApk(
