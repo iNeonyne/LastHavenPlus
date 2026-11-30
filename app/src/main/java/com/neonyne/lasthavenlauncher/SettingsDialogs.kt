@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -111,6 +112,10 @@ fun SettingsScreen(
   onReduceMotionChange: (Boolean) -> Unit = {},
   confirmAddonEnable: Boolean = true,
   onConfirmAddonEnableChange: (Boolean) -> Unit = {},
+  addonsEnabled: Boolean = true,
+  addonSystemReady: Boolean = true,
+  addonSystemDisableFailed: Boolean = false,
+  onAddonsEnabledChange: (Boolean) -> Unit = {},
   keepScreenAwake: Boolean = true,
   onKeepScreenAwakeChange: (Boolean) -> Unit = {},
   onGameUrlChange: (String) -> Unit,
@@ -183,6 +188,7 @@ fun SettingsScreen(
     selected = selectedDestination,
     searchQuery = searchQuery,
     onSearchQueryChange = { searchQuery = it },
+    addonsEnabled = addonsEnabled,
     onSelect = {
       selectedDestination = it
       onSelectedCategoryChange(it.key)
@@ -289,13 +295,31 @@ fun SettingsScreen(
       SettingsDestination.ADDON_PREFERENCES -> {
         PageSection(title = stringResource(R.string.settings_nav_addon_preferences)) {
           PreferenceSwitch(
+            title = stringResource(R.string.settings_addons_enabled),
+            hint = stringResource(R.string.settings_addons_enabled_hint),
+            checked = addonsEnabled,
+            onCheckedChange = onAddonsEnabledChange,
+          )
+          if (!addonSystemReady) {
+            Text(
+              stringResource(
+                if (addonSystemDisableFailed) R.string.settings_addons_disable_failed
+                else R.string.settings_addons_disabling,
+              ),
+              color = LocalLauncherPalette.current.textSecondary,
+              style = MaterialTheme.typography.bodySmall,
+            )
+          }
+          PreferenceSwitch(
             title = stringResource(R.string.settings_addon_confirm_enable),
             hint = stringResource(R.string.settings_addon_confirm_enable_hint),
             checked = confirmAddonEnable,
             onCheckedChange = onConfirmAddonEnableChange,
           )
-          OutlinedButton(onClick = onOpenAddonManager, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_manage_addons))
+          if (addonsEnabled) {
+            OutlinedButton(onClick = onOpenAddonManager, modifier = Modifier.fillMaxWidth()) {
+              Text(stringResource(R.string.settings_manage_addons))
+            }
           }
         }
       }
@@ -620,7 +644,11 @@ private fun PreferenceSwitch(
         style = MaterialTheme.typography.bodySmall,
       )
     }
-    androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
+    androidx.compose.material3.Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      modifier = Modifier.semantics { contentDescription = title },
+    )
   }
 }
 
@@ -650,6 +678,7 @@ private fun SettingsNavigationFrame(
   selected: SettingsDestination,
   searchQuery: String,
   onSearchQueryChange: (String) -> Unit,
+  addonsEnabled: Boolean,
   onSelect: (SettingsDestination) -> Unit,
   onBack: () -> Unit,
   content: @Composable () -> Unit,
@@ -776,8 +805,20 @@ private fun SettingsNavigationFrame(
               }
             } else {
               val query = searchQuery.trim().lowercase()
+              val managerEntry =
+                if (addonsEnabled) {
+                  listOf(
+                    SettingsSearchEntry(
+                      SettingsDestination.ADDON_PREFERENCES,
+                      stringResource(R.string.settings_manage_addons),
+                      "addon manager import export remove",
+                    ),
+                  )
+                } else {
+                  emptyList()
+                }
               val results =
-                listOf(
+                (listOf(
                     SettingsSearchEntry(
                       SettingsDestination.APPEARANCE,
                       stringResource(R.string.settings_theme_section),
@@ -807,11 +848,6 @@ private fun SettingsNavigationFrame(
                       SettingsDestination.ADDON_PREFERENCES,
                       stringResource(R.string.settings_addon_confirm_enable),
                       "addon enable confirm security",
-                    ),
-                    SettingsSearchEntry(
-                      SettingsDestination.ADDON_PREFERENCES,
-                      stringResource(R.string.settings_manage_addons),
-                      "addon manager import export remove",
                     ),
                     SettingsSearchEntry(
                       SettingsDestination.STORAGE_DATA,
@@ -853,7 +889,7 @@ private fun SettingsNavigationFrame(
                       stringResource(R.string.settings_open_diagnostics),
                       "diagnostics logs troubleshooting",
                     ),
-                  )
+                  ) + managerEntry)
                   .filter { "${it.title} ${it.keywords}".lowercase().contains(query) }
               if (results.isEmpty()) {
                 Text(

@@ -32,6 +32,7 @@ internal object SettingsBackupPolicy {
       SettingsPreferencePolicy.KEY_HAPTICS_ENABLED to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_REDUCE_MOTION to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE to SettingType.BOOLEAN,
+      SettingsPreferencePolicy.KEY_ADDONS_ENABLED to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE to SettingType.BOOLEAN,
       SettingsPreferencePolicy.KEY_GAME_URL to SettingType.STRING,
     )
@@ -146,7 +147,14 @@ internal object SettingsBackupPolicy {
       values[key] = value
     }
     for ((key, type) in schema) {
-      if (key !in values) return ImportResult.Invalid("missing field: $key")
+      if (key !in values) {
+        // Additive optional preferences (issue #350) keep older version-1 backups importable.
+        if (key in optionalKeys) {
+          values[key] = defaultFor(key)
+          continue
+        }
+        return ImportResult.Invalid("missing field: $key")
+      }
       when (type) {
         SettingType.STRING -> values[key] = normalizeString(key, values.getValue(key))
         SettingType.BOOLEAN -> Unit
@@ -176,6 +184,8 @@ internal object SettingsBackupPolicy {
         SettingsPreferencePolicy.DEFAULT_REDUCE_MOTION.toString()
       SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE ->
         SettingsPreferencePolicy.DEFAULT_CONFIRM_ADDON_ENABLE.toString()
+      SettingsPreferencePolicy.KEY_ADDONS_ENABLED ->
+        SettingsPreferencePolicy.DEFAULT_ADDONS_ENABLED.toString()
       SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE ->
         SettingsPreferencePolicy.DEFAULT_KEEP_SCREEN_AWAKE.toString()
       SettingsPreferencePolicy.KEY_HAPTICS_ENABLED ->
@@ -183,6 +193,8 @@ internal object SettingsBackupPolicy {
       SettingsPreferencePolicy.KEY_GAME_URL -> DEFAULT_GAME_URL
       else -> error("allowlisted key without default: $key")
     }
+
+  private val optionalKeys = setOf(SettingsPreferencePolicy.KEY_ADDONS_ENABLED)
 
   private const val KEY_FORMAT = "backup_format"
   private const val KEY_VERSION = "backup_version"
