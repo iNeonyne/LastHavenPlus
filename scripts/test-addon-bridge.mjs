@@ -258,6 +258,150 @@ const backgroundSource = readFileSync(new URL(
   "../app/src/main/assets/extensions/addon-bridge/background.js", import.meta.url
 ), "utf8");
 
+function setupPageErrorRelay() {
+  const posted = [];
+  let relay;
+  const port = {
+    onMessage: { addListener() {} },
+    onDisconnect: { addListener() {} },
+    postMessage(message) { posted.push(JSON.parse(JSON.stringify(message))); },
+  };
+  const sender = { id: "extension", frameId: 0, url: "https://lasthavens.com/play" };
+  vm.runInNewContext(backgroundSource, {
+    URL, setTimeout: () => 0, clearTimeout() {},
+    browser: { runtime: { id: sender.id, connectNative: () => port,
+      onMessage: { addListener(fn) { relay = fn; } } } },
+  });
+  const listeners = {};
+  const page = { addEventListener(type, fn) { listeners[type] = fn; } };
+  vm.runInNewContext(bridgeSource, {
+    URL, window: page, location: { href: sender.url },
+    __LHAddonRuntimeCore: { validatePayload() {} },
+    browser: { runtime: { sendMessage(message) {
+      relay(message, sender);
+      return Promise.resolve();
+    } } },
+  });
+  posted.length = 0;
+  return { posted, listeners, relay, sender };
+}
+
+test("trusted Gecko error stacks are reduced to four sanitized allowlisted frames", () => {
+  const relay = setupPageErrorRelay();
+  const event = {
+    isTrusted: true,
+    message: "TypeError: private message token=secret",
+    filename: "https://user:password@host/game.js?token=secret",
+    lineno: 19,
+    colno: 1000000,
+    error: {
+      stack: [
+        "run@https://user:password@host/main.js?token=secret:1:25803",
+        "@https://host/vendor.js:198:18",
+        "helper@https://host/index.js:2:3",
+        "helper@moz-extension://extension/bridge.js:4:5",
+        "later@https://host/game.js:5:6",
+      ].join("\n"),
+    },
+  };
+
+  relay.listeners.error(event);
+  relay.listeners.error(event);
+
+  assert.deepEqual(relay.posted, [
+    {
+      type: "pageError",
+      kind: "typeerror",
+      frames: [
+        { file: "main.js", line: 1, column: 25803 },
+        { file: "unknown", line: 198, column: 18 },
+        { file: "index.js", line: 2, column: 3 },
+        { file: "unknown", line: 4, column: 5 },
+      ],
+    },
+  ]);
+  const serialized = JSON.stringify(relay.posted);
+  for (const secret of ["https://", "moz-extension://", "password", "token", "secret", "private", "@"]) {
+    assert.equal(serialized.includes(secret), false, secret);
+  }
+});
+
+test("missing, malformed, oversized and cross-realm stacks remain bounded", () => {
+  const relay = setupPageErrorRelay();
+  const base = {
+    isTrusted: true,
+    message: "ReferenceError: private message",
+    filename: "https://host/game.js?token=secret",
+    lineno: 198,
+    colno: 18,
+  };
+
+  relay.listeners.error({ ...base, error: null });
+  assert.deepEqual(relay.posted.pop(), {
+    type: "startupDiagnostic",
+    detail: "uncaught referenceerror game.js 198:18",
+  });
+
+  relay.listeners.error({
+    ...base,
+    lineno: 199,
+    colno: 19,
+    error: { stack: "not a Gecko stack frame" },
+  });
+  assert.deepEqual(relay.posted.pop(), {
+    type: "startupDiagnostic",
+    detail: "uncaught referenceerror game.js 199:19",
+  });
+
+  relay.listeners.error({
+    ...base,
+    error: { wrappedJSObject: { stack: "@https://host/index.js:7:9" } },
+  });
+  assert.deepEqual(relay.posted.pop(), {
+    type: "pageError",
+    kind: "referenceerror",
+    frames: [{ file: "index.js", line: 7, column: 9 }],
+  });
+
+  relay.listeners.error({
+    ...base,
+    lineno: 200,
+    colno: 20,
+    error: { stack: "x".repeat(2050) + "\nframe@https://host/main.js:1:2" },
+  });
+  assert.deepEqual(relay.posted.pop(), {
+    type: "startupDiagnostic",
+    detail: "uncaught referenceerror game.js 200:20",
+  });
+
+  const manyFrames = Array.from({ length: 5 }, (_, index) =>
+    "fn@https://host/main.js:" + (index + 1) + ":1"
+  ).join("\n");
+  relay.listeners.error({ ...base, error: { stack: manyFrames } });
+  const bounded = relay.posted.pop();
+  assert.equal(bounded.type, "pageError");
+  assert.equal(bounded.frames.length, 4);
+  assert.deepEqual(bounded.frames.map((frame) => frame.line), [1, 2, 3, 4]);
+});
+
+test("background rejects page error messages with extra fields or unsafe frames", () => {
+  const relay = setupPageErrorRelay();
+  const safe = { file: "main.js", line: 1, column: 2 };
+  relay.relay({ type: "pageError", kind: "typeerror", frames: [safe], extra: "secret" }, relay.sender);
+  relay.relay({
+    type: "pageError",
+    kind: "typeerror",
+    frames: [{ file: "https://host/main.js", line: 1, column: 2 }],
+  }, relay.sender);
+  relay.relay({
+    type: "pageError",
+    kind: "typeerror",
+    frames: Array.from({ length: 5 }, () => safe),
+  }, relay.sender);
+  relay.relay({ type: "pageError", kind: "unknown", frames: [safe] }, relay.sender);
+  assert.deepEqual(relay.posted, []);
+});
+
 test("game window errors reach the native port with only bounded diagnostic fields", () => {
   const posted = [];
   let relay;

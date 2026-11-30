@@ -33,6 +33,6 @@ Automatic recovery is bounded to two attempts with delays of 1,000 ms and 2,500 
 
 ## Validation limits
 
-- Diagnostics contain attempt IDs, elapsed time, event labels, safe GeckoView error categories/codes and exception class names only.
+- Diagnostics contain attempt IDs, elapsed time, event labels, safe GeckoView error categories/codes and exception class names only. Uncaught page JavaScript errors add an allowlisted error kind plus at most four sanitized stack frames; each frame is only a validated script basename (`main.js`, `game.js`, `index.js`) or `unknown` with positive line/column numbers. Exception messages, function names, full paths, URLs, query strings, arguments and page/addon content are never recorded, and the schema is revalidated at the extension background and native boundaries.
 - Attempt-state, long-running navigation, cancellation, stale-callback, retry and bounded-recovery policy tests run as JVM tests without GeckoView native libraries.
 - The x86_64 UI smoke target does not validate real GeckoView rendering or gameplay. No physical-device validation is claimed by this change.
