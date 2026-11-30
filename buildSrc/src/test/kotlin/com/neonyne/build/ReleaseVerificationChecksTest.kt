@@ -2,10 +2,12 @@ package com.neonyne.build
 
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +49,114 @@ class ReleaseVerificationChecksTest {
   fun acceptsUnrelatedDexClassesInApk() {
     val apk = createApk("Lcom/neonyne/lasthavenlauncher/MainActivity;")
     assertFalse(ReleaseVerificationChecks.apkContainsGooglePlayServicesClasses(apk))
+  }
+
+  @Test
+  fun rejectsWhenNoReleaseApkExists() {
+    val error =
+      assertThrows(IllegalStateException::class.java) {
+        ReleaseVerificationChecks.verifyReleaseApks(emptyList())
+      }
+    assertTrue(error.message!!.contains("Release APK was not found"))
+  }
+
+  @Test
+  fun verifiesEveryAvailableReleaseApk() {
+    val validUnsignedApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.DEFLATED,
+        ),
+      )
+    val invalidSignedApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.STORED,
+        ),
+      )
+
+    val error =
+      assertThrows(IllegalStateException::class.java) {
+        ReleaseVerificationChecks.verifyReleaseApks(listOf(validUnsignedApk, invalidSignedApk))
+      }
+    assertTrue(error.message!!.contains("lib/arm64-v8a/libxul.so"))
+  }
+
+  @Test
+  fun acceptsDeflateCompressedArm64GeckoViewJniLibs() {
+    val apk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.DEFLATED,
+        ),
+      )
+    ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(apk)
+  }
+
+  @Test
+  fun rejectsUncompressedStoredJniLibsInReleaseApk() {
+    val apk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.STORED,
+        ),
+      )
+    val error =
+      assertThrows(IllegalStateException::class.java) {
+        ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(apk)
+      }
+    assertTrue(error.message!!.contains("lib/arm64-v8a/libxul.so"))
+  }
+
+  @Test
+  fun rejectsNonArm64OrMissingGeckoViewJniLibs() {
+    val wrongAbiApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+          "lib/arm64-v8a/libxul.so" to ZipEntry.DEFLATED,
+          "lib/x86_64/libmozglue.so" to ZipEntry.DEFLATED,
+        ),
+      )
+    assertThrows(IllegalStateException::class.java) {
+      ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(wrongAbiApk)
+    }
+
+    val missingXulApk =
+      createJniApk(
+        listOf(
+          "lib/arm64-v8a/libmozglue.so" to ZipEntry.DEFLATED,
+        ),
+      )
+    assertThrows(IllegalStateException::class.java) {
+      ReleaseVerificationChecks.verifyLegacyArm64JniPackaging(missingXulApk)
+    }
+  }
+
+  private fun createJniApk(entries: List<Pair<String, Int>>): File {
+    val apk = temporaryFolder.newFile("jni-${System.nanoTime()}.apk")
+    val payload = ByteArray(64) { index -> index.toByte() }
+    ZipOutputStream(FileOutputStream(apk)).use { zip ->
+      for ((name, method) in entries) {
+        val entry =
+          ZipEntry(name).apply {
+            this.method = method
+            if (method == ZipEntry.STORED) {
+              size = payload.size.toLong()
+              compressedSize = payload.size.toLong()
+              crc = CRC32().apply { update(payload) }.value
+            }
+          }
+        zip.putNextEntry(entry)
+        zip.write(payload)
+        zip.closeEntry()
+      }
+    }
+    return apk
   }
 
   private fun createApk(descriptor: String): File {

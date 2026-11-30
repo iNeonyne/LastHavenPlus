@@ -74,6 +74,11 @@ android {
     compose = true
   }
 
+  // Keep legacy JNI packaging (Deflate-compressed lib/arm64-v8a/*.so with
+  // extractNativeLibs="true"): LastHavenPlus distributes standalone APKs via
+  // GitHub Releases (~90.1 MiB unsigned vs ~190.0 MiB with uncompressed STORED
+  // native libraries), and GeckoView's GeckoLoader/GreBinD resolves
+  // MOZ_ANDROID_LIBDIR as an extracted filesystem directory.
   packaging {
     jniLibs {
       useLegacyPackaging = true
