@@ -95,8 +95,8 @@ bridge are not activated, and the built-in bridge extension is uninstalled from 
 runtime. At startup, the launcher completes this cleanup before permitting the first game load. If
 the switch is turned off during a loaded game, the current navigation is canceled and the game is
 reloaded only after GeckoView confirms extension removal, which discards addon scripts already
-running in the page. A failed shutdown blocks further game loads until shutdown succeeds or the
-addon system is re-enabled. Installed addon files, GeckoView profile/site data and game data are
+running in the page. A failed shutdown blocks further game loads; the current page may still have addon code running
+until shutdown succeeds or the addon system is re-enabled. Installed addon files, GeckoView profile/site data and game data are
 untouched; re-enabling restores the manager and reactivates the runtime on the next game load or
 reload without requiring the user to reinstall addons. The switch does not affect scripts the hosted
 game itself loads, addons managed outside this launcher, or data changes addons already made to

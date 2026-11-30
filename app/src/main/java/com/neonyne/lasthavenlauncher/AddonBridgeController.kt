@@ -321,11 +321,10 @@ internal class AddonBridgeController(
           } else {
             try {
               installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
-              uninstallExtension(context, installed) { success -> finishDeactivation(success) }
             } catch (_: Exception) {
               Diagnostics.warn(context, TAG, "bridge deactivate_failed")
-              finishDeactivation(false)
             }
+            uninstallExtension(context, installed) { success -> finishDeactivation(success) }
           }
         }
       },
