@@ -45,6 +45,19 @@ data class AddonLibrarySnapshot(
 }
 
 /**
+ * An import fully staged by [AddonLibraryRepository.preflightImportZip] that is waiting for the
+ * user's replacement decision. Its staged extraction survives concurrent library operations and is
+ * discarded by [AddonLibraryRepository.commitImportZip] or
+ * [AddonLibraryRepository.cancelImportZip].
+ */
+class PendingAddonImport internal constructor(
+  internal val extractionDirectory: File,
+  internal val imported: List<ImportedAddon>,
+  internal val replacedFolders: List<String>,
+  internal val indexRevision: String?,
+)
+
+/**
  * App-private, file-backed addon library. Imported packages are never enabled automatically.
  *
  * All repository operations (reads, imports, removals, exports and transaction recovery) are
@@ -80,6 +93,13 @@ class AddonLibraryRepository(
      * points at that root.
      */
     val rootLocks = ConcurrentHashMap<String, ReentrantLock>()
+
+    /**
+     * Extraction directories of imports staged by [preflightImportZip] that are still waiting for
+     * their user decision, keyed by canonical root. Shared by every instance so concurrent
+     * sweep-enabled reads on any instance keep the staged files while the lock is released.
+     */
+    val pendingImportExtractions = ConcurrentHashMap<String, MutableSet<String>>()
   }
 
   private val indexFile = File(root, "library.properties")
@@ -221,54 +241,91 @@ class AddonLibraryRepository(
     compressedSize: Long?,
     onStage: (AddonImportStage) -> Unit = {},
     confirmReplacement: (List<String>) -> Boolean = { true },
-  ): AddonLibrarySnapshot = input.use { source ->
+  ): AddonLibrarySnapshot {
+    val pending = preflightImportZip(input, compressedSize, onStage)
+    if (pending.replacedFolders.isNotEmpty() && !confirmReplacement(pending.replacedFolders)) {
+      cancelImportZip(pending)
+      throw CancellationException("Addon replacement was cancelled.")
+    }
+    return commitImportZip(pending, onStage)
+  }
+
+  /**
+   * Validates and fully stages an import while holding the library lock, then returns without
+   * waiting for any user decision. The staged extraction stays registered so concurrent
+   * sweep-enabled reads never treat it as stale, and the lock is released as soon as this
+   * returns, so a pending replacement confirmation never blocks other library operations.
+   */
+  fun preflightImportZip(
+    input: InputStream,
+    compressedSize: Long?,
+    onStage: (AddonImportStage) -> Unit = {},
+  ): PendingAddonImport = input.use { source ->
     withLibraryLock {
-      importZipLocked(source, compressedSize, onStage, confirmReplacement)
+      recoverBeforeOperation(performStaleSweep = false)
+      if (!root.exists() && !root.mkdirs()) {
+        throw IllegalStateException("Could not create addon storage.")
+      }
+      val requiredStagingBytes = AddonArchive.MAX_ARCHIVE_BYTES + MIN_FREE_SPACE_RESERVE_BYTES
+      require(availableStorageBytes() >= requiredStagingBytes) {
+        "Not enough free storage to stage the selected archive."
+      }
+      val extraction = File(root, EXTRACT_PREFIX + UUID.randomUUID())
+      try {
+        val imported =
+          AddonArchive.importZip(
+            source,
+            compressedSize,
+            extraction,
+            beforeExtraction = { _ ->
+              val requiredBytes = AddonArchive.MAX_EXPANDED_BYTES + MIN_FREE_SPACE_RESERVE_BYTES
+              require(availableStorageBytes() >= requiredBytes) {
+                "Not enough free storage to safely extract and stage imported addons."
+              }
+            },
+            onStage = onStage,
+          )
+        require(imported.isNotEmpty()) { "The archive contains no addons." }
+
+        // Mid-import index reads never run recovery: the staged extraction and index state belong
+        // to this pending import, and the repository lock already excludes every other operation.
+        val current =
+          readLibraryIndex(requireAddonDirectories = true)
+            ?: AddonLibrarySnapshot("empty", emptyList())
+        val replacing = imported.map { it.folder.lowercase(Locale.ROOT) }.toSet()
+        val replacedFolders =
+          current.addons.filter { it.folder.lowercase(Locale.ROOT) in replacing }.map { it.folder }
+        registerPendingImport(rootKey, extraction.name)
+        PendingAddonImport(extraction, imported, replacedFolders, current.revision)
+      } catch (error: Throwable) {
+        extraction.deleteRecursively()
+        throw error
+      }
     }
   }
 
-  private fun importZipLocked(
-    input: InputStream,
-    compressedSize: Long?,
-    onStage: (AddonImportStage) -> Unit,
-    confirmReplacement: (List<String>) -> Boolean,
-  ): AddonLibrarySnapshot {
+  /**
+   * Commits a staged import after reacquiring the library lock and revalidating that the index is
+   * unchanged since [preflightImportZip]; a changed library fails the import deterministically.
+   * All archive validation and transaction safety apply exactly as before the split, and the
+   * staged extraction is always discarded.
+   */
+  fun commitImportZip(
+    pending: PendingAddonImport,
+    onStage: (AddonImportStage) -> Unit = {},
+  ): AddonLibrarySnapshot = withLibraryLock {
     recoverBeforeOperation(performStaleSweep = false)
-    if (!root.exists() && !root.mkdirs()) {
-      throw IllegalStateException("Could not create addon storage.")
-    }
-    val requiredStagingBytes = AddonArchive.MAX_ARCHIVE_BYTES + MIN_FREE_SPACE_RESERVE_BYTES
-    require(availableStorageBytes() >= requiredStagingBytes) {
-      "Not enough free storage to stage the selected archive."
-    }
-    val extraction = File(root, EXTRACT_PREFIX + UUID.randomUUID())
-    return try {
-      val imported =
-        AddonArchive.importZip(
-          input,
-          compressedSize,
-          extraction,
-          beforeExtraction = { _ ->
-            val requiredBytes = AddonArchive.MAX_EXPANDED_BYTES + MIN_FREE_SPACE_RESERVE_BYTES
-            require(availableStorageBytes() >= requiredBytes) {
-              "Not enough free storage to safely extract and stage imported addons."
-            }
-          },
-          onStage = onStage,
-        )
-      require(imported.isNotEmpty()) { "The archive contains no addons." }
-
-      // Mid-import index reads never run recovery: the in-flight extraction and staging belong to
-      // this active transaction, and the repository lock already excludes every other operation.
+    val extraction = pending.extractionDirectory
+    try {
       val current =
         readLibraryIndex(requireAddonDirectories = true)
           ?: AddonLibrarySnapshot("empty", emptyList())
-      val replacing = imported.map { it.folder.lowercase(Locale.ROOT) }.toSet()
-      val replacedFolders =
-        current.addons.filter { it.folder.lowercase(Locale.ROOT) in replacing }.map { it.folder }
-      if (replacedFolders.isNotEmpty() && !confirmReplacement(replacedFolders)) {
-        throw CancellationException("Addon replacement was cancelled.")
+      require(current.revision == pending.indexRevision) {
+        "Addon library changed while replacement confirmation was pending."
       }
+      val replacing = pending.imported.map { it.folder.lowercase(Locale.ROOT) }.toSet()
+      val imported = pending.imported
+
       val total =
         current.addons
           .filterNot { it.folder.lowercase(Locale.ROOT) in replacing }
@@ -391,8 +448,29 @@ class AddonLibraryRepository(
         if (!transaction.exists()) plans.forEach { it.stage.deleteRecursively() }
       }
     } finally {
+      unregisterPendingImport(rootKey, extraction.name)
       extraction.deleteRecursively()
     }
+  }
+
+  /**
+   * Cancels a staged import, discarding its staged extraction. Lock-free by design: the extraction
+   * directory is private to this pending import, every other operation skips registered names, so
+   * cancellation is deterministic even from disposal paths that must never block.
+   */
+  fun cancelImportZip(pending: PendingAddonImport) {
+    unregisterPendingImport(rootKey, pending.extractionDirectory.name)
+    pending.extractionDirectory.deleteRecursively()
+  }
+
+  private fun registerPendingImport(rootKey: String, extractionName: String) {
+    pendingImportExtractions
+      .computeIfAbsent(rootKey) { ConcurrentHashMap.newKeySet() }
+      .add(extractionName)
+  }
+
+  private fun unregisterPendingImport(rootKey: String, extractionName: String) {
+    pendingImportExtractions[rootKey]?.remove(extractionName)
   }
 
   fun setEnabled(folder: String, enabled: Boolean): AddonLibrarySnapshot = withLibraryLock {
@@ -553,6 +631,7 @@ class AddonLibraryRepository(
       check(transaction.delete()) { "Could not finalize the addon transaction record." }
     }
     if (!performStaleSweep) return
+    val activeExtractions = pendingImportExtractions[rootKey]
     root
       .listFiles { file ->
         file.name.startsWith(EXTRACT_PREFIX) ||
@@ -562,6 +641,7 @@ class AddonLibraryRepository(
           file.name.startsWith(SOURCE_ARCHIVE_PREFIX) ||
           (file.name.startsWith(TEMP_INDEX_PREFIX) && file.name.endsWith(TEMP_INDEX_SUFFIX))
       }
+      ?.filter { activeExtractions?.contains(it.name) != true }
       ?.forEach { it.deleteRecursively() }
   }
 
