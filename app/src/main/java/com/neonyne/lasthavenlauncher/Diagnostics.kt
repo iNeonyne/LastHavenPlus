@@ -45,8 +45,8 @@ object Diagnostics {
    * Single writer thread for every diagnostics operation (append, read, clear, export) so event
    * ordering is preserved, callers never perform disk I/O synchronously, and reads and clears
    * serialize against pending writes. The thread is a daemon: normal lifecycle transitions keep
-   * the process alive long enough for accepted entries to drain; only process death can drop the
-   * last unwritten entries, which is acceptable for diagnostics.
+   * the process alive long enough for accepted entries to drain; only process death can drop the last
+   * unwritten entries, which is acceptable for diagnostics.
    */
   private val operations: ExecutorService =
     Executors.newSingleThreadExecutor { runnable ->
