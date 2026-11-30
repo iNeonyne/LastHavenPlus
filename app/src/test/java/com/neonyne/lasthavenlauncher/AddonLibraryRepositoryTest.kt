@@ -225,8 +225,7 @@ class AddonLibraryRepositoryTest {
     assertTrue(unchanged.enabled)
     assertEquals("old", File(repository.addonDirectory("Sample"), "main.lua").readText())
 
-    val retried =
-      repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
     assertEquals("2", retried.addons.single().version)
   }
 
