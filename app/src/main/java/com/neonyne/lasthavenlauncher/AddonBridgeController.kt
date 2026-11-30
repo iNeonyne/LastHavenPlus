@@ -42,6 +42,10 @@ internal class AddonBridgeController(
   private var runtime: GeckoRuntime? = null
   private var bridgeExtension: WebExtension? = null
   private var installInFlight = false
+  private var pendingInstallation: GeckoResult<WebExtension>? = null
+  private var addonSystemEnabled = true
+  private var deactivationInFlight = false
+  private val deactivationCallbacks = mutableListOf<(Boolean) -> Unit>()
   private val installationCallbacks = mutableListOf<(Boolean) -> Unit>()
   private var installationGeneration = 0L
   private var snapshotGeneration = 0L
@@ -137,6 +141,10 @@ internal class AddonBridgeController(
 
   /** Installs the bundled extension before game navigation and reports completion on main. */
   fun ensureInstalled(context: Context, onComplete: (Boolean) -> Unit = {}) {
+    if (!addonSystemEnabled || deactivationInFlight) {
+      onComplete(false)
+      return
+    }
     if (bridgeExtension != null) {
       onComplete(true)
       return
@@ -169,10 +177,21 @@ internal class AddonBridgeController(
         completeInstallation(false)
         return
       }
+    pendingInstallation = installation
     installation.accept(
       { extension ->
         mainHandler.post {
-          if (generation != installationGeneration) return@post
+          if (pendingInstallation === installation) pendingInstallation = null
+          if (generation != installationGeneration) {
+            if (deactivationInFlight) {
+              if (extension != null) {
+                uninstallExtension(context, extension) { success -> finishDeactivation(success) }
+              } else {
+                finishDeactivation(true)
+              }
+            }
+            return@post
+          }
           var installed = bridgeExtension != null
           if (extension != null && bridgeExtension == null) {
             try {
@@ -202,7 +221,11 @@ internal class AddonBridgeController(
       },
       { _ ->
         mainHandler.post {
-          if (generation != installationGeneration) return@post
+          if (pendingInstallation === installation) pendingInstallation = null
+          if (generation != installationGeneration) {
+            if (deactivationInFlight) finishDeactivation(true)
+            return@post
+          }
           Diagnostics.error(
             context,
             TAG,
@@ -221,19 +244,29 @@ internal class AddonBridgeController(
     callbacks.forEach { callback -> callback(installed) }
   }
 
+  /** Re-enable bridge installation for the next safe game load or reload. */
+  fun activate() {
+    addonSystemEnabled = true
+  }
+
+  val isDeactivating: Boolean
+    get() = deactivationInFlight
+
   /**
-   * Renders the bridge inert for a disabled addon system (issue #350): in-flight preparation fails,
-   * the native delegate detaches, ports disconnect and the built-in extension is uninstalled from
-   * the runtime so no bridge content scripts inject into future game loads. Re-enabling reinstalls
-   * through [ensureInstalled] on the next game load or reload; installed addon files are untouched.
+   * Renders the bridge inert for a disabled addon system (issue #350). It waits for any in-flight
+   * installation, uninstalls a previously persisted built-in extension, and reports completion only
+   * after GeckoView confirms removal. Addon library files and the GeckoView profile are untouched.
    */
-  fun deactivate(context: Context) {
+  fun deactivate(context: Context, onComplete: (Boolean) -> Unit = {}) {
+    addonSystemEnabled = false
+    deactivationCallbacks += onComplete
+    if (deactivationInFlight) return
+
+    deactivationInFlight = true
     installationGeneration += 1
     snapshotGeneration += 1
-    installInFlight = false
     snapshotInFlight = false
     requestGeneration += 1
-    completeInstallation(false)
     completeSnapshot(false)
     cachedSnapshot = null
     cachedPayloadManifest = null
@@ -245,12 +278,90 @@ internal class AddonBridgeController(
     clearPendingRequests()
     completeWorkerDiagnostics(null)
     gameSession = null
-    if (installed == null) return
+
+    if (installed != null) {
+      completeInstallation(false)
+      uninstallExtension(context, installed) { success -> finishDeactivation(success) }
+    } else if (pendingInstallation != null) {
+      failInstallationCallbacks()
+    } else {
+      completeInstallation(false)
+      uninstallPersistedExtension(context)
+    }
+  }
+
+  private fun failInstallationCallbacks() {
+    val callbacks = installationCallbacks.toList()
+    installationCallbacks.clear()
+    callbacks.forEach { callback -> callback(false) }
+  }
+
+  private fun uninstallPersistedExtension(context: Context) {
+    val currentRuntime =
+      try {
+        runtime ?: GeckoRuntimeProvider.get(context).also { runtime = it }
+      } catch (_: Exception) {
+        Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+        finishDeactivation(false)
+        return
+      }
+    currentRuntime.webExtensionController.list().accept(
+      { extensions ->
+        mainHandler.post {
+          if (!deactivationInFlight) return@post
+          val installed =
+            extensions.firstOrNull { it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID }
+          if (installed == null) {
+            finishDeactivation(true)
+          } else {
+            installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+            uninstallExtension(context, installed) { success -> finishDeactivation(success) }
+          }
+        }
+      },
+      { _ ->
+        mainHandler.post {
+          Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+          finishDeactivation(false)
+        }
+      },
+    )
+  }
+
+  private fun uninstallExtension(
+    context: Context,
+    extension: WebExtension,
+    onComplete: (Boolean) -> Unit,
+  ) {
+    val currentRuntime = runtime
+    if (currentRuntime == null) {
+      Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+      onComplete(false)
+      return
+    }
     try {
-      runtime?.webExtensionController?.uninstall(installed)
+      currentRuntime.webExtensionController.uninstall(extension).accept(
+        { mainHandler.post { onComplete(true) } },
+        { _ ->
+          mainHandler.post {
+            Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+            onComplete(false)
+          }
+        },
+      )
     } catch (_: Exception) {
       Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+      onComplete(false)
     }
+  }
+
+  private fun finishDeactivation(success: Boolean) {
+    deactivationInFlight = false
+    installInFlight = false
+    pendingInstallation = null
+    val callbacks = deactivationCallbacks.toList()
+    deactivationCallbacks.clear()
+    callbacks.forEach { callback -> callback(success) }
   }
 
   /** Detaches the delegate and drops all session/port/pending state. */
