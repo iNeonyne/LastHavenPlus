@@ -9,10 +9,11 @@ Entries include a timestamp, severity (Info, Warning or Error), component tag an
 - Application and Activity lifecycle transitions, app version and Android API level.
 - Startup attempts, page-load completion/failure, navigation timeouts and recovery events, using a per-startup correlation identifier and elapsed time where available.
 - GeckoView runtime setup and session lifecycle.
+- Uncaught page JavaScript errors, as an allowlisted error kind plus at most four sanitized stack frames. Each frame is only a validated script basename (`main.js`, `game.js`, `index.js`) or `unknown`, with positive line/column numbers. Exception messages, function names, full paths, URLs, query strings, arguments and page/addon content are never recorded. Stacks that cannot be read (missing or cross-realm) fall back to the existing coarse `uncaught <kind> <source> <line>:<column>` entry.
 - Addon bridge installation and bridge failure events. The live worker snapshot is displayed separately in debug builds.
 - Update checks, download/verification outcomes and Android installer handoff failures.
 
-Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected.
+Messages use explicit state or failure categories. Arbitrary hosted-page content, page URLs, request URLs, addon source code, request payloads and user-entered game content are not collected. Page error entries are validated against the same strict allowlist schema at the extension background and native boundaries; malformed, oversized or unexpected fields are dropped.
 
 ## Live diagnostics screen
 
@@ -28,5 +29,18 @@ The separate worker diagnostics section is read-only and debug-build-only. It re
 - URLs are redacted. Authorization and cookie headers, bearer credentials, tokens, passwords, session identifiers, secrets and API keys are redacted before entries are written and before they are exported.
 - Sharing is initiated explicitly by the user from the diagnostics screen. Review the content before sending it. Connection-check results are included only when the user selects the corresponding checkbox.
 - Clear removes the local log and temporary diagnostic exports.
+
+## Writer and operation ordering
+
+Log appends are submitted to a dedicated single-thread writer. Submission is non-blocking for
+GeckoView callbacks and lifecycle callers, and FIFO execution preserves the order in which writes
+are accepted. Reads, clear operations and share/export generation are submitted to the same writer
+and wait for their operation to finish, so they observe all earlier accepted writes and cannot race
+a partially written entry. Temporary export cleanup also runs on this writer.
+
+The writer is process-scoped and daemon-backed; ordinary Activity pause, stop and destruction do
+not shut it down. An internal flush barrier waits for all previously accepted writer tasks. Only
+abrupt process termination can interrupt the final queued writes. Diagnostic I/O and queue
+submission failures are non-fatal and must not interrupt gameplay or app lifecycle.
 
 The log is intended to explain what the launcher did and when. It is not a complete GeckoView trace, a performance benchmark, or a record of every event on the hosted game page. The launcher does not change the hosted game website or its content.

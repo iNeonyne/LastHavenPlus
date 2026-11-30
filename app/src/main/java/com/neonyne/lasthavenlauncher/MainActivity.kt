@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,10 +36,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -422,6 +425,26 @@ private fun LastHavenApp(
       ),
     )
   }
+  var backHintDismissed by remember {
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_BACK_MENU_HINT_DISMISSED,
+        SettingsPreferencePolicy.DEFAULT_BACK_MENU_HINT_DISMISSED,
+      ),
+    )
+  }
+  val dismissBackHint: () -> Unit = {
+    if (!backHintDismissed) {
+      val saved =
+        preferences
+          .edit()
+          .putBoolean(SettingsPreferencePolicy.KEY_BACK_MENU_HINT_DISMISSED, true)
+          .commit()
+      if (saved) {
+        backHintDismissed = true
+      }
+    }
+  }
   var keepScreenAwake by remember {
     mutableStateOf(
       preferences.getBoolean(
@@ -770,6 +793,13 @@ private fun LastHavenApp(
             onDispose { resolver.unregisterContentObserver(listener) }
           }
           val gameUiState = gameSessionController.uiState
+          LaunchedEffect(navigation.menuVisible) {
+            if (
+              BackHintPolicy.shouldDismissOnMenuOpen(backHintDismissed) && navigation.menuVisible
+            ) {
+              dismissBackHint()
+            }
+          }
           Box(modifier = Modifier.fillMaxSize()) {
             GameScreen(
               session = gameSessionController.session,
@@ -821,6 +851,18 @@ private fun LastHavenApp(
                 onReturnToGame = {
                   navigate(LauncherNavigationPolicy.returnToGame(navigation))
                 },
+              )
+            }
+            if (
+              BackHintPolicy.shouldShow(
+                backHintDismissed,
+                navigation.menuVisible,
+                gameUiState.presentation == GameLoadPresentation.Game,
+              )
+            ) {
+              BackMenuHint(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+                onDismiss = dismissBackHint,
               )
             }
           }
