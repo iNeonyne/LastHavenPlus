@@ -9,7 +9,7 @@ survive reinstalls and device changes without ever touching sensitive data.
 Backups are versioned, human-readable Java Properties documents with a `.properties` extension and
 the suggested name `lasthaven-launcher-settings.properties`:
 
-```
+```properties
 #lasthaven-launcher-settings v1 - only non-sensitive launcher settings; ...
 backup_format=lasthaven-launcher-settings
 backup_version=1
