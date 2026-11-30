@@ -29,4 +29,17 @@ The separate worker diagnostics section is read-only and debug-build-only. It re
 - Sharing is initiated explicitly by the user from the diagnostics screen. Review the content before sending it. Connection-check results are included only when the user selects the corresponding checkbox.
 - Clear removes the local log and temporary diagnostic exports.
 
+## Writer and operation ordering
+
+Log appends are submitted to a dedicated single-thread writer. Submission is non-blocking for
+GeckoView callbacks and lifecycle callers, and FIFO execution preserves the order in which writes
+are accepted. Reads, clear operations and share/export generation are submitted to the same writer
+and wait for their operation to finish, so they observe all earlier accepted writes and cannot race
+a partially written entry. Temporary export cleanup also runs on this writer.
+
+The writer is process-scoped and daemon-backed; ordinary Activity pause, stop and destruction do
+not shut it down. An internal flush barrier waits for all previously accepted writer tasks. Only
+abrupt process termination can interrupt the final queued writes. Diagnostic I/O and queue
+submission failures are non-fatal and must not interrupt gameplay or app lifecycle.
+
 The log is intended to explain what the launcher did and when. It is not a complete GeckoView trace, a performance benchmark, or a record of every event on the hosted game page. The launcher does not change the hosted game website or its content.
