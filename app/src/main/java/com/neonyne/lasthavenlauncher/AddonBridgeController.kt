@@ -271,7 +271,11 @@ internal class AddonBridgeController(
     cachedSnapshot = null
     cachedPayloadManifest = null
     payloadErrorCode = "unavailable"
-    bridgeExtension?.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+    try {
+      bridgeExtension?.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+    } catch (_: Exception) {
+      Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+    }
     val installed = bridgeExtension
     bridgeExtension = null
     disconnectAllPorts()
@@ -314,8 +318,13 @@ internal class AddonBridgeController(
           if (installed == null) {
             finishDeactivation(true)
           } else {
-            installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
-            uninstallExtension(context, installed) { success -> finishDeactivation(success) }
+            try {
+              installed.setMessageDelegate(null, AddonBridgePolicy.NATIVE_MESSAGING_NAME)
+              uninstallExtension(context, installed) { success -> finishDeactivation(success) }
+            } catch (_: Exception) {
+              Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+              finishDeactivation(false)
+            }
           }
         }
       },

@@ -112,6 +112,8 @@ fun SettingsScreen(
   confirmAddonEnable: Boolean = true,
   onConfirmAddonEnableChange: (Boolean) -> Unit = {},
   addonsEnabled: Boolean = true,
+  addonSystemReady: Boolean = true,
+  addonSystemDisableFailed: Boolean = false,
   onAddonsEnabledChange: (Boolean) -> Unit = {},
   keepScreenAwake: Boolean = true,
   onKeepScreenAwakeChange: (Boolean) -> Unit = {},
@@ -297,6 +299,16 @@ fun SettingsScreen(
             checked = addonsEnabled,
             onCheckedChange = onAddonsEnabledChange,
           )
+          if (!addonSystemReady) {
+            Text(
+              stringResource(
+                if (addonSystemDisableFailed) R.string.settings_addons_disable_failed
+                else R.string.settings_addons_disabling,
+              ),
+              color = LocalLauncherPalette.current.textSecondary,
+              style = MaterialTheme.typography.bodySmall,
+            )
+          }
           PreferenceSwitch(
             title = stringResource(R.string.settings_addon_confirm_enable),
             hint = stringResource(R.string.settings_addon_confirm_enable_hint),
