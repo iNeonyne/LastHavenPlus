@@ -73,7 +73,7 @@ class GameBackHintContractTest {
 
   private fun defaultStrings(): String =
     (File("src/main/res/values/strings.xml").takeIf(File::isFile)
-      ?: File("app/src/main/res/values/strings.xml"))
+    ?: File("app/src/main/res/values/strings.xml"))
       .readText()
 
   @Test
