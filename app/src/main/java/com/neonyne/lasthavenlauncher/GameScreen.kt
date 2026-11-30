@@ -173,9 +173,9 @@ private fun GameLoadErrorCategory.labelRes(): Int =
   }
 
 /**
- * Brief, dismissible first-run hint that teaches Android Back as the launcher menu entry (issue
- * #222). It floats over the presented game, announces itself politely to TalkBack, never takes
- * focus and removes itself after [BackHintPolicy.AUTO_DISMISS_MS].
+ * Brief, dismissible first-run hint that teaches Android Back as the launcher menu entry
+ * (issue #222). It floats over the presented game, announces itself politely to TalkBack, never
+ * takes focus and removes itself after [BackHintPolicy.AUTO_DISMISS_MS].
  */
 @Composable
 internal fun BackMenuHint(
