@@ -44,14 +44,13 @@ object Diagnostics {
   /**
    * Single writer thread for every diagnostics operation (append, read, clear, export) so event
    * ordering is preserved, callers never perform disk I/O synchronously, and reads and clears
-   * serialize against pending writes. The thread is a daemon: normal lifecycle transitions keep
-   * the process alive long enough for accepted entries to drain; only process death can drop the last
+   * serialize against pending writes. The thread is a daemon: normal lifecycle transitions keep the
+   * process alive long enough for accepted entries to drain; only process death can drop the last
    * unwritten entries, which is acceptable for diagnostics.
    */
-  private val operations: ExecutorService =
-    Executors.newSingleThreadExecutor { runnable ->
-      Thread(runnable, "diagnostics-writer").apply { isDaemon = true }
-    }
+  private val operations: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "diagnostics-writer").apply { isDaemon = true }
+  }
 
   fun log(context: Context, level: String, tag: String, message: String) {
     enqueueWrite(File(context.applicationContext.filesDir, "diagnostics"), level, tag, message)
@@ -64,8 +63,8 @@ object Diagnostics {
   fun error(context: Context, tag: String, message: String) = log(context, "E", tag, message)
 
   /**
-   * Enqueues one append without performing disk I/O on the calling thread. The [executor]
-   * parameter exists so tests can intercept submission; production always uses the shared writer.
+   * Enqueues one append without performing disk I/O on the calling thread. The [executor] parameter
+   * exists so tests can intercept submission; production always uses the shared writer.
    */
   internal fun enqueueWrite(
     directory: File,
