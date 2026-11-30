@@ -61,7 +61,7 @@ origin.
 
 | Check | What it protects | What it does not do |
 |---|---|---|
-| ZIP import validation (`AddonArchive.kt`) | Path traversal, malformed archives, oversized imports (128 MB archive / 256 MB expanded / 64 MB per file limits) | Nothing about what the code does once enabled |
+| ZIP import validation (`AddonArchive.kt`) | Path traversal, unsafe path segments, C0/C1 control characters (U+0000–U+001F and U+007F–U+009F), malformed archives, and oversized imports (128 MB archive / 256 MB expanded / 64 MB per file limits) | Nothing about what the code does once enabled |
 | Library and runtime limits (`AddonLimits.kt`, `AddonRuntimePlanner.kt`) | Resource exhaustion: 384 MB library, 16 MB runtime bundle, 8 MB per runtime file, 1024 files, 128 addons | Nothing about code behavior |
 | Dependency analysis (`AddonDependencyAnalyzer.kt`) | Deterministic load order; blocks missing dependencies and dependency cycles | Nothing about code behavior |
 | Bridge sender policy (`AddonBridgePolicy.kt`) | Only senders in the extension environment with the bundled extension's ID and built-in status are accepted. If the sender has a session, it must match the live game session and its URL must pass the strict game origin and path check. Matching senders without a session are accepted without those session and URL checks. | Not a sandbox: the bridge serves addon-initiated requests from the game page to the launcher |
