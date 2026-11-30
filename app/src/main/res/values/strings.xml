@@ -177,6 +177,22 @@
     <string tools:ignore="MissingTranslation" name="diagnostics_share">Share logs</string>
     <string name="diagnostics_share_subject" translatable="false">LastHavenPlus diagnostics</string>
     <string tools:ignore="MissingTranslation" name="diagnostics_share_chooser">Share diagnostic logs</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_copy_logs">Copy logs</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_copy_done">Copied the current view to the clipboard.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_copy_empty">Nothing to copy for the current view.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_copy_failed">Couldn’t access the clipboard.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_search">Search logs</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_severity_all">All severities</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_severity_info">Info</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_severity_warning">Warnings</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_severity_error">Errors</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_component_all">All components</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_group_attempts">Group attempts</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_showing">Showing %1$d of %2$d entries</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_no_matches">No entries match the current filters.</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_uncorrelated">Uncorrelated events</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_group_header">%1$s %2$s \u00b7 %3$d events \u00b7 %4$s</string>
+    <string tools:ignore="MissingTranslation" name="diagnostics_timeline_summary">Recent: %1$d navigation failures \u00b7 %2$d recovery attempts \u00b7 %3$d JavaScript errors \u00b7 %4$d bridge failures</string>
     <string tools:ignore="MissingTranslation" name="settings_nav_appearance">Appearance</string>
     <string tools:ignore="MissingTranslation" name="settings_nav_performance">Performance</string>
     <string tools:ignore="MissingTranslation" name="settings_nav_addon_preferences">Addon preferences</string>

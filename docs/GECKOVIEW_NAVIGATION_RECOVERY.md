@@ -31,6 +31,12 @@ LastHavenPlus responds to either callback once per failed session. It replaces t
 
 Automatic recovery is bounded to two attempts with delays of 1,000 ms and 2,500 ms. A successful navigation resets the counter. If recovery is exhausted or the recovered navigation fails, the existing Restore/Retry UI remains available for an explicit user action. A healthy session is not recreated solely because a navigation is slow.
 
+In the App diagnostics screen, enabling "Group attempts" renders the log grouped per attempt: each
+`Navigation <id> +Xms` line is attached only to the identifier on its own line, so the full sequence
+of a failed attempt (page start, failure, reload and automatic recovery attempts) can be inspected
+in order with a bounded elapsed range per group. See DIAGNOSTIC_LOGS.md for the timeline filters,
+search and copy scope.
+
 ## Validation limits
 
 - Diagnostics contain attempt IDs, elapsed time, event labels, safe GeckoView error categories/codes and exception class names only. Uncaught page JavaScript errors add an allowlisted error kind plus at most four sanitized stack frames; each frame is only a validated script basename (`main.js`, `game.js`, `index.js`) or `unknown` with positive line/column numbers. Exception messages, function names, full paths, URLs, query strings, arguments and page/addon content are never recorded, and the schema is revalidated at the extension background and native boundaries.

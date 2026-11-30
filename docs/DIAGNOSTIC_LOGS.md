@@ -21,6 +21,34 @@ The App diagnostics screen shows the recent log in a fixed-height 240dp panel. T
 
 The separate worker diagnostics section is read-only and debug-build-only. It reports only the allowlisted worker snapshot described in WORKER_DIAGNOSTICS.md.
 
+## Timeline view, filters and copy
+
+When the log has loaded, the viewer additionally renders it as a correlated timeline. Entries are
+parsed from the persisted, already-sanitized log text; no log emission format changed. Correlation
+reuses the identifiers already embedded in each line: `Startup <uuid> +Xms | …` marks the local
+debug session and `Navigation <uuid> +Xms | …` marks one navigation attempt. Each entry is grouped
+strictly by the identifier on its own line, so a stale or reordered line can never be attached to a
+newer attempt. Lines that do not match the log format (for example legacy rotated content) are kept
+and shown under an explicit "Uncorrelated events" bucket with an unknown severity, and entries
+without a correlation token are represented explicitly instead of being guessed.
+
+Above the log panel you can:
+
+- Filter by severity (all, info, warnings, errors) and by component tag.
+- Search the log with free text; matching covers the sanitized detail, component and correlation
+  fields only — never raw, unsanitized content.
+- Toggle "Group attempts" to show correlated entries grouped per attempt id (displayed as a short
+  prefix) with an elapsed range, plus the trailing uncorrelated bucket.
+- See a concise failure summary of the parsed log: navigation failures, GeckoView automatic
+  recovery attempts, JavaScript errors and bridge failures.
+
+Rendering is bounded to the most recent 400 entries of the filtered result; the full sanitized text
+remains available through Share. "Copy logs" copies the selected scope to the system clipboard:
+the whole sanitized log content when no filter or search is active, otherwise the filtered entries
+in the same rendered form shown on screen. A non-blocking status line reports success, an empty
+scope or a clipboard failure. Refresh, auto-refresh, clear (with its confirmation dialog) and share
+behavior are unchanged, and all privacy boundaries above still apply.
+
 ## Storage, retention and privacy
 
 - The log is held in the app-private filesDir/diagnostics directory and is not uploaded.
