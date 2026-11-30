@@ -69,8 +69,12 @@ class AddonBridgeInstallFailureTest {
         completion.contains("callback(installed)"),
     )
     assertTrue(
-      "stale installation generations must be ignored",
-      ensureInstalled.contains("if (generation != installationGeneration) return@post"),
+      "stale installation generations must not attach and must finish teardown",
+      ensureInstalled.contains("if (generation != installationGeneration) {") &&
+        ensureInstalled.contains("if (deactivationInFlight)") &&
+        ensureInstalled.contains("uninstallExtension(context, extension)") &&
+        ensureInstalled.contains("finishDeactivation(true)") &&
+        ensureInstalled.contains("return@post"),
     )
   }
 

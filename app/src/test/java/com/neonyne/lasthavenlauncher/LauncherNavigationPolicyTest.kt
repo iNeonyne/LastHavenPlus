@@ -231,6 +231,23 @@ class LauncherNavigationPolicyTest {
   }
 
   @Test
+  fun disabledAddonSystemBlocksEveryAddonManagerOpen() {
+    val settings = defaultState.copy(screen = Screen.Settings)
+    val managerRoute =
+      LauncherNavigationPolicy.openAddonManager(settings, Screen.Settings, addonsEnabled = false)
+
+    assertEquals(settings, managerRoute)
+    assertEquals(
+      settings,
+      LauncherNavigationPolicy.openAddonManager(
+        managerRoute,
+        Screen.Settings,
+        addonsEnabled = false,
+      ),
+    )
+  }
+
+  @Test
   fun addonManagerIsLauncherChromeAndNotGameplay() {
     assertFalse(LauncherNavigationPolicy.isGameplay(Screen.AddonManager))
   }

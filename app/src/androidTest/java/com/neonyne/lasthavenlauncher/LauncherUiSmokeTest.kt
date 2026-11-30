@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -131,6 +133,46 @@ class LauncherUiSmokeTest {
     assertEquals(listOf("ExampleAddon" to false), toggles)
     assertEquals(listOf("ExampleAddon"), exports)
     assertEquals(listOf("ExampleAddon"), removals)
+  }
+
+  @Test
+  fun addonSystemSwitchControlsManagerEntryAndSettingsSearch() {
+    val addonsEnabled = mutableStateOf(true)
+    var openManagerCalls = 0
+
+    compose.setContent {
+      MaterialTheme(colorScheme = DesignTokens.colorScheme(), shapes = DesignTokens.shapes) {
+        val activityContext = compose.activity
+        CompositionLocalProvider(LocalContext provides ContextWrapper(activityContext)) {
+          SettingsScreen(
+            usageMeter = remember { AppUsageMeter(activityContext) },
+            isCheckingUpdate = false,
+            gameUrl = DEFAULT_GAME_URL,
+            selectedCategory = "addons",
+            addonsEnabled = addonsEnabled.value,
+            onAddonsEnabledChange = { addonsEnabled.value = it },
+            onOpenAddonManager = { openManagerCalls++ },
+            onGameUrlChange = {},
+            onBack = {},
+            onOpenDiagnostics = {},
+            onOpenUpdates = {},
+            onCheckUpdates = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Enable Addon System").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Enable Addon System").assertIsOn()
+    compose.onNodeWithText("Manage addons").assertIsDisplayed()
+    compose.onNodeWithText("Search settings").performTextInput("Manage addons")
+    // The query matches the search field value plus the manager entry and result.
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(3)
+    compose.onNodeWithContentDescription("Enable Addon System").performClick()
+    compose.onNodeWithContentDescription("Enable Addon System").assertIsOff()
+    // Only the search field's current value remains; the manager entry and result are hidden.
+    compose.onAllNodesWithText("Manage addons").assertCountEquals(1)
+    assertEquals(0, openManagerCalls)
   }
 
   @Test
@@ -361,6 +403,13 @@ class LauncherUiSmokeTest {
       compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
     }
 
+    fun assertClearConfirmationHidden() {
+      compose.waitUntil(5_000L) {
+        compose.onAllNodesWithText("Clear diagnostic logs").fetchSemanticsNodes().isEmpty()
+      }
+      compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    }
+
     // The diagnostics page exceeds the landscape viewport; reveal the action before tapping.
     compose.onNodeWithText("Clear logs").performScrollTo().performClick()
 
@@ -372,7 +421,7 @@ class LauncherUiSmokeTest {
       )
       .assertIsDisplayed()
     compose.onNodeWithText("Cancel").performClick()
-    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    assertClearConfirmationHidden()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)
@@ -383,7 +432,7 @@ class LauncherUiSmokeTest {
     assertClearConfirmationVisible()
     InstrumentationRegistry.getInstrumentation()
       .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    assertClearConfirmationHidden()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)
@@ -412,7 +461,7 @@ class LauncherUiSmokeTest {
     }
     sendTouch(MotionEvent.ACTION_DOWN)
     sendTouch(MotionEvent.ACTION_UP)
-    compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
+    assertClearConfirmationHidden()
     compose.onAllNodesWithText("Logs cleared.").assertCountEquals(0)
     assertTrue(Diagnostics.read(context).contains(preservedEntry))
     assertTrue(rotatedLog.isFile)

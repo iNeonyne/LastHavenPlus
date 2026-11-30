@@ -203,6 +203,10 @@
     <string tools:ignore="MissingTranslation" name="settings_performance_memory_value">%1$s used of %2$s</string>
     <string tools:ignore="MissingTranslation" name="settings_performance_hint">This is the launcher process JVM heap, not total device or GeckoView native memory.</string>
     <string tools:ignore="MissingTranslation" name="settings_performance_refresh">Refresh measurements</string>
+    <string tools:ignore="MissingTranslation" name="settings_addons_enabled">Enable Addon System</string>
+    <string tools:ignore="MissingTranslation" name="settings_addons_enabled_hint">Turn off the native Addon Manager and addon runtime/injection for testing. The current game reloads after shutdown; installed addon files are kept. Re-enabling takes effect on the next game load or reload.</string>
+    <string tools:ignore="MissingTranslation" name="settings_addons_disabling">Stopping the addon runtime before the next game load…</string>
+    <string tools:ignore="MissingTranslation" name="settings_addons_disable_failed">The addon runtime could not be stopped. The current game may still have addon code running; restart the app or re-enable the addon system before testing.</string>
     <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable">Confirm before enabling addons</string>
     <string tools:ignore="MissingTranslation" name="settings_addon_confirm_enable_hint">Ask before activating an addon in the game. New imports always start disabled.</string>
     <string tools:ignore="MissingTranslation" name="settings_cache_size">App cache</string>

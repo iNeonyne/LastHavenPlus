@@ -445,6 +445,17 @@ private fun LastHavenApp(
       }
     }
   }
+  var addonSystemEnabled by remember {
+    mutableStateOf(
+      preferences.getBoolean(
+        SettingsPreferencePolicy.KEY_ADDONS_ENABLED,
+        SettingsPreferencePolicy.DEFAULT_ADDONS_ENABLED,
+      ),
+    )
+  }
+  var addonSystemReady by remember { mutableStateOf(addonSystemEnabled) }
+  var addonSystemDisableFailed by remember { mutableStateOf(false) }
+  var pendingInitialStart by remember { mutableStateOf(false) }
   var keepScreenAwake by remember {
     mutableStateOf(
       preferences.getBoolean(
@@ -549,39 +560,64 @@ private fun LastHavenApp(
   }
 
   val reloadGame: () -> Unit = {
-    val requestedAddonRevision = addonRevision
-    gameSessionController.reloadGame(
-      context,
-      gameUrl,
-      prepareBridge = { onComplete ->
-        addonBridgeController.ensureInstalled(context) { installed ->
-          if (installed) {
-            addonBridgeController.refreshSnapshot(requireFresh = true) { refreshed ->
-              if (!refreshed)
-                Diagnostics.warn(context, "AddonBridge", "Reload snapshot unavailable")
-              onComplete(refreshed)
+    if (addonSystemReady) {
+      val requestedAddonRevision = addonRevision
+      gameSessionController.reloadGame(
+        context,
+        gameUrl,
+        prepareBridge = { onComplete ->
+          if (addonSystemEnabled) {
+            addonBridgeController.ensureInstalled(context) { installed ->
+              if (installed) {
+                addonBridgeController.refreshSnapshot(requireFresh = true) { refreshed ->
+                  if (!refreshed)
+                    Diagnostics.warn(context, "AddonBridge", "Reload snapshot unavailable")
+                  onComplete(refreshed)
+                }
+              } else {
+                onComplete(false)
+              }
             }
           } else {
-            onComplete(false)
+            onComplete(true)
           }
-        }
-      },
-      onSessionReady = addonBridgeController::setGameSession,
-    ) { refreshed ->
-      if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false
+        },
+        onSessionReady = addonBridgeController::setGameSession,
+      ) { refreshed ->
+        if (refreshed && requestedAddonRevision == addonRevision) addonReloadRequired = false
+      }
     }
   }
 
   gameSessionController.setProcessRecoveryAction(reloadGame)
 
+  LaunchedEffect(Unit) {
+    if (!addonSystemEnabled) {
+      addonSystemReady = false
+      addonBridgeController.deactivate(context) { ready ->
+        addonSystemReady = ready
+        addonSystemDisableFailed = !ready
+      }
+    }
+  }
+
   val loadGameUrl: (String) -> Unit = { selectedUrl ->
-    gameSessionController.cancelReload()
-    val selection = ++gameUrlRevision
-    addonBridgeController.ensureInstalled(context) {
-      addonBridgeController.refreshSnapshot {
-        if (selection == gameUrlRevision && !gameSessionController.uiState.reloadInProgress) {
-          gameSessionController.loadGameUrl(context, selectedUrl)
+    if (addonSystemReady) {
+      gameSessionController.cancelReload()
+      val selection = ++gameUrlRevision
+      if (addonSystemEnabled) {
+        addonBridgeController.ensureInstalled(context) {
+          if (addonSystemReady && addonSystemEnabled) {
+            addonBridgeController.setGameSession(gameSessionController.session)
+            addonBridgeController.refreshSnapshot {
+              if (selection == gameUrlRevision && !gameSessionController.uiState.reloadInProgress) {
+                gameSessionController.loadGameUrl(context, selectedUrl)
+              }
+            }
+          }
         }
+      } else if (selection == gameUrlRevision && !gameSessionController.uiState.reloadInProgress) {
+        gameSessionController.loadGameUrl(context, selectedUrl)
       }
     }
   }
@@ -634,6 +670,36 @@ private fun LastHavenApp(
     }
   }
 
+  val updateAddonSystemEnabled: (Boolean, Boolean) -> Unit = { enabled, persist ->
+    val saved =
+      if (persist) {
+        preferences.edit().putBoolean(SettingsPreferencePolicy.KEY_ADDONS_ENABLED, enabled).commit()
+      } else {
+        true
+      }
+    if (saved && enabled != addonSystemEnabled) {
+      addonSystemEnabled = enabled
+      if (enabled) {
+        addonBridgeController.activate()
+        if (!addonBridgeController.isDeactivating) {
+          addonSystemReady = true
+          addonSystemDisableFailed = false
+        }
+      } else {
+        val shouldReload = gameSessionController.uiState.hasLoadedGame
+        addonSystemReady = false
+        addonSystemDisableFailed = false
+        gameSessionController.cancelNavigation()
+        gameSessionController.cancelReload()
+        addonBridgeController.deactivate(context) { ready ->
+          addonSystemReady = ready
+          addonSystemDisableFailed = !ready
+          if (ready && shouldReload) reloadGame()
+        }
+      }
+    }
+  }
+
   val applyImportedSettings: (SettingsBackupPolicy.ImportResult.Valid) -> Unit = { import ->
     val values = import.values
     val edit = preferences.edit()
@@ -657,6 +723,10 @@ private fun LastHavenApp(
       confirmAddonEnable =
         values[SettingsPreferencePolicy.KEY_CONFIRM_ADDON_ENABLE].orEmpty().toBoolean()
       keepScreenAwake = values[SettingsPreferencePolicy.KEY_KEEP_SCREEN_AWAKE].orEmpty().toBoolean()
+      updateAddonSystemEnabled(
+        values[SettingsPreferencePolicy.KEY_ADDONS_ENABLED].orEmpty().toBoolean(),
+        false,
+      )
       val importedUrl = GameLaunchUrlPolicy.normalize(values[SettingsPreferencePolicy.KEY_GAME_URL])
       if (importedUrl != gameUrl) {
         gameUrl = importedUrl
@@ -695,11 +765,25 @@ private fun LastHavenApp(
   }
 
   val startGame: () -> Unit = {
-    addonBridgeController.ensureInstalled(context) {
-      gameSessionController.startGame(context, gameUrl) { session ->
-        addonBridgeController.setGameSession(session)
+    if (!addonSystemReady) {
+      pendingInitialStart = true
+    } else {
+      pendingInitialStart = false
+      if (addonSystemEnabled) {
+        addonBridgeController.ensureInstalled(context) {
+          if (addonSystemReady && addonSystemEnabled) {
+            gameSessionController.startGame(context, gameUrl) { session ->
+              addonBridgeController.setGameSession(session)
+            }
+            navigate(LauncherNavigationPolicy.startGame(navigation))
+          } else if (!gameSessionController.uiState.hasLoadedGame) {
+            pendingInitialStart = true
+          }
+        }
+      } else {
+        gameSessionController.startGame(context, gameUrl)
+        navigate(LauncherNavigationPolicy.startGame(navigation))
       }
-      navigate(LauncherNavigationPolicy.startGame(navigation))
     }
   }
 
@@ -745,8 +829,11 @@ private fun LastHavenApp(
   }
 
   LaunchedEffect(Unit) {
-    // Start/resume the game immediately. Update checks are explicit from the Update screen.
+    // Start/resume the game immediately, but wait for persisted addon shutdown when disabled.
     startGame()
+  }
+  LaunchedEffect(addonSystemReady, pendingInitialStart) {
+    if (addonSystemReady && pendingInitialStart) startGame()
   }
 
   BackHandler(enabled = navigation.screen != Screen.Home || navigation.menuVisible) {
@@ -896,7 +983,13 @@ private fun LastHavenApp(
               if (persisted != null) selectedSettingsCategory = persisted
             },
             onOpenAddonManager = {
-              navigate(LauncherNavigationPolicy.openAddonManager(navigation, Screen.Settings))
+              navigate(
+                LauncherNavigationPolicy.openAddonManager(
+                  navigation,
+                  Screen.Settings,
+                  addonSystemEnabled,
+                ),
+              )
             },
             hapticsEnabled = hapticsEnabled,
             onHapticsEnabledChange = { enabled ->
@@ -930,6 +1023,12 @@ private fun LastHavenApp(
               if (saved) {
                 confirmAddonEnable = enabled
               }
+            },
+            addonsEnabled = addonSystemEnabled,
+            addonSystemReady = addonSystemReady,
+            addonSystemDisableFailed = addonSystemDisableFailed,
+            onAddonsEnabledChange = { enabled ->
+              updateAddonSystemEnabled(enabled, true)
             },
             keepScreenAwake = keepScreenAwake,
             onKeepScreenAwakeChange = { enabled ->
@@ -973,18 +1072,24 @@ private fun LastHavenApp(
           )
 
         Screen.AddonManager ->
-          AddonManagerHost(
-            showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
-            confirmBeforeEnable = confirmAddonEnable,
-            onBack = { libraryChanged ->
-              if (libraryChanged) {
-                addonRevision += 1
-                addonReloadRequired = true
-                addonBridgeController.refreshSnapshot()
-              }
+          if (addonSystemEnabled) {
+            AddonManagerHost(
+              showAddonRuntimeNotice = gameSessionController.uiState.showAddonRuntimeNotice,
+              confirmBeforeEnable = confirmAddonEnable,
+              onBack = { libraryChanged ->
+                if (libraryChanged) {
+                  addonRevision += 1
+                  addonReloadRequired = true
+                  addonBridgeController.refreshSnapshot()
+                }
+                navigate(LauncherNavigationPolicy.popAddonManager(navigation))
+              },
+            )
+          } else {
+            LaunchedEffect(Unit) {
               navigate(LauncherNavigationPolicy.popAddonManager(navigation))
-            },
-          )
+            }
+          }
 
         Screen.Diagnostics ->
           DiagnosticsScreen(
