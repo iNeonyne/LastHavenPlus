@@ -74,7 +74,9 @@ object Diagnostics {
     message: String,
     executor: Executor = operations,
   ) {
-    executor.execute { runCatching { writeEntry(directory, level, tag, message) } }
+    runCatching {
+      executor.execute { runCatching { writeEntry(directory, level, tag, message) } }
+    }
   }
 
   /** Blocks until every previously accepted operation has completed. */
@@ -88,9 +90,11 @@ object Diagnostics {
   }
 
   fun clear(context: Context) {
-    removeExports(context)
     val directory = File(context.applicationContext.filesDir, "diagnostics")
-    await { clearEntries(directory) }
+    await {
+      removeExports(context)
+      clearEntries(directory)
+    }
   }
 
   private fun <T> await(operation: () -> T): T =
