@@ -316,10 +316,9 @@ internal class AddonBridgeController(
         { extensions ->
           mainHandler.post {
             if (!deactivationInFlight) return@post
-            val installed =
-              extensions?.firstOrNull {
-                it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID
-              }
+            val installed = extensions?.firstOrNull {
+              it.id == AddonBridgePolicy.BRIDGE_EXTENSION_ID
+            }
             if (installed == null) {
               finishDeactivation(true)
             } else {
@@ -355,15 +354,17 @@ internal class AddonBridgeController(
       return
     }
     try {
-      currentRuntime.webExtensionController.uninstall(extension).accept(
-        { mainHandler.post { onComplete(true) } },
-        { _ ->
-          mainHandler.post {
-            Diagnostics.warn(context, TAG, "bridge deactivate_failed")
-            onComplete(false)
-          }
-        },
-      )
+      currentRuntime.webExtensionController
+        .uninstall(extension)
+        .accept(
+          { mainHandler.post { onComplete(true) } },
+          { _ ->
+            mainHandler.post {
+              Diagnostics.warn(context, TAG, "bridge deactivate_failed")
+              onComplete(false)
+            }
+          },
+        )
     } catch (_: Exception) {
       Diagnostics.warn(context, TAG, "bridge deactivate_failed")
       onComplete(false)
