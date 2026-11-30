@@ -354,9 +354,16 @@ class LauncherUiSmokeTest {
     compose.waitUntil(5_000L) {
       runCatching { compose.onNodeWithText("Clear logs").assertIsEnabled() }.isSuccess
     }
+    fun assertClearConfirmationVisible() {
+      compose.waitUntil(5_000L) {
+        compose.onAllNodesWithText("Clear diagnostic logs").fetchSemanticsNodes().isNotEmpty()
+      }
+      compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    }
+
     compose.onNodeWithText("Clear logs").performClick()
 
-    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    assertClearConfirmationVisible()
     compose
       .onNodeWithText(
         "This permanently deletes all diagnostic logs stored on this device, including current " +
@@ -372,7 +379,7 @@ class LauncherUiSmokeTest {
 
     // Back dismisses the confirmation without clearing either retained log generation.
     compose.onNodeWithText("Clear logs").performClick()
-    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    assertClearConfirmationVisible()
     InstrumentationRegistry.getInstrumentation()
       .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     compose.onAllNodesWithText("Clear diagnostic logs").assertCountEquals(0)
@@ -383,7 +390,7 @@ class LauncherUiSmokeTest {
 
     // A tap outside the dialog is also a dismissal, not an implicit confirmation.
     compose.onNodeWithText("Clear logs").performClick()
-    compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
+    assertClearConfirmationVisible()
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val downTime = SystemClock.uptimeMillis()
     fun sendTouch(action: Int) {
