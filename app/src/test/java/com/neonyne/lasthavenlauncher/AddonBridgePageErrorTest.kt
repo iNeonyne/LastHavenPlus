@@ -83,9 +83,10 @@ class AddonBridgePageErrorTest {
     assertNull(
       AddonBridgePageError.parse(
         fields(
-          frames = listOf(
-            mapOf("file" to "https://evil.invalid/x.js", "line" to 1, "column" to 2),
-          ),
+          frames =
+            listOf(
+              mapOf("file" to "https://evil.invalid/x.js", "line" to 1, "column" to 2),
+            ),
         ),
       ),
     )
