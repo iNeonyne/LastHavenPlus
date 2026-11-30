@@ -9,10 +9,13 @@ import java.io.InputStream
 import java.util.Base64
 import java.util.Properties
 import java.util.concurrent.CancellationException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -105,6 +108,146 @@ class AddonLibraryRepositoryTest {
     assertEquals("1", unchanged.version)
     assertTrue(unchanged.enabled)
     assertEquals("old", File(repository.addonDirectory("Sample"), "main.lua").readText())
+  }
+
+  @Test
+  fun replacementConfirmationFailureDiscardsStagingAndAllowsRetry() {
+    val root = temporaryFolder.newFolder("pending-confirmation-failure")
+    val repository = AddonLibraryRepository(root)
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
+    repository.importZip(ByteArrayInputStream(original), original.size.toLong())
+
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
+    assertThrows(IllegalStateException::class.java) {
+      repository.importZip(
+        ByteArrayInputStream(replacement),
+        replacement.size.toLong(),
+        confirmReplacement = { throw IllegalStateException("confirmation failed") },
+      )
+    }
+
+    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+    assertEquals("1", repository.readLibrary().addons.single().version)
+
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    assertEquals("2", retried.addons.single().version)
+    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".extract-") })
+  }
+
+  @Test
+  fun pendingReplacementDoesNotRetainLibraryLockAndSurvivesConcurrentSweep() {
+    val root = temporaryFolder.newFolder("pending-lock")
+    val managerRepository = AddonLibraryRepository(root)
+    val bridgeRepository = AddonLibraryRepository(root)
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
+    managerRepository.importZip(ByteArrayInputStream(original), original.size.toLong())
+    managerRepository.setEnabled("Sample", true)
+
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
+    val pending =
+      managerRepository.preflightImportZip(
+        ByteArrayInputStream(replacement),
+        replacement.size.toLong(),
+      )
+    assertEquals(listOf("Sample"), pending.replacedFolders)
+
+    val read = AtomicReference<AddonLibrarySnapshot?>()
+    val readError = AtomicReference<Throwable?>()
+    val reader =
+      Thread {
+        try {
+          read.set(bridgeRepository.readLibrary())
+        } catch (error: Throwable) {
+          readError.set(error)
+        }
+      }
+    reader.start()
+    reader.join(TimeUnit.SECONDS.toMillis(20))
+
+    assertFalse("pending confirmation must not retain the library lock", reader.isAlive)
+    assertNull(readError.get())
+    assertEquals("1", checkNotNull(read.get()).addons.single().version)
+    assertTrue(
+      "the staged extraction must survive concurrent sweep-enabled reads",
+      root.listFiles().orEmpty().any { it.name.startsWith(".extract-") },
+    )
+
+    val committed = managerRepository.commitImportZip(pending)
+    assertEquals("2", committed.addons.single().version)
+    assertTrue(committed.addons.single().enabled)
+    assertFalse(pending.extractionDirectory.exists())
+  }
+
+  @Test
+  fun cancelPendingImportDiscardsStagingWithoutArtifactsAndAllowsRetry() {
+    val root = temporaryFolder.newFolder("pending-cancel")
+    val repository = AddonLibraryRepository(root)
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n", "Sample/main.lua" to "old")
+    repository.importZip(ByteArrayInputStream(original), original.size.toLong())
+    repository.setEnabled("Sample", true)
+
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n", "Sample/main.lua" to "new")
+    val pending =
+      repository.preflightImportZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+
+    repository.cancelImportZip(pending)
+
+    assertFalse(pending.extractionDirectory.exists())
+    assertTrue(
+      root.listFiles().orEmpty().none {
+        it.name.startsWith(".txn-") ||
+          it.name.startsWith(".stage-") ||
+          it.name.startsWith(".backup-") ||
+          it.name.startsWith(".extract-")
+      },
+    )
+    val unchanged = repository.readLibrary().addons.single()
+    assertEquals("1", unchanged.version)
+    assertTrue(unchanged.enabled)
+    assertEquals("old", File(repository.addonDirectory("Sample"), "main.lua").readText())
+
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    assertEquals("2", retried.addons.single().version)
+  }
+
+  @Test
+  fun commitFailsDeterministicallyWhenLibraryChangedDuringConfirmation() {
+    val root = temporaryFolder.newFolder("pending-stale")
+    val repository = AddonLibraryRepository(root)
+    val original = zipOf("Sample/Sample.toc" to "## Version: 1\n")
+    repository.importZip(ByteArrayInputStream(original), original.size.toLong())
+
+    val replacement = zipOf("Sample/Sample.toc" to "## Version: 2\n")
+    val pending =
+      repository.preflightImportZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+
+    repository.removeAddon("Sample")
+
+    assertThrows(IllegalArgumentException::class.java) { repository.commitImportZip(pending) }
+    assertFalse(pending.extractionDirectory.exists())
+    assertTrue(
+      root.listFiles().orEmpty().none {
+        it.name.startsWith(".txn-") ||
+          it.name.startsWith(".stage-") ||
+          it.name.startsWith(".extract-")
+      },
+    )
+    assertTrue(repository.readLibrary().addons.isEmpty())
+
+    val retried = repository.importZip(ByteArrayInputStream(replacement), replacement.size.toLong())
+    assertEquals("2", retried.addons.single().version)
+  }
+
+  @Test
+  fun failedPreflightDiscardsItsStagingDirectory() {
+    val root = temporaryFolder.newFolder("preflight-failure")
+    val repository = AddonLibraryRepository(root)
+
+    assertThrows(IllegalArgumentException::class.java) {
+      repository.preflightImportZip(ByteArrayInputStream(zipOf()), null)
+    }
+
+    assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".") })
   }
 
   @Test
