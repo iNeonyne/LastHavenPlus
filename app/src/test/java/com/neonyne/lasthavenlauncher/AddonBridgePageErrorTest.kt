@@ -43,7 +43,7 @@ class AddonBridgePageErrorTest {
   fun `rejects extra missing or malformed keys and values`() {
     assertNull(AddonBridgePageError.parse(emptyMap()))
     assertNull(AddonBridgePageError.parse(fields(type = "startupDiagnostic")))
-    assertNull(AddonBridgePageError.parse(fields + mapOf("extra" to "x")))
+    assertNull(AddonBridgePageError.parse(fields() + mapOf("extra" to "x")))
     assertNull(AddonBridgePageError.parse(mapOf("type" to "pageError", "kind" to "typeerror")))
     assertNull(AddonBridgePageError.parse(fields(kind = " SyntaxError")))
     assertNull(AddonBridgePageError.parse(fields(kind = "unknown")))
