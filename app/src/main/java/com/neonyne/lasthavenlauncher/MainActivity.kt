@@ -794,7 +794,9 @@ private fun LastHavenApp(
           }
           val gameUiState = gameSessionController.uiState
           LaunchedEffect(navigation.menuVisible) {
-            if (BackHintPolicy.shouldDismissOnMenuOpen(backHintDismissed) && navigation.menuVisible) {
+            if (
+              BackHintPolicy.shouldDismissOnMenuOpen(backHintDismissed) && navigation.menuVisible
+            ) {
               dismissBackHint()
             }
           }

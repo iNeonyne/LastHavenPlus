@@ -1,9 +1,9 @@
 package com.neonyne.lasthavenlauncher
 
 /**
- * Pure policy for the dismissible Android Back menu discovery hint (issue #222). The hint teaches the
- * existing Back action as the launcher menu entry point without adding persistent gameplay chrome; it
- * shows once per device until any dismissal is persisted.
+ * Pure policy for the dismissible Android Back menu discovery hint (issue #222). The hint teaches
+ * the existing Back action as the launcher menu entry point without adding persistent gameplay
+ * chrome; it shows once per device until any dismissal is persisted.
  */
 internal object BackHintPolicy {
   /** Brief non-blocking display window; the hint hides itself without stealing focus. */
