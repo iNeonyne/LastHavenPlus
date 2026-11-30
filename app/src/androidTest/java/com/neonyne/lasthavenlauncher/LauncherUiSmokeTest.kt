@@ -361,6 +361,7 @@ class LauncherUiSmokeTest {
       compose.onNodeWithText("Clear diagnostic logs").assertIsDisplayed()
     }
 
+    // The diagnostics page exceeds the landscape viewport; reveal the action before tapping.
     compose.onNodeWithText("Clear logs").performScrollTo().performClick()
 
     assertClearConfirmationVisible()
