@@ -137,7 +137,23 @@ class AddonSystemSwitchTest {
     assertTrue(deactivate.contains("bridgeExtension = null"))
     assertTrue(deactivate.contains("setMessageDelegate(null"))
     val setSession = controller.substringAfter("fun setGameSession(session: GeckoSession?)").substringBefore("fun")
+    val refresh =
+      controller
+        .substringAfter("fun refreshSnapshot")
+        .substringBefore("private fun completeSnapshot")
+    val messageDelegate =
+      controller
+        .substringAfter("private val messageDelegate")
+        .substringBefore("private val portDelegate")
+    val portDelegate =
+      controller
+        .substringAfter("private val portDelegate")
+        .substringBefore("private companion object")
+
     assertTrue(setSession.contains("if (!addonSystemEnabled || deactivationInFlight)"))
+    assertTrue(refresh.contains("if (!addonSystemEnabled || deactivationInFlight)"))
+    assertTrue(messageDelegate.contains("!addonSystemEnabled"))
+    assertTrue(portDelegate.contains("!addonSystemEnabled || deactivationInFlight"))
     assertTrue(
       "deactivation clears runtime payloads without deleting installed addon files",
       deactivate.contains("cachedSnapshot = null") &&

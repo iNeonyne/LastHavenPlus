@@ -67,6 +67,10 @@ internal class AddonBridgeController(
 
   /** Refreshes the validated payload before a new game navigation can request it. */
   fun refreshSnapshot(requireFresh: Boolean = false, onComplete: (Boolean) -> Unit = {}) {
+    if (!addonSystemEnabled || deactivationInFlight) {
+      onComplete(false)
+      return
+    }
     if (requireFresh && snapshotInFlight) {
       // An earlier read may have captured the library before the latest addon changes.
       snapshotCallbacks += { refreshSnapshot(onComplete = onComplete) }
@@ -132,6 +136,10 @@ internal class AddonBridgeController(
    * session instance are idempotent and keep an active connection intact.
    */
   fun setGameSession(session: GeckoSession?) {
+    if (!addonSystemEnabled || deactivationInFlight) {
+      gameSession = null
+      return
+    }
     if (session === gameSession) return
     gameSession = session
     requestGeneration += 1
@@ -810,7 +818,12 @@ internal class AddonBridgeController(
         message: Any,
         sender: WebExtension.MessageSender,
       ): GeckoResult<Any> {
-        if (nativeApp != AddonBridgePolicy.NATIVE_MESSAGING_NAME || !senderAllowed(sender)) {
+        if (
+          !addonSystemEnabled ||
+            deactivationInFlight ||
+            nativeApp != AddonBridgePolicy.NATIVE_MESSAGING_NAME ||
+            !senderAllowed(sender)
+        ) {
           return GeckoResult.fromValue(null)
         }
         val fields = toFlatFields(message) ?: return GeckoResult.fromValue(null)
@@ -821,7 +834,9 @@ internal class AddonBridgeController(
 
       override fun onConnect(port: WebExtension.Port) {
         if (
-          !senderAllowed(port.sender) ||
+          !addonSystemEnabled ||
+            deactivationInFlight ||
+            !senderAllowed(port.sender) ||
             !AddonBridgeTimeoutPolicy.canAcceptConnection(connectedPorts.size)
         ) {
           port.disconnect()
@@ -835,7 +850,7 @@ internal class AddonBridgeController(
   private val portDelegate =
     object : WebExtension.PortDelegate {
       override fun onPortMessage(message: Any, port: WebExtension.Port) {
-        if (!senderAllowed(port.sender)) {
+        if (!addonSystemEnabled || deactivationInFlight || !senderAllowed(port.sender)) {
           port.disconnect()
           return
         }
@@ -869,7 +884,9 @@ internal class AddonBridgeController(
       }
 
       override fun onDisconnect(port: WebExtension.Port) {
-        if (connectedPorts.remove(port)) reportDiagnostic("bridge port_disconnected")
+        if (connectedPorts.remove(port) && addonSystemEnabled && !deactivationInFlight) {
+          reportDiagnostic("bridge port_disconnected")
+        }
         val abandoned = pendingRequests.filterValues { it.port === port }.toMap()
         for ((requestId, pending) in abandoned) {
           completePendingRequest(requestId, pending)
