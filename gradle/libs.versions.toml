@@ -6,7 +6,7 @@ ktfmt = "0.65"
 
 geckoview = "161.0.20261118180411"
 
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 androidxActivity = "1.13.0"
 androidxCore = "1.19.1"
 
